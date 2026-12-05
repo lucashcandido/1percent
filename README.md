@@ -25,6 +25,10 @@ Einnahmen und Ausgaben tracken – als einzelne HTML-Datei (`index.html`), ohne 
 
 Im Ordner [`widget/`](widget/1percent.widget) liegt ein Widget für [Übersicht](https://tracesof.net/uebersicht/): Monat (Einnahmen, Ausgaben, Saldo, Ersparnis, offene Fixkosten), ToDos von heute, Important Dates, letztes Training. Einrichtung siehe README im Widget-Ordner (eigener Token mit *Contents: Read-only*).
 
+## Google Kalender → ToDos
+
+Im Daten-Repo läuft stündlich die Action `Google Kalender -> ToDos` (`.github/workflows/gcal.yml`, Skript `scripts/gcal_sync.py`). Sie liest die geheimen iCal-Adressen aus dem Repo-Secret `GCAL_ICS` (eine Adresse pro Zeile) und trägt die Termine der nächsten 14 Tage als ToDos ein – mit Uhrzeit und Kalendername. Geänderte Termine werden angepasst, abgesagte verschwinden (wenn noch nicht abgehakt), in 1P gelöschte kommen nicht wieder. Vergangene Termine landen nicht in „Offen von früheren Tagen“.
+
 ## Aufbau
 
 | Repo | Sichtbarkeit | Inhalt |
