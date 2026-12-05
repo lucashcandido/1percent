@@ -557,6 +557,18 @@ button.upx:hover{color:var(--neg);background:rgba(255,255,255,.06)}
 :root[data-theme="hud"] #asst{border-radius:22px;background:rgba(5,10,24,.94);border:1px solid rgba(110,160,255,.2);box-shadow:0 0 40px -10px rgba(var(--b),.4)}
 :root[data-theme="hud"] #asstLog .msg.user{background:rgba(70,120,235,.4);border:1px solid rgba(140,185,255,.3);color:#f2f6ff}
 :root[data-theme="hud"] .updbar{background:rgba(5,10,24,.95);border-color:rgba(110,160,255,.3)}
+:root[data-theme="hud"] body.hub #orb{opacity:1;pointer-events:auto;touch-action:none;cursor:grab;z-index:0}
+:root[data-theme="hud"] body.hub main{pointer-events:none;position:relative;z-index:1;min-height:calc(100dvh - 70px);display:flex;flex-direction:column;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+:root[data-theme="hud"] body.hub .fab{display:none}
+.hubui{text-align:center;margin-top:6px}
+.hubgreet{font:200 30px/1.1 var(--serif);letter-spacing:.16em;text-transform:uppercase;color:#e4eeff;text-shadow:0 0 20px rgba(90,150,255,.5)}
+.hubdate{margin-top:8px;font:400 14px var(--sans);letter-spacing:.08em;color:#7d93bd}
+.hubhint{margin-top:auto;text-align:center;font:500 11px var(--serif);letter-spacing:.24em;text-transform:uppercase;color:#4c5f85}
+.hubnav{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:12px}
+.hubnav button{pointer-events:auto;font-size:10.5px!important;padding:5px 12px;opacity:.7}
+.hubnav button:hover{opacity:1}
+body.hubzoom main{opacity:0;transition:opacity .35s}
+@media(max-width:600px){.hubgreet{font-size:24px}}
 </style>
 </head>
 <body>
@@ -575,7 +587,7 @@ button.upx:hover{color:var(--neg);background:rgba(255,255,255,.06)}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-05.3';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-05.4';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -634,7 +646,7 @@ let sigs={},ssig='',wsigs={},tsigs={};
 let S=load();initSigs();migrateCats();
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 let period='month';try{const p=localStorage.getItem('1percent-period');if(['day','month','year'].includes(p))period=p}catch(e){}
-let view=period;
+let view=getTheme()==='hud'?'hub':period;
 let curDay=todayISO();
 let curMonth=todayISO().slice(0,7);
 let curYear=new Date().getFullYear();
@@ -806,6 +818,31 @@ let sharedSig='';
 function sharedCatchUp(){const k=JSON.stringify(S.shared||[])+'|'+S.tx.length+'|'+S.su;if(k===sharedSig)return;sharedSig=k;if(applyShared())save()}
 let lastToday=todayISO();
 function followToday(){const t=todayISO();if(t===lastToday)return;if(woSel===lastToday)woSel=t;if(todoDay===lastToday)todoDay=t;if(view==='day'&&curDay===lastToday)curDay=t;lastToday=t}
+/* ============ HUD-Startseite: Navigation über die Netzkugel ============ */
+const isHud=()=>getTheme()==='hud';
+function hubNodes(){
+  const t=todayISO(),m=t.slice(0,7),sm=sums(S.tx.filter(x=>x.date.startsWith(m)));
+  const td=(S.todo||[]).filter(x=>!x.kind),open=td.filter(x=>x.date===t&&!x.done).length,late=td.filter(x=>x.src!=='gcal'&&!x.done&&x.date<t).length;
+  const lw=(S.wo||[]).filter(w=>!w.kind&&w.ts).sort((a,b)=>b.ts.localeCompare(a.ts))[0];
+  const ago=lw?Math.floor((Date.parse(t)-Date.parse(lw.ts.slice(0,10)))/864e5):null;
+  const go=v=>()=>{if(v==='todo')todoDay=t;if(v==='workout')woSel=t;view=v;render();scrollTo(0,0)};
+  return [
+    {label:'Finanzen',sub:'Saldo '+fmt(sm.net),go:go(period)},
+    {label:'ToDos',sub:open?`${open} offen heute`+(late?` · ${late} älter`:''):(late?`${late} offen von früher`:'Heute alles erledigt'),go:go('todo')},
+    {label:'Training',sub:ago===null?'Noch kein Training':ago===0?'Heute trainiert':ago===1?'Zuletzt gestern':`Zuletzt vor ${ago} Tagen`,go:go('workout')},
+    {label:'Assistent',sub:'Fragen & eintragen',go:()=>{asstOpen()}},
+    {label:'Einstellungen',sub:'',go:go('settings')}
+  ];
+}
+function hubView(){
+  const h=new Date().getHours(),greet=h<5?'Gute Nacht':h<11?'Guten Morgen':h<18?'Guten Tag':'Guten Abend';
+  const d=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
+  const ns=hubNodes();
+  return `<div class="hubui"><div class="hubgreet">${greet}</div><div class="hubdate">${esc(d)}</div></div>
+  <div class="hubhint">Kugel drehen · Knoten antippen</div>
+  <div class="hubnav" role="navigation" aria-label="Bereiche">${ns.map((n,i)=>`<button type="button" data-hub="${i}">${esc(n.label)}</button>`).join('')}</div>`;
+}
+function bindHub(){const ns=hubNodes();Orb.hub(ns);document.querySelectorAll('[data-hub]').forEach(b=>b.onclick=()=>Orb.open(+b.dataset.hub))}
 function render(){
   followToday();
   ownerCatchUp();sharedCatchUp();
@@ -816,6 +853,10 @@ function render(){
   if(locked){app.innerHTML=loginHTML();bindLogin();updateSyncStatus();return}
   const banner=cfg()?'':'<div class="warn">Sync ist noch nicht eingerichtet – deine Daten liegen nur in diesem Browser. <button id="bannerSync">Jetzt einrichten</button></div>';
   document.body.classList.toggle('td',view==='todo');{const gt=$('#btnTodo');if(gt)gt.classList.toggle('active',view==='todo')}
+  if(view==='hub'&&!isHud())view=period;
+  document.body.classList.toggle('hub',view==='hub');document.body.classList.remove('hubzoom');
+  if(view==='hub'){app.innerHTML=hubView();bindHub();document.body.classList.remove('wo','td');['#btnWorkout','#btnTodo','#btnFinance','#btnSettings'].forEach(q=>{const b=$(q);if(b)b.classList.remove('active')});updateSyncStatus();return}
+  try{Orb.hub(null)}catch(e){}
   if(view==='todo'){app.innerHTML=banner+todoView();bindView();bindTodo();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs3=$('#bannerSync');if(bs3)bs3.onclick=openData;return}
   if(view==='workout'){app.innerHTML=banner+workoutView();bindView();bindWorkout();document.body.classList.add('wo');updateSyncStatus();const gw=$('#btnWorkout');if(gw)gw.classList.add('active');const gs2=$('#btnSettings');if(gs2)gs2.classList.remove('active');const bs2=$('#bannerSync');if(bs2)bs2.onclick=openData;return}
   document.body.classList.remove('wo');{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}
@@ -1587,9 +1628,12 @@ function settingsHead(){
   return `<div class="period"><button id="setBack" class="navarrow" aria-label="Zurück zur Übersicht">&lt;</button><span class="ptitle">Einstellungen</span><span class="navarrow-sp"></span></div>
   <div class="periodsub"><button id="setSync">Sync &amp; Daten · Claude</button></div>`;
 }
-/* Netzkugel im Hintergrund (nur im HUD-Design) */
-const Orb=(()=>{let cv,cx,raf=0,pts=[],edges=[],rings=[],ang=0,W=0,H=0,dpr=1,last=0;
+/* Netzkugel (nur im HUD-Design): im Hintergrund dekorativ, auf der Startseite („hub“) der Navigator.
+   Ziehen dreht die Kugel, Tippen auf einen Knoten zoomt hinein und öffnet den Bereich. */
+const Orb=(()=>{let cv,cx,raf=0,pts=[],edges=[],rings=[],W=0,H=0,dpr=1,last=0;
+  let yaw=0,pitch=0,vy=0,vp=0,drag=null,nodes=null,hover=-1,zoom=null,P=[],NP=[];
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  const NODE_POS=[[0,.15,-1],[.95,.05,-.3],[-.95,.1,-.3],[.55,-.1,.83],[-.55,-.05,.83],[0,-.98,0]].map(v=>{const l=Math.hypot(...v);return v.map(x=>x/l)});
   function build(){pts=[];edges=[];rings=[];const N=innerWidth<700?220:340;
     for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),t=i*2.39996;const j=.06;
       pts.push([Math.cos(t)*r+(Math.random()-.5)*j,y+(Math.random()-.5)*j,Math.sin(t)*r+(Math.random()-.5)*j,Math.random()])}
@@ -1600,29 +1644,70 @@ const Orb=(()=>{let cv,cx,raf=0,pts=[],edges=[],rings=[],ang=0,W=0,H=0,dpr=1,las
         let y2=y*Math.cos(tx)-z*Math.sin(tx),z2=y*Math.sin(tx)+z*Math.cos(tx);y=y2;z=z2;
         let x2=x*Math.cos(tz)-y*Math.sin(tz);y2=x*Math.sin(tz)+y*Math.cos(tz);ring.push([x2,y2,z,Math.random()])}rings.push(ring)}}
   function size(){dpr=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
-  function proj(p,s,ox,oy){const c=Math.cos(ang),sn=Math.sin(ang),ct=Math.cos(.35),st=Math.sin(.35);
-    let x=p[0]*c+p[2]*sn,z=-p[0]*sn+p[2]*c,y=p[1];const y2=y*ct-z*st;z=y*st+z*ct;const f=1/(1+z*.35);return[ox+x*s*f,oy+y2*s*f,z]}
-  function frame(t){raf=requestAnimationFrame(frame);if(t-last<33)return;last=t;if(!reduce.matches)ang+=.0016;
-    cx.clearRect(0,0,W,H);const s=Math.min(W,H)*(W<700?.44:.38),ox=W/2,oy=H*.5;
-    const g=cx.createRadialGradient(ox,oy,0,ox,oy,s*1.25);g.addColorStop(0,'rgba(40,90,200,.16)');g.addColorStop(.75,'rgba(30,70,170,.07)');g.addColorStop(1,'rgba(0,0,0,0)');
-    cx.fillStyle=g;cx.fillRect(0,0,W,H);cx.globalCompositeOperation='lighter';
-    const P=pts.map(p=>proj(p,s,ox,oy));
-    cx.lineWidth=.7;for(const[a,b]of edges){const A=P[a],B=P[b],z=(A[2]+B[2])/2,al=.16+.42*(1-(z+1)/2);
+  function geo(){const hub=!!nodes,top=W<700?150:170,bot=W<700?130:160,av=Math.max(200,H-top-bot),s=hub?Math.min(W*.44,av/2*.86):Math.min(W,H)*(W<700?.44:.38);let sc=s,ox=W/2,oy=hub?top+av/2:H*.5;
+    if(zoom){const k=Math.min(1,(performance.now()-zoom.t0)/450),e=k*k*(3-2*k);sc=s*(1+e*2.6);ox=W/2-(zoom.x-W/2)*e*2.6;oy=oy-(zoom.y-oy)*e*2.6}
+    return{s:sc,ox,oy}}
+  function proj(p,g){const c=Math.cos(yaw),sn=Math.sin(yaw),t=.35+pitch,ct=Math.cos(t),st=Math.sin(t);
+    let x=p[0]*c+p[2]*sn,z=-p[0]*sn+p[2]*c,y=p[1];const y2=y*ct-z*st;z=y*st+z*ct;const f=1/(1+z*.35);return[g.ox+x*g.s*f,g.oy+y2*g.s*f,z]}
+  const front=z=>1-(z+1)/2;
+  function frame(t){raf=requestAnimationFrame(frame);if(t-last<(drag?16:33))return;last=t;
+    if(!drag){if(Math.abs(vy)>1e-4||Math.abs(vp)>1e-4){yaw+=vy;pitch=Math.max(-1.1,Math.min(.8,pitch+vp));vy*=.94;vp*=.94}else if(!reduce.matches)yaw+=nodes?.0022:.0016}
+    const g=geo();cx.clearRect(0,0,W,H);
+    const gr=cx.createRadialGradient(g.ox,g.oy,0,g.ox,g.oy,g.s*1.25);gr.addColorStop(0,'rgba(40,90,200,.16)');gr.addColorStop(.75,'rgba(30,70,170,.07)');gr.addColorStop(1,'rgba(0,0,0,0)');
+    cx.fillStyle=gr;cx.fillRect(0,0,W,H);cx.globalCompositeOperation='lighter';
+    if(zoom)cx.globalAlpha=1-Math.min(1,(performance.now()-zoom.t0)/450)*.6;
+    P=pts.map(p=>proj(p,g));
+    cx.lineWidth=.7;for(const[a,b]of edges){const A=P[a],B=P[b],al=.16+.42*front((A[2]+B[2])/2);
       cx.strokeStyle=`rgba(100,165,255,${al.toFixed(3)})`;cx.beginPath();cx.moveTo(A[0],A[1]);cx.lineTo(B[0],B[1]);cx.stroke()}
-    for(let i=0;i<P.length;i++){const p=P[i],al=.35+.6*(1-(p[2]+1)/2),tw=.65+.35*Math.sin(t/900+pts[i][3]*9);
-      cx.fillStyle=`rgba(170,210,255,${(al*tw).toFixed(3)})`;cx.beginPath();cx.arc(p[0],p[1],1.2+(1-(p[2]+1)/2)*1.6,0,6.283);cx.fill()}
-    for(const ring of rings)for(const q of ring){const p=proj(q,s,ox,oy),al=.18+.55*(1-(p[2]+1)/2);
-      cx.fillStyle=`rgba(150,195,255,${al.toFixed(3)})`;cx.beginPath();cx.arc(p[0],p[1],1+(1-(p[2]+1)/2)*1.8,0,6.283);cx.fill()}cx.globalCompositeOperation='source-over'}
-  function on(){if(!cv){cv=document.getElementById('orb');if(!cv)return;cx=cv.getContext('2d');build();addEventListener('resize',()=>{if(raf)size()})}
+    for(let i=0;i<P.length;i++){const p=P[i],al=.35+.6*front(p[2]),tw=.65+.35*Math.sin(t/900+pts[i][3]*9);
+      cx.fillStyle=`rgba(170,210,255,${(al*tw).toFixed(3)})`;cx.beginPath();cx.arc(p[0],p[1],1.2+front(p[2])*1.6,0,6.283);cx.fill()}
+    for(const ring of rings)for(const q of ring){const p=proj(q,g),al=.18+.55*front(p[2]);
+      cx.fillStyle=`rgba(150,195,255,${al.toFixed(3)})`;cx.beginPath();cx.arc(p[0],p[1],1+front(p[2])*1.8,0,6.283);cx.fill()}
+    cx.globalCompositeOperation='source-over';
+    NP=[];if(nodes)drawNodes(g,t);cx.globalAlpha=1;
+    if(zoom&&performance.now()-zoom.t0>=450){const go=zoom.go;zoom=null;go()}}
+  function drawNodes(g,t){
+    const L=nodes.map((n,i)=>{const p=proj(NODE_POS[i%NODE_POS.length],g);return{n,i,p}}).sort((a,b)=>b.p[2]-a.p[2]);
+    for(const{n,i,p}of L){const fr=front(p[2]),vis=.25+.75*Math.pow(fr,1.6),hot=i===hover||zoom&&zoom.i===i,pulse=1+.12*Math.sin(t/500+i);
+      const r=(7+fr*7)*(hot?1.3:1)*pulse;
+      // Verbindung zum Kugelzentrum
+      cx.strokeStyle=`rgba(120,180,255,${(.08+.22*fr).toFixed(3)})`;cx.lineWidth=1;cx.setLineDash([2,5]);cx.beginPath();cx.moveTo(g.ox,g.oy);cx.lineTo(p[0],p[1]);cx.stroke();cx.setLineDash([]);
+      const gl=cx.createRadialGradient(p[0],p[1],0,p[0],p[1],r*3.2);gl.addColorStop(0,`rgba(170,215,255,${(.9*vis).toFixed(3)})`);gl.addColorStop(.3,`rgba(90,150,255,${(.45*vis).toFixed(3)})`);gl.addColorStop(1,'rgba(40,90,255,0)');
+      cx.fillStyle=gl;cx.beginPath();cx.arc(p[0],p[1],r*3.2,0,6.283);cx.fill();
+      cx.strokeStyle=`rgba(200,225,255,${(.85*vis).toFixed(3)})`;cx.lineWidth=1.2;cx.beginPath();cx.arc(p[0],p[1],r+5,0,6.283);cx.stroke();
+      cx.fillStyle=`rgba(235,245,255,${vis.toFixed(3)})`;cx.beginPath();cx.arc(p[0],p[1],r*.45,0,6.283);cx.fill();
+      if(fr>.35){const a=Math.min(1,(fr-.35)/.3)*vis,right=p[0]<W-150,ax=right?p[0]+r+14:p[0]-r-14;cx.textAlign=right?'left':'right';
+        const lab=n.label.toUpperCase().split('').join(String.fromCharCode(8202)),f1=Math.round(12+fr*3),f2=Math.round(11+fr*2);
+        cx.font=`500 ${f1}px "Exo 2",Barlow,sans-serif`;let bw=cx.measureText(lab).width;cx.font=`400 ${f2}px Barlow,sans-serif`;if(n.sub)bw=Math.max(bw,cx.measureText(n.sub).width);
+        const bx=right?ax-8:ax-bw-8,by=p[1]-f1-4,bh=n.sub?f1+f2+14:f1+10;cx.fillStyle=`rgba(3,7,18,${(.72*a).toFixed(3)})`;cx.beginPath();
+        if(cx.roundRect)cx.roundRect(bx,by,bw+16,bh,8);else cx.rect(bx,by,bw+16,bh);cx.fill();
+        cx.strokeStyle=`rgba(120,170,255,${(.22*a).toFixed(3)})`;cx.lineWidth=1;cx.stroke();
+        cx.fillStyle=`rgba(230,240,255,${a.toFixed(3)})`;cx.font=`500 ${f1}px "Exo 2",Barlow,sans-serif`;
+        cx.save();cx.shadowColor='rgba(90,150,255,.9)';cx.shadowBlur=8;cx.fillText(lab,ax,p[1]-2);cx.restore();
+        if(n.sub){cx.fillStyle=`rgba(160,190,240,${(a*.95).toFixed(3)})`;cx.font=`400 ${f2}px Barlow,sans-serif`;cx.fillText(n.sub,ax,p[1]+14)}}
+      NP.push({i,x:p[0],y:p[1],z:p[2],r:Math.max(26,r*2.4)})}}
+  function hit(x,y){let best=-1,bz=9;for(const q of NP)if(q.z<.45&&Math.hypot(q.x-x,q.y-y)<q.r&&q.z<bz){bz=q.z;best=q.i}return best}
+  function down(e){if(!nodes||zoom)return;drag={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,t:performance.now(),moved:0};vy=vp=0;try{cv.setPointerCapture(e.pointerId)}catch(_){}}
+  function move(e){if(!nodes)return;if(!drag){const h=hit(e.clientX,e.clientY);if(h!==hover){hover=h;cv.style.cursor=h>=0?'pointer':'grab'}return}
+    const dx=e.clientX-drag.lx,dy=e.clientY-drag.ly;drag.lx=e.clientX;drag.ly=e.clientY;drag.moved+=Math.abs(dx)+Math.abs(dy);
+    vy=dx*.008;vp=dy*.006;yaw+=vy;pitch=Math.max(-1.1,Math.min(.8,pitch+vp));e.preventDefault()}
+  function up(e){if(!drag)return;const d=drag;drag=null;if(d.moved<8&&performance.now()-d.t<500){vy=vp=0;const i=hit(e.clientX,e.clientY);if(i>=0)open(i)}}
+  function open(i){const q=NP.find(n=>n.i===i),n=nodes&&nodes[i];if(!n||zoom)return;
+    if(reduce.matches||!q){n.go();return}hover=i;zoom={i,x:q.x,y:q.y,t0:performance.now(),go:n.go};document.body.classList.add('hubzoom')}
+  function on(){if(!cv){cv=document.getElementById('orb');if(!cv)return;cx=cv.getContext('2d');build();addEventListener('resize',()=>{if(raf)size()});
+      cv.addEventListener('pointerdown',down);cv.addEventListener('pointermove',move,{passive:false});cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',()=>drag=null);
+      cv.addEventListener('pointerleave',()=>{if(!drag){hover=-1}})}
     size();if(!raf)raf=requestAnimationFrame(frame)}
   function off(){if(raf)cancelAnimationFrame(raf);raf=0}
   document.addEventListener('visibilitychange',()=>{if(document.hidden)off();else if(document.documentElement.dataset.theme==='hud')on()});
-  return{sync(){document.documentElement.dataset.theme==='hud'?on():off()}}})();
+  return{sync(){document.documentElement.dataset.theme==='hud'?on():off()},
+    hub(list){nodes=list&&list.length?list:null;hover=-1;if(!nodes){zoom=null;document.body.classList.remove('hubzoom')}},
+    open(i){open(i)}}})();
 function getTheme(){try{return localStorage.getItem('1percent-theme')||'dark'}catch(e){return 'dark'}}
 function applyTheme(){const t=getTheme(),l=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches),h=t==='hud';
   document.documentElement.dataset.theme=h?'hud':l?'light':'dark';const m=document.querySelector('meta[name=theme-color]');if(m)m.content=h?'#01060b':l?'#f4f5f7':'#000000';
   if(h&&!document.getElementById('hudfont')){const k=document.createElement('link');k.id='hudfont';k.rel='stylesheet';k.href='https://fonts.googleapis.com/css2?family=Exo+2:wght@200;300;400;500&display=swap';document.head.appendChild(k)}Orb.sync()}
-function setTheme(t){try{localStorage.setItem('1percent-theme',t)}catch(e){}applyTheme();const y=scrollY;render();scrollTo(0,y)}
+function setTheme(t){try{localStorage.setItem('1percent-theme',t)}catch(e){}applyTheme();if(t!=='hud'&&view==='hub')view=period;const y=scrollY;render();scrollTo(0,y)}
 try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if(getTheme()==='system')applyTheme()})}catch(e){}
 try{Orb.sync()}catch(e){}
 function settingsView(){
@@ -3103,7 +3188,7 @@ $('#btnSettings').onclick=()=>{view=view==='settings'?period:'settings';render()
 $('#btnWorkout').onclick=()=>{if(view!=='workout')woSel=todayISO();view=view==='workout'?period:'workout';render();scrollTo(0,0)};
 $('#btnTodo').onclick=()=>{if(view!=='todo')todoDay=todayISO();view=view==='todo'?period:'todo';render();scrollTo(0,0)};
 $('#btnFinance').onclick=()=>{view=period;render();scrollTo(0,0)};
-const goHome=()=>{if(view==='settings'||view==='workout'||view==='todo'){view=period;render()}scrollTo(0,0)};
+const goHome=()=>{if(isHud()){view='hub';render()}else if(view==='settings'||view==='workout'||view==='todo'){view=period;render()}scrollTo(0,0)};
 $('#home').onclick=goHome;$('#home').onkeydown=e=>{if(e.key==='Enter')goHome()};
 $('#btnAdd').onclick=()=>view==='todo'?($('#tdIn')&&$('#tdIn').focus()):view==='workout'?editWorkout(null):editTx(null);
 $('#btnImport').onclick=openImport;
