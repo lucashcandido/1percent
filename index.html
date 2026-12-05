@@ -7,8 +7,9 @@
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark light">
 <script>(function(){var t='dark';try{t=localStorage.getItem('1percent-theme')||'dark'}catch(e){}
-  var l=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches);
-  document.documentElement.dataset.theme=l?'light':'dark';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=l?'#f4f5f7':'#000000'})()</script>
+  var l=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches),h=t==='hud';
+  document.documentElement.dataset.theme=h?'hud':l?'light':'dark';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=h?'#01060b':l?'#f4f5f7':'#000000';
+  if(h)document.write('<link id="hudfont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap">')})()</script>
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="1Percent">
@@ -279,7 +280,7 @@ button.ovbtn:hover{background:#e1e4e9}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);margin-bottom:14px}
 .seg button{border:0;background:transparent;color:var(--mut);font:600 14px var(--sans)!important;font-style:normal!important;text-transform:none;letter-spacing:0;border-radius:9px;padding:7px}
 .seg button.on{background:#d4d7dd;color:#0b0d12}
-.seg.seg3{grid-template-columns:repeat(3,1fr)}
+.seg.seg3{grid-template-columns:repeat(3,1fr)}.seg.seg4{grid-template-columns:repeat(4,1fr)}
 .ovnav{display:flex;align-items:center;justify-content:center;gap:4px;margin:-4px 0 10px}
 .ovnav #ovSub{font:800 italic 22px/1 var(--serif);text-transform:uppercase;color:#fff;text-align:center;min-width:0}
 .ovnav button.navarrow{font-size:26px!important;min-width:44px;padding:2px 10px 4px}
@@ -476,6 +477,107 @@ button.upx:hover{color:var(--neg);background:rgba(255,255,255,.06)}
 :root[data-theme="light"] .upfile{background:rgba(10,15,30,.03)}
 :root[data-theme="light"] button.upx{background:transparent;border:0}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.card,.modal,.login,table,header{background:rgba(10,13,21,.96)}}
+/* ===== HUD-Design: holografisches Cyan-Interface ===== */
+:root[data-theme="hud"]{color-scheme:dark;
+  --bg:#01060b;--tx:#d9f7ff;--mut:#6fb7c9;--dim:#3f7686;--line:rgba(0,229,255,.16);
+  --acc:#00e5ff;--pos:#3dffc5;--neg:#ff4d6d;--hov:rgba(0,229,255,.06);
+  --glass:rgba(0,22,34,.42);--cy:0,229,255;
+  --rim:linear-gradient(135deg,rgba(0,229,255,.7),rgba(0,229,255,.12) 30%,rgba(0,229,255,.05) 60%,rgba(0,229,255,.55));
+  --chrome-tx:linear-gradient(180deg,#e9fdff,#7ff0ff 55%,#00b8d4);
+  --serif:"Orbitron","Rajdhani",sans-serif;--sans:"Rajdhani",ui-sans-serif,system-ui,sans-serif;--mono:"Share Tech Mono",ui-monospace,monospace}
+:root[data-theme="hud"] *{scrollbar-color:rgba(0,229,255,.3) transparent}
+:root[data-theme="hud"] ::selection{background:rgba(0,229,255,.3)}
+:root[data-theme="hud"],:root[data-theme="hud"] body{background:#01060b}
+:root[data-theme="hud"] body{font-size:15.5px;letter-spacing:.01em;font-weight:500}
+/* Hintergrund: Raster, Leuchten, langsam drehende Ringe, Scanlines */
+:root[data-theme="hud"] .liquid{display:block;background:
+  radial-gradient(60% 45% at 50% 0%,rgba(0,140,180,.22),transparent 70%),
+  radial-gradient(50% 40% at 50% 100%,rgba(0,90,130,.18),transparent 70%),
+  linear-gradient(rgba(0,229,255,.045) 1px,transparent 1px) 0 0/44px 44px,
+  linear-gradient(90deg,rgba(0,229,255,.045) 1px,transparent 1px) 0 0/44px 44px,#01060b}
+:root[data-theme="hud"] .liquid i{filter:none;opacity:1;border-radius:50%;background:none;left:50%;top:46%;
+  border:1px solid rgba(0,229,255,.10);animation:hudspin 120s linear infinite}
+:root[data-theme="hud"] .liquid i:nth-child(1){width:110vmin;height:110vmin;margin:-55vmin 0 0 -55vmin;border-style:dashed;border-width:2px;border-color:rgba(0,229,255,.07)}
+:root[data-theme="hud"] .liquid i:nth-child(2){width:80vmin;height:80vmin;margin:-40vmin 0 0 -40vmin;right:auto;bottom:auto;
+  border:1px solid transparent;border-top-color:rgba(0,229,255,.22);border-bottom-color:rgba(0,229,255,.12);animation-duration:70s;animation-direction:reverse}
+:root[data-theme="hud"] .liquid i:nth-child(3){width:50vmin;height:50vmin;margin:-25vmin 0 0 -25vmin;
+  border:6px dotted rgba(0,229,255,.06);animation-duration:200s}
+:root[data-theme="hud"] .liquid::after{opacity:1;mix-blend-mode:normal;
+  background:repeating-linear-gradient(180deg,rgba(0,229,255,.025) 0 1px,transparent 1px 3px)}
+@keyframes hudspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){:root[data-theme="hud"] .liquid i{animation:none}}
+/* Panels mit abgeschrägten Ecken und Leuchtkanten */
+:root[data-theme="hud"] .card,:root[data-theme="hud"] .modal,:root[data-theme="hud"] .login,:root[data-theme="hud"] table{
+  border-radius:4px!important;background:linear-gradient(180deg,rgba(0,40,58,.45),rgba(0,14,24,.55));
+  box-shadow:inset 0 0 24px rgba(var(--cy),.06),0 0 18px -6px rgba(var(--cy),.35)}
+:root[data-theme="hud"] .card::after,:root[data-theme="hud"] .modal::after,:root[data-theme="hud"] .login::after,:root[data-theme="hud"] .tablewrap::after{
+  padding:0;-webkit-mask:none;mask:none;border:1px solid rgba(var(--cy),.28);border-radius:4px;background:
+  linear-gradient(#00e5ff,#00e5ff) 0 0/14px 2px,linear-gradient(#00e5ff,#00e5ff) 0 0/2px 14px,
+  linear-gradient(#00e5ff,#00e5ff) 100% 0/14px 2px,linear-gradient(#00e5ff,#00e5ff) 100% 0/2px 14px,
+  linear-gradient(#00e5ff,#00e5ff) 0 100%/14px 2px,linear-gradient(#00e5ff,#00e5ff) 0 100%/2px 14px,
+  linear-gradient(#00e5ff,#00e5ff) 100% 100%/14px 2px,linear-gradient(#00e5ff,#00e5ff) 100% 100%/2px 14px;background-repeat:no-repeat;
+  filter:drop-shadow(0 0 3px rgba(0,229,255,.7))}
+:root[data-theme="hud"] .tablewrap{border-radius:4px}
+:root[data-theme="hud"] .modal{background:rgba(1,14,22,.92)}
+:root[data-theme="hud"] .modal-bg{background:rgba(0,8,14,.7)}
+/* Schrift */
+:root[data-theme="hud"] header h1,:root[data-theme="hud"] .modal h3,:root[data-theme="hud"] .login h2,:root[data-theme="hud"] main>.row strong,
+:root[data-theme="hud"] .ptitle,:root[data-theme="hud"] button.navarrow,:root[data-theme="hud"] .ovnav #ovSub,:root[data-theme="hud"] .asst-head strong,:root[data-theme="hud"] .impdate b{
+  font-family:var(--serif)!important;font-style:normal!important;font-weight:700!important;letter-spacing:.08em;color:#bff8ff!important;-webkit-text-fill-color:#bff8ff;
+  text-shadow:0 0 8px rgba(0,229,255,.75),0 0 22px rgba(0,229,255,.35)}
+:root[data-theme="hud"] .ptitle{font-size:30px!important}:root[data-theme="hud"] .ptitle.day{font-size:24px!important}
+:root[data-theme="hud"] button.navarrow{font-size:30px!important;background:none!important;border:0!important;box-shadow:none!important}
+:root[data-theme="hud"] header h1{font-size:24px!important;letter-spacing:.14em}
+:root[data-theme="hud"] h2{font:600 14px/1 var(--serif)!important;letter-spacing:.2em;color:#7fe9ff;text-shadow:0 0 8px rgba(0,229,255,.5)}
+:root[data-theme="hud"] h2::before{content:"";width:8px;height:8px;flex:none;border:1px solid #00e5ff;transform:rotate(45deg);box-shadow:0 0 6px #00e5ff}
+:root[data-theme="hud"] h2::after{background:linear-gradient(90deg,rgba(0,229,255,.5),transparent)}
+:root[data-theme="hud"] .card .l,:root[data-theme="hud"] th{font-family:var(--serif);font-size:10.5px;letter-spacing:.18em;color:var(--mut)}
+:root[data-theme="hud"] .card .v{font-family:var(--mono);font-weight:400;letter-spacing:0;color:#e9fdff;text-shadow:0 0 10px rgba(0,229,255,.6)}
+:root[data-theme="hud"] .card .v.pos{color:var(--pos);text-shadow:0 0 10px rgba(61,255,197,.55)}
+:root[data-theme="hud"] .card .v.neg{color:var(--neg);text-shadow:0 0 10px rgba(255,77,109,.55)}
+:root[data-theme="hud"] td,:root[data-theme="hud"] .bar .amt{font-variant-numeric:tabular-nums}
+:root[data-theme="hud"] th,:root[data-theme="hud"] td{border-bottom-color:rgba(0,229,255,.1)}
+/* Kopfzeile + Logo */
+:root[data-theme="hud"] header{background:linear-gradient(180deg,rgba(1,10,16,.92),rgba(1,10,16,.6));border-bottom:1px solid rgba(0,229,255,.25);box-shadow:0 1px 14px -4px rgba(0,229,255,.4)}
+:root[data-theme="hud"] .logo{border-radius:50%!important;box-shadow:0 0 0 1px rgba(0,229,255,.7),0 0 0 4px rgba(0,229,255,.12),0 0 16px rgba(0,229,255,.6)}
+/* Knöpfe */
+:root[data-theme="hud"] button{font-family:var(--serif);font-weight:600;font-size:12.5px;letter-spacing:.14em;border-radius:3px;
+  background:rgba(0,229,255,.05);border:1px solid rgba(0,229,255,.35);color:#bff8ff}
+:root[data-theme="hud"] button:hover{background:rgba(0,229,255,.14);border-color:#00e5ff;box-shadow:0 0 12px rgba(0,229,255,.35)}
+:root[data-theme="hud"] button.icon-btn,:root[data-theme="hud"] .linkbtn{background:transparent;border:0;box-shadow:none}
+:root[data-theme="hud"] button.icon-btn{color:#7fe9ff}
+:root[data-theme="hud"] button.icon-btn:hover,:root[data-theme="hud"] button.icon-btn.active{color:#e9fdff;background:rgba(0,229,255,.1);filter:drop-shadow(0 0 6px rgba(0,229,255,.8))}
+:root[data-theme="hud"] nav button.active,:root[data-theme="hud"] button.primary,:root[data-theme="hud"] .seg button.on,:root[data-theme="hud"] button.ovbtn,:root[data-theme="hud"] .fab,
+:root[data-theme="hud"] .mchips.pick .mchip.on,:root[data-theme="hud"] button.micbtn{
+  background:linear-gradient(180deg,rgba(0,229,255,.35),rgba(0,150,190,.25));color:#eaffff;border:1px solid #00e5ff;
+  box-shadow:0 0 14px rgba(0,229,255,.45),inset 0 0 10px rgba(0,229,255,.25);text-shadow:0 0 6px rgba(0,229,255,.9)}
+:root[data-theme="hud"] button.primary:hover,:root[data-theme="hud"] .fab:hover{background:rgba(0,229,255,.45)}
+:root[data-theme="hud"] .fab{border-radius:4px;font-size:13px}
+:root[data-theme="hud"] button.micbtn.rec{background:rgba(255,77,109,.35);border-color:#ff4d6d;box-shadow:0 0 16px rgba(255,77,109,.6)}
+:root[data-theme="hud"] .seg,:root[data-theme="hud"] nav{border-radius:3px;background:rgba(0,229,255,.04);border:1px solid rgba(0,229,255,.2)}
+:root[data-theme="hud"] .seg button{font-family:var(--serif)!important;font-size:11.5px!important;letter-spacing:.14em;border-radius:2px;border:0;background:transparent;color:var(--mut)}
+:root[data-theme="hud"] button.pill,:root[data-theme="hud"] .pill,:root[data-theme="hud"] .mchip,:root[data-theme="hud"] .acc,:root[data-theme="hud"] code{
+  border-radius:2px;background:rgba(0,229,255,.06);border:1px solid rgba(0,229,255,.25);color:#9feeff;font-family:var(--sans)!important}
+/* Eingabefelder */
+:root[data-theme="hud"] input,:root[data-theme="hud"] select,:root[data-theme="hud"] textarea{border-radius:2px;background:rgba(0,30,44,.5);border:1px solid rgba(0,229,255,.22);color:#e9fdff}
+:root[data-theme="hud"] input:focus,:root[data-theme="hud"] select:focus,:root[data-theme="hud"] textarea:focus{border-color:#00e5ff;box-shadow:0 0 0 1px rgba(0,229,255,.5),0 0 14px rgba(0,229,255,.3)}
+:root[data-theme="hud"] input::placeholder{color:#3f7686}
+:root[data-theme="hud"] input[type=checkbox]{accent-color:#00e5ff}
+:root[data-theme="hud"] select option{background:#011019;color:#d9f7ff}
+/* Balken */
+:root[data-theme="hud"] .bar .track,:root[data-theme="hud"] .fixbar{border-radius:0;background:rgba(0,229,255,.08)}
+:root[data-theme="hud"] .bar .fill{border-radius:0;box-shadow:0 0 10px currentColor}
+/* Overlays */
+:root[data-theme="hud"] #asst{border-radius:4px;background:rgba(1,12,20,.94);border:1px solid rgba(0,229,255,.35);box-shadow:0 0 30px rgba(0,229,255,.25)}
+:root[data-theme="hud"] #asstLog .msg.user{background:rgba(0,229,255,.18);border:1px solid rgba(0,229,255,.45);color:#eaffff}
+:root[data-theme="hud"] .updbar{border-radius:3px;background:rgba(1,14,22,.95);border-color:rgba(0,229,255,.4)}
+:root[data-theme="hud"] *{font-style:normal!important}
+:root[data-theme="hud"] .warn{border-radius:3px;background:rgba(255,190,60,.06);border:1px solid rgba(255,190,60,.35);color:#ffe2a8}
+:root[data-theme="hud"] .fixchk span{border-color:rgba(0,229,255,.55)!important;background:rgba(0,229,255,.04);box-shadow:0 0 6px rgba(0,229,255,.25)}
+:root[data-theme="hud"] .fixchk input:checked+span{background:rgba(0,229,255,.75);border-color:#00e5ff!important;box-shadow:0 0 10px rgba(0,229,255,.8)}
+:root[data-theme="hud"] .fixchk input:checked+span::after{border-color:#002630}
+:root[data-theme="hud"] .bodymap image{filter:sepia(1) saturate(7) hue-rotate(140deg) brightness(.9) drop-shadow(0 0 3px rgba(0,229,255,.7))}
+:root[data-theme="hud"] .bodymap .mz:hover{fill:rgba(0,229,255,.1)}
 </style>
 </head>
 <body>
@@ -494,7 +596,7 @@ button.upx:hover{color:var(--neg);background:rgba(255,255,255,.06)}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-05.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-05.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1507,8 +1609,9 @@ function settingsHead(){
   <div class="periodsub"><button id="setSync">Sync &amp; Daten · Claude</button></div>`;
 }
 function getTheme(){try{return localStorage.getItem('1percent-theme')||'dark'}catch(e){return 'dark'}}
-function applyTheme(){const t=getTheme(),l=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches);
-  document.documentElement.dataset.theme=l?'light':'dark';const m=document.querySelector('meta[name=theme-color]');if(m)m.content=l?'#f4f5f7':'#000000'}
+function applyTheme(){const t=getTheme(),l=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches),h=t==='hud';
+  document.documentElement.dataset.theme=h?'hud':l?'light':'dark';const m=document.querySelector('meta[name=theme-color]');if(m)m.content=h?'#01060b':l?'#f4f5f7':'#000000';
+  if(h&&!document.getElementById('hudfont')){const k=document.createElement('link');k.id='hudfont';k.rel='stylesheet';k.href='https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap';document.head.appendChild(k)}}
 function setTheme(t){try{localStorage.setItem('1percent-theme',t)}catch(e){}applyTheme();const y=scrollY;render();scrollTo(0,y)}
 try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if(getTheme()==='system')applyTheme()})}catch(e){}
 function settingsView(){
@@ -1516,7 +1619,7 @@ function settingsView(){
   const list=t=>S.cats.map((c,i)=>[c,i]).filter(([c])=>catType(c)===t).map(([c,i])=>row(c,i)).join('')||'<p class="muted">Noch keine.</p>';
   return settingsHead()+`
   <h2>Darstellung</h2>
-  <div class="card"><div class="seg seg3 themeseg" role="radiogroup" aria-label="Darstellung">${[['dark','Dunkel'],['light','Hell'],['system','System']].map(([k,l])=>`<button type="button" role="radio" aria-checked="${getTheme()===k}" class="${getTheme()===k?'on':''}" data-theme-set="${k}">${l}</button>`).join('')}</div>
+  <div class="card"><div class="seg seg4 themeseg" role="radiogroup" aria-label="Darstellung">${[['dark','Dunkel'],['light','Hell'],['hud','HUD'],['system','System']].map(([k,l])=>`<button type="button" role="radio" aria-checked="${getTheme()===k}" class="${getTheme()===k?'on':''}" data-theme-set="${k}">${l}</button>`).join('')}</div>
     <p class="muted" style="margin:8px 0 0">Gilt für dieses Gerät. „System“ folgt der Einstellung deines Handys/Computers.</p></div>
   <h2>Ausgaben-Kategorien</h2>
   <div class="card">${list(EXP)}<button id="addCat" data-t="expense">+ Ausgaben-Kategorie</button></div>
