@@ -80,8 +80,8 @@ export function compute(raw, now = new Date()) {
 
   // ToDos + Important Dates
   const todo = (T && T.todo) || [];
-  const todayTodos = todo.filter((x) => !x.kind && x.date === today).sort((a, b) => (a.c || 0) - (b.c || 0));
-  const overdue = todo.filter((x) => !x.kind && !x.done && x.date < today).length;
+  const todayTodos = todo.filter((x) => !x.kind && x.date === today).sort((a, b) => { const k = (x) => (x.src === "gcal" ? (x.time ? "1" + x.time : "0") : "2"); return (k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0) || (a.c || 0) - (b.c || 0); });
+  const overdue = todo.filter((x) => !x.kind && x.src !== "gcal" && !x.done && x.date < today).length;
   const next = (x) => { if (x.rep !== "y") return x.date; const y = now.getFullYear(); let d = y + x.date.slice(4); if (d < today) d = y + 1 + x.date.slice(4); return d; };
   const dates = todo.filter((x) => x.kind === "imp").map((x) => ({ x, d: next(x) })).filter((o) => o.d >= today)
     .sort((a, b) => a.d.localeCompare(b.d) || (a.x.time || "99").localeCompare(b.x.time || "99")).slice(0, 4)
@@ -139,7 +139,7 @@ export const render = ({ output, error }) => {
       {d.saved !== null && d.fixAll > 0 && <div className="row"><span className="mut">Fixkosten offen</span><span className={d.late ? "neg" : ""}>{d.fixOpen} von {d.fixAll}{d.late ? ` · ${d.late} überfällig` : ""}</span></div>}
 
       <h4>Heute {openT.length ? `· ${openT.length} offen` : ""}</h4>
-      {d.todayTodos.length ? d.todayTodos.slice(0, 5).map((t) => <div className="row" key={t.id}><span className={t.done ? "done" : ""}>{t.done ? "✓ " : "○ "}{t.text}</span></div>)
+      {d.todayTodos.length ? d.todayTodos.slice(0, 5).map((t) => <div className="row" key={t.id}><span className={t.done ? "done" : ""}>{t.done ? "✓ " : "○ "}{t.time ? t.time + " " : ""}{t.text}</span></div>)
         : <div className="row mut"><span>Keine ToDos für heute</span></div>}
       {d.todayTodos.length > 5 && <div className="row mut"><span>+ {d.todayTodos.length - 5} weitere</span></div>}
       {d.overdue > 0 && <div className="row neg"><span>{d.overdue} offen von früheren Tagen</span></div>}

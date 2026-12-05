@@ -463,6 +463,7 @@ body.td #btnImport{display:none}
 .tdchk input:checked+span::after{left:8px;top:4px;width:6px;height:11px}
 .tdadd input{min-width:0}
 .tdrow .fixname{word-break:break-word}
+.tdrow .tdcal{font-size:12.5px;margin-top:2px}
 button.tdmove{flex:none;font:500 12.5px var(--sans)!important;font-style:normal!important;text-transform:none;letter-spacing:0;padding:4px 10px}
 /* --- Upload-Liste --- */
 .upfiles{display:flex;flex-direction:column;gap:6px;margin-top:12px}
@@ -493,7 +494,7 @@ button.upx:hover{color:var(--neg);background:rgba(255,255,255,.06)}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-11-08.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-05.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1280,12 +1281,12 @@ function bindWorkout(){
 let todoDay=todayISO();
 const tdLabel=d=>{const t=todayISO();return d===t?'Heute':d===shiftDay(t,1)?'Morgen':d===shiftDay(t,-1)?'Gestern':new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'})};
 function todoView(){
-  const t=todayISO(),list=S.todo.filter(x=>!x.kind&&x.date===todoDay),open=list.filter(x=>!x.done).sort((a,b)=>(a.c||0)-(b.c||0)),done=list.filter(x=>x.done).sort((a,b)=>(a.done||0)-(b.done||0));
-  const old=todoDay===t?S.todo.filter(x=>!x.kind&&!x.done&&x.date<t).sort((a,b)=>a.date.localeCompare(b.date)||(a.c||0)-(b.c||0)):[];
+  const t=todayISO(),list=S.todo.filter(x=>!x.kind&&x.date===todoDay),tk=x=>x.src==='gcal'?(x.time?'1'+x.time:'0'):'2',open=list.filter(x=>!x.done).sort((a,b)=>(tk(a)<tk(b)?-1:tk(a)>tk(b)?1:0)||(a.c||0)-(b.c||0)),done=list.filter(x=>x.done).sort((a,b)=>(a.done||0)-(b.done||0));
+  const old=todoDay===t?S.todo.filter(x=>!x.kind&&x.src!=='gcal'&&!x.done&&x.date<t).sort((a,b)=>a.date.localeCompare(b.date)||(a.c||0)-(b.c||0)):[];
   const sub=todoDay===t?new Date(t+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}):'';
   const row=(x,showDate)=>`<div class="fixrow tdrow${x.done?' done':''}">
       <label class="fixchk tdchk" title="${x.done?'Wieder öffnen':'Erledigt'}"><input type="checkbox" data-tdc="${x.id}" ${x.done?'checked':''} aria-label="${esc(x.text)} erledigt"><span></span></label>
-      <div class="fixmain" data-tde="${x.id}" role="button" tabindex="0"><div class="fixname">${esc(x.text)}</div>${showDate?`<div class="muted">${tdLabel(x.date)}</div>`:''}</div>
+      <div class="fixmain" data-tde="${x.id}" role="button" tabindex="0"><div class="fixname">${esc(x.text)}</div>${x.src==='gcal'?`<div class="muted tdcal">📅 ${[x.time,x.cal].filter(Boolean).map(esc).join(' · ')||'Kalender'}</div>`:''}${showDate?`<div class="muted">${tdLabel(x.date)}</div>`:''}</div>
       ${showDate?`<button type="button" class="tdmove" data-tdm="${x.id}" title="Auf heute verschieben">Heute</button>`:''}</div>`;
   return `<div class="period"><button id="tdPrev" class="navarrow" aria-label="Vorheriger Tag">&lt;</button><span class="ptitle${todoDay===t?'':' day'}" id="tdTitle" title="Zu heute">${tdLabel(todoDay)}</span><button id="tdNext" class="navarrow" aria-label="Nächster Tag">&gt;</button></div>
   ${sub?`<p class="muted" style="text-align:center;margin:2px 0 0">${sub}</p>`:todoDay!==t?`<div class="periodsub"><button id="tdToday" type="button" class="ovbtn">Zu heute</button></div>`:''}
@@ -1355,7 +1356,7 @@ function bindTodo(){
   document.querySelectorAll('[data-tdc]').forEach(e=>e.onchange=()=>keep(()=>{const x=S.todo.find(v=>v.id===e.dataset.tdc);if(x)x.done=e.checked?Date.now():0}));
   document.querySelectorAll('[data-tde]').forEach(e=>{const go=()=>editTodo(e.dataset.tde);e.onclick=go;e.onkeydown=ev=>{if(ev.key==='Enter')go()}});
   document.querySelectorAll('[data-tdm]').forEach(b=>b.onclick=()=>keep(()=>{const x=S.todo.find(v=>v.id===b.dataset.tdm);if(x)x.date=todayISO()}));
-  on('#tdMoveAll',()=>keep(()=>{const t=todayISO();S.todo.forEach(x=>{if(!x.kind&&!x.done&&x.date<t)x.date=t})}));
+  on('#tdMoveAll',()=>keep(()=>{const t=todayISO();S.todo.forEach(x=>{if(!x.kind&&x.src!=='gcal'&&!x.done&&x.date<t)x.date=t})}));
 }
 
 /* Alle Buchungen des angezeigten Monats/Tags löschen (bei gewähltem Konto nur dessen) – mit Rückgängig */
