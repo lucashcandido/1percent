@@ -27,7 +27,7 @@ Im Ordner [`widget/`](widget/1percent.widget) liegt ein Widget für [Übersicht]
 
 ## Google Kalender → ToDos
 
-Im Daten-Repo läuft stündlich die Action `Google Kalender -> ToDos` (`.github/workflows/gcal.yml`, Skript `scripts/gcal_sync.py`). Sie liest die geheimen iCal-Adressen aus dem Repo-Secret `GCAL_ICS` (eine Adresse pro Zeile) und trägt die Termine der nächsten 14 Tage als ToDos ein – mit Uhrzeit und Kalendername. Geänderte Termine werden angepasst, abgesagte verschwinden (wenn noch nicht abgehakt), in 1P gelöschte kommen nicht wieder. Vergangene Termine landen nicht in „Offen von früheren Tagen“.
+Im Daten-Repo läuft alle 2 Stunden die Action `Google Kalender -> ToDos` (`.github/workflows/gcal.yml`, Skript `scripts/gcal_sync.py`). Sie liest die geheimen iCal-Adressen aus dem Repo-Secret `GCAL_ICS` (eine Adresse pro Zeile) und trägt die Termine der nächsten 14 Tage als ToDos ein – mit Uhrzeit und Kalendername. Geänderte Termine werden angepasst, abgesagte verschwinden (wenn noch nicht abgehakt), in 1P gelöschte kommen nicht wieder. Vergangene Termine landen nicht in „Offen von früheren Tagen“.
 
 ## Aufbau
 
