@@ -29,6 +29,10 @@ Im Ordner [`widget/`](widget/1percent.widget) liegt ein Widget für [Übersicht]
 
 Im Daten-Repo läuft alle 2 Stunden die Action `Google Kalender -> ToDos` (`.github/workflows/gcal.yml`, Skript `scripts/gcal_sync.py`). Sie liest die geheimen iCal-Adressen aus dem Repo-Secret `GCAL_ICS` (eine Adresse pro Zeile) und trägt die Termine der nächsten 14 Tage als ToDos ein – mit Uhrzeit und Kalendername. Geänderte Termine werden angepasst, abgesagte verschwinden (wenn noch nicht abgehakt), in 1P gelöschte kommen nicht wieder. Vergangene Termine landen nicht in „Offen von früheren Tagen“.
 
+## Sprache → ToDos & Termine (iPhone, Scriptable)
+
+`scriptable/1P Sprache.js` nimmt einen diktierten Satz, lässt Claude (Haiku) ToDos und Termine darin erkennen und trägt sie ein: ToDos direkt in `data/todos.json` im Daten-Repo, Termine in den iPhone-Kalender (der zu Google synchronisiert und so auch in 1P landet). Start per Siri über einen Kurzbefehl „Text diktieren → Skript ausführen → Ergebnis anzeigen“. GitHub-Token und Anthropic-Schlüssel fragt das Skript beim ersten Start in Scriptable ab und legt sie im Schlüsselbund des iPhones ab.
+
 ## Aufbau
 
 | Repo | Sichtbarkeit | Inhalt |
