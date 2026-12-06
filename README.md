@@ -35,7 +35,7 @@ Im Daten-Repo läuft alle 2 Stunden die Action `Google Kalender -> ToDos` (`.git
 
 ## Bankverbindung (Enable Banking)
 
-Unter *Einstellungen → Bankverbindung* verbindest du Commerzbank und N26. Die Freigabe läuft über die Bank (PSD2, nur lesend) mit [Enable Banking](https://enablebanking.com) im kostenlosen Modus für eigene Konten. Die Action `Bank -> 1Percent` im Daten-Repo (`scripts/bank_sync.py`) legt den Freigabe-Link an, holt nach der Rückkehr die Sitzung und danach jeden Morgen die neuen Umsätze. Bereits vorhandene Buchungen (z. B. aus Kontoauszügen) werden erkannt (gleiches Konto, gleicher Betrag, ±3 Tage) und nicht doppelt angelegt. Kategorien kommen aus Kontoinhaber-Regel, gemeinsamen Spaces, gelernten Zuordnungen und Regeln.
+Unter *Einstellungen → Bankverbindung* verbindest du Commerzbank und N26. Die Freigabe läuft über die Bank (PSD2, nur lesend) mit [Enable Banking](https://enablebanking.com) im kostenlosen Modus für eigene Konten. Die Action `Bank -> 1Percent` im Daten-Repo (`scripts/bank_sync.py`) legt den Freigabe-Link an, holt nach der Rückkehr die Sitzung und danach täglich um ca. 12 und 23 Uhr die neuen und vorgemerkten Umsätze. Bereits vorhandene Buchungen (z. B. aus Kontoauszügen) werden erkannt (gleiches Konto, gleicher Betrag, ±3 Tage) und nicht doppelt angelegt. Kategorien kommen aus Kontoinhaber-Regel, gemeinsamen Spaces, gelernten Zuordnungen und Regeln.
 
 Benötigt: Secret `EB_KEY` (privater Schlüssel der Enable-Banking-App) und `bank/config.json` mit `{"app_id": "…"}` im Daten-Repo. Die Freigabe muss je nach Bank alle 90–180 Tage erneuert werden; 1P erinnert 10 Tage vorher.
 
