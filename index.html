@@ -285,7 +285,7 @@ button.ovbtn:hover{background:#e1e4e9}
 .ovnav #ovSub{font:800 italic 22px/1 var(--serif);text-transform:uppercase;color:#fff;text-align:center;min-width:0}
 .ovnav button.navarrow{font-size:26px!important;min-width:44px;padding:2px 10px 4px}
 @media(max-width:600px){.seg button{font-size:13px!important;padding:7px 4px}.ovnav #ovSub{font-size:17px}}
-.ovkpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:4px}
+.ovkpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:4px}
 .ovkpi span{display:block;font-size:12px;color:var(--mut)}.ovkpi b{display:block;font:800 italic 22px/1.2 var(--serif);white-space:nowrap}
 .ovwrap{position:relative;touch-action:pan-y;outline-offset:4px;border-radius:8px}
 .ovwrap h4{margin:16px 0 4px;font:500 13px var(--sans);color:var(--mut);text-transform:none;letter-spacing:0}
@@ -571,6 +571,10 @@ body.hubzoom main{opacity:0;transition:opacity .35s}
 @media(max-width:600px){.hubgreet{font-size:24px}}
 .moffbtn{display:inline-flex;align-items:center;justify-content:center;line-height:1;padding:4px 6px!important;margin:0 8px 0 0;min-width:0;border-radius:999px;background:transparent;border:1px solid var(--line);color:var(--mut);vertical-align:middle;font-style:normal!important}
 tr.moff td{opacity:.35}tr.moff td:first-child{opacity:.8}
+.ovmonths{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 2px}
+.ovm{display:inline-flex;align-items:center;gap:5px;padding:4px 10px!important;font-size:12px!important;border-radius:999px;min-width:0;font-style:normal!important;text-transform:none!important;letter-spacing:0!important}
+.ovm.off{opacity:.45;text-decoration:line-through}
+.offm{stroke:var(--dim);stroke-width:3;stroke-linecap:round;opacity:.6}
 </style>
 </head>
 <body>
@@ -589,7 +593,7 @@ tr.moff td{opacity:.35}tr.moff td:first-child{opacity:.8}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-06.7';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-06.8';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -2726,7 +2730,8 @@ function ovDays(month){
 function ovMonths(keys){
   const map={};for(const k of keys)map[k]={key:k,in:0,out:0,any:false,cats:{}};
   for(const t of ovTx()){const p=map[t.date.slice(0,7)];if(!p)continue;if(t.amount>0)p.in+=t.amount;else{p.out-=t.amount;p.cats[t.category||'']=(p.cats[t.category||'']||0)-t.amount}p.any=true}
-  let run=0;return keys.map(k=>{const p=map[k];p.in=round2(p.in);p.out=round2(p.out);p.net=round2(p.in-p.out);run=round2(run+p.net);p.cum=run;return p});
+  const off=new Set(S.yoff||[]);
+  let run=0;return keys.map(k=>{const p=map[k];p.in=round2(p.in);p.out=round2(p.out);p.net=round2(p.in-p.out);p.off=off.has(k);if(!p.off)run=round2(run+p.net);p.cum=run;return p});
 }
 const ov={mode:'days',cur:-1,cfg:null,geo:null};
 function ovBase(){
@@ -2768,8 +2773,12 @@ function ovRender(){
   const cfg=ov.cfg=ovConfig();ov.cur=-1;ov.geo=null;
   document.querySelectorAll('#ovMode button').forEach(b=>{const on=b.dataset.m===ov.mode;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
   $('#ovSub').textContent=cfg.sub+(filter.acc!=='*'?' · '+(filter.acc||NO_ACC):'');
-  const used=cfg.pts.filter(p=>p.any),sIn=round2(cfg.pts.reduce((a,p)=>a+p.in,0)),sOut=round2(cfg.pts.reduce((a,p)=>a+p.out,0)),net=round2(sIn-sOut);
-  $('#ovBody').innerHTML=`<div class="ovkpi"><div><span>Einnahmen</span><b class="pos">${fmt(sIn)}</b></div><div><span>Ausgaben</span><b class="neg">${fmt(-sOut)}</b></div><div><span>Saldo</span><b class="${net<0?'neg':'pos'}">${fmtSigned(net)}</b></div></div>
+  const used=cfg.pts.filter(p=>p.any),on=cfg.pts.filter(p=>!p.off),sIn=round2(on.reduce((a,p)=>a+p.in,0)),sOut=round2(on.reduce((a,p)=>a+p.out,0)),net=round2(sIn-sOut);
+  const curM=todayISO().slice(0,7),avgPts=cfg.cats?on.filter(p=>p.any&&p.key<=curM):[],avg=avgPts.length?round2(avgPts.reduce((a,p)=>a+p.net,0)/avgPts.length):0;
+  const nOff=cfg.pts.filter(p=>p.off).length;
+  $('#ovBody').innerHTML=`<div class="ovkpi"><div><span>Einnahmen</span><b class="pos">${fmt(sIn)}</b></div><div><span>Ausgaben</span><b class="neg">${fmt(-sOut)}</b></div><div><span>Saldo</span><b class="${net<0?'neg':'pos'}">${fmtSigned(net)}</b></div>${cfg.cats?`<div><span>Ø Saldo / Monat</span><b class="${avg<0?'neg':'pos'}">${avgPts.length?fmtSigned(avg):'–'}</b></div>`:''}</div>
+   ${cfg.cats?`<div class="ovmonths" role="group" aria-label="Monate ein- oder ausblenden">${cfg.pts.map(p=>`<button type="button" class="ovm${p.off?' off':''}" data-ovm="${p.key}" aria-pressed="${!p.off}" title="${p.off?'Monat wieder einbeziehen':'Monat ausgrauen'}">${p.off?EYE_OFF:EYE_ON}${MON3[+p.key.slice(5)-1]}</button>`).join('')}</div>
+   <p class="muted" style="margin:4px 0 10px">Tippe auf einen Monat, um ihn auszugrauen – er zählt dann in Summen, Ø Saldo und kumuliertem Saldo nicht mit${nOff?` (${nOff} ausgegraut)`:''}.</p>`:''}
    ${used.length?`<div class="ovwrap" id="ovWrap" tabindex="0" role="group" aria-label="Diagramme – mit Pfeiltasten durch die ${ov.mode==='days'?'Tage':'Monate'}">
      <h4>${cfg.titleA}</h4><div class="ovlegend"><span><i class="k in"></i>Einnahmen ↑</span><span><i class="k out"></i>Ausgaben ↓</span></div><div id="ovA"></div>
      <h4>${cfg.titleB}</h4><div id="ovB"></div>
@@ -2778,6 +2787,7 @@ function ovRender(){
    <p class="muted">Tippe oder fahre über das Diagramm, um die Zahlen eines ${ov.mode==='days'?'Tages':'Monats'} zu sehen.</p>
    <details><summary>Alle Zahlen als Tabelle</summary><div class="ovtable"><table><thead><tr>${cfg.head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${used.map(p=>`<tr>${cfg.row(p).map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`
    :`<p class="muted" style="margin:20px 0">${cfg.empty}</p>`}`;
+  document.querySelectorAll('[data-ovm]').forEach(b=>b.onclick=()=>{const m=b.dataset.ovm,o=new Set(S.yoff||[]);o.has(m)?o.delete(m):o.add(m);S.yoff=[...o].sort();save();ovRender();render()});
   if(!used.length)return;
   const wrap=$('#ovWrap'),at=e=>{const r=wrap.getBoundingClientRect();return Math.floor((e.clientX-r.left-ov.geo.L)/ov.geo.band)};
   wrap.addEventListener('pointermove',e=>ovShow(at(e)));wrap.addEventListener('pointerdown',e=>ovShow(at(e)));
@@ -2792,14 +2802,15 @@ function ovDraw(){
   const axisX=(y0,h)=>cfg.ticks.map(i=>`<text class="tk" x="${x(i)}" y="${y0+h+15}" text-anchor="middle">${esc(cfg.tick(pts[i],i))}</text>`+(cfg.tick2&&cfg.tick2(pts[i],i)?`<text class="tk" x="${x(i)}" y="${y0+h+29}" text-anchor="middle">${cfg.tick2(pts[i],i)}</text>`:'')).join('');
   const grid=(lo,hi,step,y)=>{let g='';for(let v=-lo;v<=hi+1e-9;v+=step)g+=`<line class="${Math.abs(v)<1e-9?'ax':'gr'}" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="tk" x="${L-7}" y="${y(v)+4}" text-anchor="end">${compactEur(v)}</text>`;return g};
   /* A: Einnahmen nach oben, Ausgaben nach unten */
-  const maxIn=Math.max(...pts.map(p=>p.in)),maxOut=Math.max(...pts.map(p=>p.out));
+  const vis=pts.filter(p=>!p.off),maxIn=Math.max(0,...vis.map(p=>p.in)),maxOut=Math.max(0,...vis.map(p=>p.out));
   const sA=niceStep(Math.max(maxIn+maxOut,1),4),topA=Math.max(sA,Math.ceil(maxIn/sA)*sA),botA=Math.ceil(maxOut/sA)*sA,HA=190,TA=8,yA=v=>TA+(topA-v)/(topA+botA)*HA;
   const col=(i,v,cls)=>{if(!v)return '';const h=Math.max(1.5,Math.abs(yA(v)-yA(0))),r=Math.min(4,bw/2,h),x0=x(i)-bw/2,y0=yA(0);
     return cls==='in'?`<path class="bar in" data-i="${i}" d="M${x0},${y0}v${-(h-r)}q0,${-r} ${r},${-r}h${bw-2*r}q${r},0 ${r},${r}v${h-r}z"/>`:`<path class="bar out" data-i="${i}" d="M${x0},${y0}v${h-r}q0,${r} ${r},${r}h${bw-2*r}q${r},0 ${r},${-r}v${-(h-r)}z"/>`};
-  let a=grid(botA,topA,sA,yA);pts.forEach((p,i)=>{a+=col(i,p.in,'in')+col(i,-p.out,'out')});
+  const offMark=i=>`<line class="offm" x1="${x(i)-bw/2}" x2="${x(i)+bw/2}" y1="${yA(0)}" y2="${yA(0)}"/>`;
+  let a=grid(botA,topA,sA,yA);pts.forEach((p,i)=>{a+=p.off?offMark(i):col(i,p.in,'in')+col(i,-p.out,'out')});
   $('#ovA').innerHTML=`<svg viewBox="0 0 ${W} ${TA+HA+BX}" width="${W}" height="${TA+HA+BX}" role="img" aria-label="${cfg.titleA}">${a}${axisX(TA,HA)}<line class="cross" id="crossA" y1="${TA}" y2="${TA+HA}" visibility="hidden"/></svg>`;
   /* B: Saldo als Linie */
-  const idx=[];for(let i=cfg.from;i<cfg.to;i++)idx.push(i);
+  const idx=[];for(let i=cfg.from;i<cfg.to;i++)if(!pts[i].off)idx.push(i);
   const vals=idx.map(i=>cfg.val(pts[i])),hi=Math.max(0,...vals),lo=Math.min(0,...vals);
   const sB=niceStep(Math.max(hi-lo,1),4),topB=Math.max(hi>0||lo===0?sB:0,Math.ceil(hi/sB)*sB),botB=Math.ceil(-lo/sB)*sB,HB=150,TB=10,yB=v=>TB+(topB-v)/((topB+botB)||1)*HB;
   let b=grid(botB,topB,sB,yB);
@@ -2812,7 +2823,7 @@ function ovDraw(){
   $('#ovB').innerHTML=`<svg viewBox="0 0 ${W} ${TB+HB+BX}" width="${W}" height="${TB+HB+BX}" role="img" aria-label="${cfg.titleB}">${b}${axisX(TB,HB)}<line class="cross" id="crossB" y1="${TB}" y2="${TB+HB}" visibility="hidden"/><circle class="pt" id="dotB" r="5" visibility="hidden"/></svg>`;
   /* C: Ausgaben nach Kategorie (gestapelt), die 6 größten + „Weitere“ */
   if(cfg.cats){
-    const tot={};pts.forEach(p=>{for(const k in p.cats)tot[k]=(tot[k]||0)+p.cats[k]});
+    const tot={};vis.forEach(p=>{for(const k in p.cats)tot[k]=(tot[k]||0)+p.cats[k]});
     const top=Object.entries(tot).sort((a,b)=>b[1]-a[1]).slice(0,6).map(e=>e[0]),OTHER='\u0001';
     const keys=Object.keys(tot).length>top.length?top.concat(OTHER):top,color=k=>k===OTHER?'#4b5563':catColor(k,EXP);
     cfg.catKeys=keys;cfg.catName=k=>k===OTHER?'Weitere':catLabel(k);
@@ -2820,7 +2831,7 @@ function ovDraw(){
     pts.forEach(p=>p.seg=segs(p));
     const sC=niceStep(Math.max(maxOut,1),4),topC=Math.max(sC,Math.ceil(maxOut/sC)*sC),HC=170,TC=8,yC=v=>TC+(topC-v)/topC*HC;
     let c=grid(0,topC,sC,yC);
-    pts.forEach((p,i)=>{let acc=0;for(const k of keys){const v=p.seg[k]||0;if(!v)continue;const y1=yC(acc),y2=yC(acc+v);c+=`<rect class="bar stk" data-i="${i}" x="${x(i)-bw/2}" y="${y2}" width="${bw}" height="${Math.max(1,y1-y2-1)}" fill="${color(k)}"/>`;acc+=v}});
+    pts.forEach((p,i)=>{if(p.off)return;let acc=0;for(const k of keys){const v=p.seg[k]||0;if(!v)continue;const y1=yC(acc),y2=yC(acc+v);c+=`<rect class="bar stk" data-i="${i}" x="${x(i)-bw/2}" y="${y2}" width="${bw}" height="${Math.max(1,y1-y2-1)}" fill="${color(k)}"/>`;acc+=v}});
     $('#ovC').innerHTML=`<svg viewBox="0 0 ${W} ${TC+HC+BX}" width="${W}" height="${TC+HC+BX}" role="img" aria-label="Ausgaben nach Kategorie je Monat">${c}${axisX(TC,HC)}<line class="cross" id="crossC" y1="${TC}" y2="${TC+HC}" visibility="hidden"/></svg>`;
     $('#ovCL').innerHTML=keys.map(k=>`<span><i class="k" style="background:${color(k)}"></i>${esc(cfg.catName(k))}</span>`).join('');
   }
