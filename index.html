@@ -587,7 +587,7 @@ body.hubzoom main{opacity:0;transition:opacity .35s}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-06.4';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-06.5';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1538,9 +1538,12 @@ function flowCard(list){
   return `<h2>Geldfluss</h2><div class="card flcard">${blocks.join('<div class="flarrow" aria-hidden="true">↓</div>')}
     ${missing.length?`<p class="muted" style="margin:10px 0 0">Keine Buchungen von <b>${missing.map(esc).join(', ')}</b> in diesem Zeitraum – Auszug importieren, damit Einnahmen und Fixkosten mitzählen.</p>`:''}</div>`;
 }
-/* „davon Fixkosten“: Summe der erledigten (abgehakten oder automatisch erkannten) Fixkosten-Posten mit ihrem eingetragenen Betrag */
-function fixSpent(months){let v=0;
-  for(const m of months)for(const f of S.fixed||[]){if(!fixActive(f,m)||(filter.acc!=='*'&&f.account&&f.account!==filter.acc))continue;if(fixState(f,m).done)v-=f.amount}
+/* „davon Fixkosten“: erledigte Fixkosten-Posten mit dem Betrag aus der Fixkosten-Liste.
+   Im laufenden (oder künftigen) Monat nur Posten, zu denen schon eine passende Buchung da ist – ein Häkchen ohne Buchung
+   würde sonst mehr Fixkosten zeigen, als überhaupt ausgegeben wurde. Abgeschlossene Monate: jeder abgehakte Posten. */
+function fixSpent(months){let v=0;const cur=todayISO().slice(0,7);
+  for(const m of months)for(const f of S.fixed||[]){if(!fixActive(f,m)||(filter.acc!=='*'&&f.account&&f.account!==filter.acc))continue;
+    const st=fixState(f,m);if(st.done&&(m<cur||st.match))v-=f.amount}
   return round2(v);
 }
 const fixSub=v=>v?`<div class="muted savsub">davon Fixkosten ${fmt(v)}</div>`:'';
