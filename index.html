@@ -587,7 +587,7 @@ body.hubzoom main{opacity:0;transition:opacity .35s}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-06.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-06.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -802,15 +802,26 @@ const sharedOf=t=>{if(!(S.shared||[]).length)return null;const tk=nameTokens(t.d
 const spaceMerchant=d=>{const m=/\(([^)]+)\)/.exec(d);return m&&!/space/i.test(m[1])?m[1].trim():''};
 function applyShared(){
   if(!(S.shared||[]).length)return 0;let n=0;const set=(t,k,v)=>{if(t[k]!==v){if(v===undefined)delete t[k];else t[k]=v;n++}};
-  const sh=S.tx.filter(t=>sharedOf(t)),taken=new Set(S.tx.filter(t=>t.rb&&!sharedOf(t)).map(t=>t.rbBy).filter(Boolean));
+  const near=(o,t,max)=>o!==t&&!o.rb&&o.amount<0&&Math.abs(o.amount+t.amount)<0.005&&(o.account||'')===(t.account||'')&&dayDiff(o.date,t.date)<=max;
+  const paired=t=>S.tx.some(o=>o!==t&&o.rb===t.rb&&o.amount<0&&Math.abs(o.amount+t.amount)<0.005&&dayDiff(o.date,t.date)<=5);
+  const sh=S.tx.filter(t=>sharedOf(t));
   for(const t of sh){const x=sharedOf(t);
     if(t.amount<0){if(!t.rb&&(!t.category||isXfer(t))&&validCat(x.cat,t.amount))set(t,'category',x.cat);continue}
-    if(t.rb)continue;
-    const mer=spaceMerchant(t.desc),acc=t.account||'';
-    const cands=S.tx.filter(o=>o!==t&&!o.rb&&o.amount<0&&Math.abs(o.amount+t.amount)<0.005&&(o.account||'')===acc&&dayDiff(o.date,t.date)<=4&&(mer?!sharedOf(o):sharedOf(o)===x));
-    cands.sort((a,b)=>(mer?(+descSim(b.desc,mer)-+descSim(a.desc,mer)):0)||dayDiff(a.date,t.date)-dayDiff(b.date,t.date));
-    const o=cands[0];
-    set(t,'rb',x.name);if(o){set(o,'rb',x.name)}
+    if(t.rb&&paired(t))continue;
+    const mer=spaceMerchant(t.desc);let o;
+    if(mer){const c=S.tx.filter(o=>near(o,t,4)&&!sharedOf(o));c.sort((a,b)=>(+descSim(b.desc,mer)-+descSim(a.desc,mer))||dayDiff(a.date,t.date)-dayDiff(b.date,t.date));o=c[0]}
+    else{ /* „Von food nach Hauptkonto“ ohne Händler: erst gleich hohe Einzahlung auf den Space, sonst gleich hoher Einkauf kurz davor */
+      o=S.tx.filter(o=>near(o,t,4)&&sharedOf(o)===x).sort((a,b)=>dayDiff(a.date,t.date)-dayDiff(b.date,t.date))[0]
+       ||S.tx.filter(o=>near(o,t,4)&&!sharedOf(o)&&o.date<=t.date).sort((a,b)=>dayDiff(a.date,t.date)-dayDiff(b.date,t.date))[0]}
+    set(t,'rb',x.name);if(o)set(o,'rb',x.name)
+  }
+  /* Bank-Schnittstelle (N26): Erstattung aus dem Space kommt als Gutschrift mit Händlername („Trattoria Franco +25,98“).
+     Gleiches Konto, gleicher Betrag, 0–5 Tage nach dem Einkauf, ähnlicher Händler → beide zählen nicht. */
+  for(const t of S.tx){
+    if(t.amount<=0||t.rb||sharedOf(t)||savingName(t)||(t.category&&t.category!=='Gutschrift'))continue;
+    const x=S.shared.find(z=>!z.from||t.date.slice(0,7)>=z.from);if(!x||ownerXfer(t.desc,t.amount))continue;
+    const o=S.tx.filter(o=>near(o,t,5)&&!sharedOf(o)&&!savingName(o)&&!isXfer(o)&&o.date<=t.date&&descSim(o.desc,t.desc)).sort((a,b)=>dayDiff(a.date,t.date)-dayDiff(b.date,t.date))[0];
+    if(o){set(t,'rb',x.name);set(o,'rb',x.name)}
   }
   return n;
 }
@@ -876,7 +887,7 @@ const savingName=t=>{const tk=new Set(nameTokens(t.desc));return (S.savings||[])
 /* Zwei Sichten auf dieselbe Bewegung: Hauptkonto („Von Immobilie“ +30, „An Immobilie“ −30) und der Space selbst
    („Überweisung an Hauptkonto (N26 Space: Immobilie)“ −30, „… von Hauptkonto …“ +30). Space-Sicht = Vorzeichen aus Sicht
    des Sparkontos. Kommt eine Bewegung in beiden Sichten vor (gleicher Betrag, ≤ 2 Tage), zählt sie nur einmal. */
-const isSpaceSide=t=>!!savingName(t)&&/hauptkonto|main account/i.test(t.desc);
+const isSpaceSide=t=>!!savingName(t)&&/hauptkonto|main account/i.test(t.desc)&&!/^\s*von\s.+\snach\s/i.test(t.desc);
 function savingsInfo(list){
   const sav=list.filter(t=>savingName(t)),space=sav.filter(isSpaceSide),main=sav.filter(t=>!isSpaceSide(t)),used=new Set();let v=0;
   for(const s of space)v+=s.amount;
