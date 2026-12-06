@@ -587,7 +587,7 @@ body.hubzoom main{opacity:0;transition:opacity .35s}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-05.5';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-06.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1710,6 +1710,69 @@ function applyTheme(){const t=getTheme(),l=t==='light'||(t==='system'&&matchMedi
 function setTheme(t){try{localStorage.setItem('1percent-theme',t)}catch(e){}applyTheme();if(t!=='hud'&&view==='hub')view=period;const y=scrollY;render();scrollTo(0,y)}
 try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if(getTheme()==='system')applyTheme()})}catch(e){}
 try{Orb.sync()}catch(e){}
+/* ============ Bankverbindung (Enable Banking, siehe scripts/bank_sync.py im Daten-Repo) ============
+   1P schreibt bank/req.json → GitHub Action legt Freigabe-Link an (bank/auth.json) → Weiterleitung zur Bank →
+   Rückkehr mit ?code=… → 1P schreibt bank/code.json → Action holt Sitzung + Umsätze. Danach täglich automatisch. */
+const BANK_PEND='1percent-bank-return';
+let bankInfo=null,bankLoading=false;
+async function ghFile(path){const c=cfg();if(!c)return null;const r=await gh(c,'GET','/contents/'+path+'?t='+Date.now());
+  if(r.status!==200)return null;try{return {json:JSON.parse(b64d(r.json.content)),sha:r.json.sha}}catch(e){return null}}
+async function ghWrite(path,obj,msg){const c=cfg();if(!c)throw new Error('Sync ist nicht eingerichtet');
+  for(let i=0;i<3;i++){const cur=await gh(c,'GET','/contents/'+path+'?t='+Date.now());
+    try{await gh(c,'PUT','/contents/'+path,{message:msg,content:b64e(JSON.stringify(obj,null,1)+'\n'),...(cur.status===200?{sha:cur.json.sha}:{})});return}
+    catch(e){if(e.status!==409&&e.status!==422)throw e}}
+  throw new Error('Speichern fehlgeschlagen');}
+async function loadBank(force){if(bankLoading||(!force&&bankInfo)||!cfg())return;bankLoading=true;
+  try{const [se,st]=await Promise.all([ghFile('bank/sessions.json'),ghFile('bank/state.json')]);bankInfo={sessions:se?se.json:{},state:st?st.json:{}}}
+  catch(e){bankInfo={sessions:{},state:{},err:e.message}}finally{bankLoading=false}
+  if(view==='settings'){const y=scrollY;render();scrollTo(0,y)}
+  bankExpiryHint();}
+const bankDays=v=>v?Math.floor((Date.parse(v)-Date.now())/864e5):null;
+let bankHinted=false;
+function bankExpiryHint(){if(bankHinted||!bankInfo)return;for(const[b,x]of Object.entries(bankInfo.sessions||{})){const d=bankDays(x.valid_until);
+  if(d!==null&&d<10){bankHinted=true;setTimeout(()=>toast(d<0?`${b}: Bankfreigabe abgelaufen – in den Einstellungen neu verbinden`:`${b}: Bankfreigabe läuft in ${d} Tag${d===1?'':'en'} ab – bitte neu verbinden`),900);return}}}
+function bankSection(){
+  if(!cfg())return `<h2>Bankverbindung</h2><div class="card"><p class="muted" style="margin:0">Erst den Sync einrichten, dann kannst du deine Banken verbinden.</p></div>`;
+  if(!bankInfo){loadBank();return `<h2>Bankverbindung</h2><div class="card"><p class="muted" style="margin:0">Lädt …</p></div>`}
+  const banks=[...new Set([...(S.accounts||[]),...Object.keys(bankInfo.sessions||{})])];
+  const rows=banks.map(b=>{const x=(bankInfo.sessions||{})[b],st=(bankInfo.state||{})[b]||{},d=x?bankDays(x.valid_until):null;
+    const line1=!x?'Nicht verbunden':d<0?'<span class="neg">Freigabe abgelaufen</span>':`Verbunden · gültig bis ${new Date(x.valid_until).toLocaleDateString('de-DE')}${d<14?` <span class="neg">(noch ${d} Tag${d===1?'':'e'})</span>`:''}`;
+    const line2=!x?'':st.ok===0?`<span class="neg">${esc(st.msg||'Fehler beim Abgleich')}</span>`:st.t?`Zuletzt abgeglichen ${new Date(st.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${st.new?` · ${st.new} neu`:''}`:'Erster Abgleich läuft …';
+    return `<div class="fixrow"><div class="fixmain"><div class="fixname">${esc(b)}</div><div class="muted">${line1}</div>${line2?`<div class="muted">${line2}</div>`:''}</div>
+      <button type="button" data-bank-connect="${esc(b)}">${x?'Neu verbinden':'Verbinden'}</button></div>`}).join('');
+  return `<h2>Bankverbindung</h2><div class="card fixcard">${rows}
+    <p class="muted" style="margin:10px 0 0">Jeden Morgen holt 1P die neuen Umsätze automatisch (nur lesend, über Enable Banking). Die Freigabe bestätigst du bei deiner Bank; sie muss alle paar Monate erneuert werden.</p></div>`;
+}
+async function bankConnect(bank){
+  const state=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+  modal(`<h3>${esc(bank)} verbinden</h3><p id="bkMsg" class="muted">Freigabe-Link wird vorbereitet … (dauert etwa 30–60 Sekunden)</p><div class="row"><button id="bkX" type="button">Abbrechen</button></div>`);
+  let stop=false;$('#bkX').onclick=()=>{stop=true;closeModal()};
+  try{
+    await ghWrite('bank/req.json',{bank,state,t:Date.now()},'1Percent: '+bank+' verbinden');
+    for(let i=0;i<45&&!stop;i++){await new Promise(r=>setTimeout(r,4000));
+      const a=await ghFile('bank/auth.json');if(!a||a.json.state!==state)continue;
+      if(a.json.error)throw new Error(a.json.error);
+      try{localStorage.setItem(BANK_PEND,JSON.stringify({state,bank}))}catch(e){}
+      const m=$('#bkMsg');if(m)m.textContent='Weiter zu '+bank+' …';location.href=a.json.url;return}
+    if(!stop)throw new Error('Keine Antwort – läuft die GitHub Action „Bank -> 1Percent“? Ist das Secret EB_KEY gesetzt?');
+  }catch(e){const m=$('#bkMsg');if(m){m.textContent='Fehler: '+e.message;m.classList.add('neg')}else toast('Fehler: '+e.message)}
+}
+/* Rückkehr von der Bank: ?code=…&state=… gleich beim Laden aus der Adresse nehmen und merken */
+(()=>{const q=new URLSearchParams(location.search);if(!q.has('code')&&!q.has('error'))return;
+  try{sessionStorage.setItem(BANK_PEND+'-q',JSON.stringify({code:q.get('code')||'',state:q.get('state')||'',error:q.get('error')||q.get('error_description')||''}))}catch(e){}
+  history.replaceState(null,'',location.pathname+location.hash)})();
+let bankReturning=false;
+async function bankReturn(){if(bankReturning||!cfg()||isLocked())return;let r=null;try{r=JSON.parse(sessionStorage.getItem(BANK_PEND+'-q'))}catch(e){}
+  if(!r)return;bankReturning=true;try{sessionStorage.removeItem(BANK_PEND+'-q')}catch(e){}
+  let pend={};try{pend=JSON.parse(localStorage.getItem(BANK_PEND))||{}}catch(e){}
+  const bank=pend.state===r.state?pend.bank:'Bank';
+  view='settings';render();
+  try{await ghWrite('bank/code.json',{code:r.code,state:r.state,error:r.error,t:Date.now()},'1Percent: Bankfreigabe');
+    toast(r.error?'Freigabe abgebrochen':`${bank} freigegeben – Umsätze kommen in etwa einer Minute`);
+    if(r.error)return;
+    for(let i=0;i<40;i++){await new Promise(x=>setTimeout(x,5000));const c=await ghFile('bank/code.json');
+      if(c&&c.json.done&&c.json.state===r.state){if(c.json.ok){toast(`${bank} verbunden ✓`);await syncNow()}else toast('Fehler: '+(c.json.msg||'unbekannt'));break}}
+  }catch(e){toast('Fehler: '+e.message)}finally{bankReturning=false;loadBank(true)}}
 function settingsView(){
   const row=(c,i)=>`<div class="row catrow"><input type="color" data-ci="${i}" value="${c.color}" style="padding:0;width:36px;height:32px"><input data-cn="${i}" value="${esc(c.name)}" class="grow">${c.transfer?'<span class="muted" style="flex:none;font-size:12px">zählt nicht mit</span>':`<select data-ct="${i}"><option value="expense" ${catType(c)===EXP?'selected':''}>Ausgabe</option><option value="income" ${catType(c)===INC?'selected':''}>Einnahme</option></select><button class="danger" data-cd="${i}">✕</button>`}</div>`;
   const list=t=>S.cats.map((c,i)=>[c,i]).filter(([c])=>catType(c)===t).map(([c,i])=>row(c,i)).join('')||'<p class="muted">Noch keine.</p>';
@@ -1717,6 +1780,7 @@ function settingsView(){
   <h2>Darstellung</h2>
   <div class="card"><div class="seg seg4 themeseg" role="radiogroup" aria-label="Darstellung">${[['dark','Dunkel'],['light','Hell'],['hud','HUD'],['system','System']].map(([k,l])=>`<button type="button" role="radio" aria-checked="${getTheme()===k}" class="${getTheme()===k?'on':''}" data-theme-set="${k}">${l}</button>`).join('')}</div>
     <p class="muted" style="margin:8px 0 0">Gilt für dieses Gerät. „System“ folgt der Einstellung deines Handys/Computers.</p></div>
+  ${bankSection()}
   <h2>Ausgaben-Kategorien</h2>
   <div class="card">${list(EXP)}<button id="addCat" data-t="expense">+ Ausgaben-Kategorie</button></div>
   <h2>Einnahmen-Kategorien</h2>
@@ -1758,6 +1822,7 @@ function bindView(){
   {const c=$('#savCard');if(c){const go=()=>editBal(c.dataset.month);c.onclick=go;c.onkeydown=e=>{if(e.key==='Enter')go()}}}
   on('#wipePeriod','click',wipePeriod);
   document.querySelectorAll('[data-theme-set]').forEach(b=>b.onclick=()=>setTheme(b.dataset.themeSet));
+  document.querySelectorAll('[data-bank-connect]').forEach(b=>b.onclick=()=>bankConnect(b.dataset.bankConnect));
   bindDebts();
   document.querySelectorAll('[data-fx]').forEach(e=>e.onchange=()=>{
     const m=view==='day'?curDay.slice(0,7):curMonth;S.fixDone[m]=S.fixDone[m]||{};S.fixDone[m][e.dataset.fx]=e.checked;
@@ -2981,7 +3046,7 @@ async function connect(repo,token){
     if(r.json.permissions&&r.json.permissions.push===false)return 'Der Token hat nur Lesezugriff – er braucht „Contents: Read and write“.';
   }catch(e){return e.offline?'Keine Verbindung zu GitHub.':e.message}
   localStorage.setItem(CFG_KEY,JSON.stringify({repo,token}));R={};persistR();
-  render();syncNow();return '';
+  render();syncNow();setTimeout(()=>{bankReturn();loadBank()},300);return '';
 }
 const pendingBlob=()=>{try{return localStorage.getItem(PEND_KEY)||''}catch(e){return ''}};
 async function unlockWithCode(code,param){
@@ -3197,6 +3262,7 @@ asstInit();
 render();
 startAccess();
 if(cfg())syncNow().then(()=>publishAccess()).catch(()=>{});
+if(cfg()){bankReturn();loadBank()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncNow();checkUpdate();if(!$('#modalBg')&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))){const y=scrollY;render();scrollTo(0,y)}}});
 checkUpdate();setInterval(checkUpdate,10*60000);
 addEventListener('online',syncNow);
