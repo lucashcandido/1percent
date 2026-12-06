@@ -569,6 +569,8 @@ button.upx:hover{color:var(--neg);background:rgba(255,255,255,.06)}
 .hubnav button:hover{opacity:1}
 body.hubzoom main{opacity:0;transition:opacity .35s}
 @media(max-width:600px){.hubgreet{font-size:24px}}
+.moffbtn{display:inline-flex;align-items:center;justify-content:center;line-height:1;padding:4px 6px!important;margin:0 8px 0 0;min-width:0;border-radius:999px;background:transparent;border:1px solid var(--line);color:var(--mut);vertical-align:middle;font-style:normal!important}
+tr.moff td{opacity:.35}tr.moff td:first-child{opacity:.8}
 </style>
 </head>
 <body>
@@ -587,7 +589,7 @@ body.hubzoom main{opacity:0;transition:opacity .35s}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-06.6';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-06.7';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -659,7 +661,7 @@ const accOk=t=>filter.acc==='*'||(t.account||'')===filter.acc;
 
 function load(){
   let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-  return {tx:(s&&s.tx)||[],tomb:(s&&s.tomb)||[],cats:(s&&s.cats)||DEFAULT_CATS,rules:(s&&s.rules)||DEFAULT_RULES,su:(s&&s.su)||0,access:(s&&s.access)||null,ai:(s&&s.ai)||null,accounts:(s&&Array.isArray(s.accounts)&&s.accounts)||DEFAULT_ACCOUNTS.slice(),owner:(s&&s.owner)||'',fixed:(s&&Array.isArray(s.fixed)&&s.fixed)||[],fixDone:(s&&s.fixDone&&typeof s.fixDone==='object'&&s.fixDone)||{},recv:(s&&Array.isArray(s.recv)&&s.recv)||[],pay:(s&&Array.isArray(s.pay)&&s.pay)||[],learn:(s&&Array.isArray(s.learn)&&s.learn)||[],savings:(s&&Array.isArray(s.savings)&&s.savings)||[],shared:(s&&Array.isArray(s.shared)&&s.shared)||[],bal:(s&&s.bal&&typeof s.bal==='object'&&s.bal)||{},sx:(s&&s.sx&&typeof s.sx==='object'&&s.sx)||{},wo:(s&&Array.isArray(s.wo)&&s.wo)||[],todo:(s&&Array.isArray(s.todo)&&s.todo)||[],ttomb:(s&&Array.isArray(s.ttomb)&&s.ttomb)||[],wtomb:(s&&Array.isArray(s.wtomb)&&s.wtomb)||[],catsV:(s&&s.catsV)||0};
+  return {tx:(s&&s.tx)||[],tomb:(s&&s.tomb)||[],cats:(s&&s.cats)||DEFAULT_CATS,rules:(s&&s.rules)||DEFAULT_RULES,su:(s&&s.su)||0,access:(s&&s.access)||null,ai:(s&&s.ai)||null,accounts:(s&&Array.isArray(s.accounts)&&s.accounts)||DEFAULT_ACCOUNTS.slice(),owner:(s&&s.owner)||'',fixed:(s&&Array.isArray(s.fixed)&&s.fixed)||[],fixDone:(s&&s.fixDone&&typeof s.fixDone==='object'&&s.fixDone)||{},recv:(s&&Array.isArray(s.recv)&&s.recv)||[],pay:(s&&Array.isArray(s.pay)&&s.pay)||[],learn:(s&&Array.isArray(s.learn)&&s.learn)||[],savings:(s&&Array.isArray(s.savings)&&s.savings)||[],shared:(s&&Array.isArray(s.shared)&&s.shared)||[],bal:(s&&s.bal&&typeof s.bal==='object'&&s.bal)||{},yoff:(s&&Array.isArray(s.yoff)&&s.yoff)||[],sx:(s&&s.sx&&typeof s.sx==='object'&&s.sx)||{},wo:(s&&Array.isArray(s.wo)&&s.wo)||[],todo:(s&&Array.isArray(s.todo)&&s.todo)||[],ttomb:(s&&Array.isArray(s.ttomb)&&s.ttomb)||[],wtomb:(s&&Array.isArray(s.wtomb)&&s.wtomb)||[],catsV:(s&&s.catsV)||0};
 }
 function migrateCats(){
   if(S.catsV>=CATS_V)return;
@@ -688,7 +690,7 @@ function migrateCats(){
 function sig(t){return JSON.stringify([t.date,t.desc,t.amount,t.category,t.note||'',t.account||'',t.pend?1:0,t.rb||''])}
 function wsig(w){return JSON.stringify([w.ts,w.title||'',w.muscles||[],w.ex||[],w.note||'',w.kind||'',w.m||null])}
 function tsig(t){return JSON.stringify([t.date,t.text,!!t.done,t.c||0,t.kind||'',t.rep||'',t.time||''])}
-function initSigs(){sigs={};S.tx.forEach(t=>sigs[t.id]=sig(t));tsigs={};(S.todo||[]).forEach(t=>tsigs[t.id]=tsig(t));wsigs={};(S.wo||[]).forEach(w=>wsigs[w.id]=wsig(w));ssig=JSON.stringify([S.cats,S.rules,S.access,S.ai,S.accounts,S.owner,S.fixed,S.fixDone,S.recv,S.pay,S.learn,S.savings,S.shared,S.bal])}
+function initSigs(){sigs={};S.tx.forEach(t=>sigs[t.id]=sig(t));tsigs={};(S.todo||[]).forEach(t=>tsigs[t.id]=tsig(t));wsigs={};(S.wo||[]).forEach(w=>wsigs[w.id]=wsig(w));ssig=JSON.stringify([S.cats,S.rules,S.access,S.ai,S.accounts,S.owner,S.fixed,S.fixDone,S.recv,S.pay,S.learn,S.savings,S.shared,S.bal,S.yoff])}
 function stamp(){
   const now=Date.now(),ids=new Set();
   for(const t of S.tx){ids.add(t.id);const j=sig(t);if(sigs[t.id]!==j){t.u=now;sigs[t.id]=j}}
@@ -697,7 +699,7 @@ function stamp(){
   for(const id of Object.keys(wsigs))if(!wids.has(id)){S.wtomb.push({id,u:now});delete wsigs[id]}
   const tids=new Set();for(const t of S.todo){tids.add(t.id);const j=tsig(t);if(tsigs[t.id]!==j){t.u=now;tsigs[t.id]=j}}
   for(const id of Object.keys(tsigs))if(!tids.has(id)){S.ttomb.push({id,u:now});delete tsigs[id]}
-  const ss=JSON.stringify([S.cats,S.rules,S.access,S.ai,S.accounts,S.owner,S.fixed,S.fixDone,S.recv,S.pay,S.learn,S.savings,S.shared,S.bal]);if(ss!==ssig){S.su=now;ssig=ss}
+  const ss=JSON.stringify([S.cats,S.rules,S.access,S.ai,S.accounts,S.owner,S.fixed,S.fixDone,S.recv,S.pay,S.learn,S.savings,S.shared,S.bal,S.yoff]);if(ss!==ssig){S.su=now;ssig=ss}
 }
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let saveTimer;
@@ -1595,26 +1597,35 @@ function monthView(){
   ${debtSection('recv')}
   ${debtSection('pay')}`;
 }
+/* Jahresansicht: Monate per Knopf ausgrauen (S.yoff, synchronisiert) – ausgegraute Monate zählen in Summen, Durchschnitt,
+   Geldfluss und Kategorien nicht mit. Ø Saldo = Durchschnitt über die aktiven Monate mit Buchungen (ohne künftige Monate). */
+const EYE_ON='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',EYE_OFF='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.6 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M3 3l18 18"/></svg>';
 function yearView(){
-  const all=S.tx.filter(t=>t.date.startsWith(curYear+'-')&&accOk(t));
-  const months=Array.from({length:12},(_,i)=>{const m=curYear+'-'+String(i+1).padStart(2,'0');return {m,...sums(all.filter(t=>t.date.startsWith(m)))}});
-  const max=Math.max(1,...months.flatMap(x=>[x.inc,-x.exp]));
+  const off=new Set(S.yoff||[]),cur=todayISO().slice(0,7);
+  const raw=S.tx.filter(t=>t.date.startsWith(curYear+'-')&&accOk(t));
+  const all=raw.filter(t=>!off.has(t.date.slice(0,7)));
+  const months=Array.from({length:12},(_,i)=>{const m=curYear+'-'+String(i+1).padStart(2,'0');return {m,off:off.has(m),...sums(raw.filter(t=>t.date.startsWith(m)))}});
+  const max=Math.max(1,...months.filter(x=>!x.off).flatMap(x=>[x.inc,-x.exp]));
   const tot=sums(all);
+  const act=months.filter(x=>!x.off&&x.m<=cur&&(x.inc||x.exp)),avg=act.length?round2(act.reduce((a,x)=>a+x.net,0)/act.length):0;
+  const nOff=months.filter(x=>x.off).length;
   return `
   <div class="period"><button id="py" class="navarrow" aria-label="Vorheriges Jahr">&lt;</button><span class="ptitle">${curYear}</span><button id="ny" class="navarrow" aria-label="Nächstes Jahr">&gt;</button></div>
   <div class="periodsub">${periodSelect()}<select id="fa" class="accsel">${accOptions(filter.acc,true)}</select><button id="ovBtn" class="ovbtn" type="button">Overview</button></div>
   <div class="cards">
     <div class="card"><div class="l">Einnahmen</div><div class="v pos">${fmt(tot.inc)}</div></div>
-    <div class="card"><div class="l">Ausgaben</div><div class="v neg">${fmt(tot.exp)}</div>${fixSub(fixSpent(Array.from({length:12},(_,i)=>curYear+'-'+String(i+1).padStart(2,'0'))))}</div>
+    <div class="card"><div class="l">Ausgaben</div><div class="v neg">${fmt(tot.exp)}</div>${fixSub(fixSpent(months.filter(x=>!x.off).map(x=>x.m)))}</div>
     <div class="card"><div class="l">Saldo</div><div class="v ${tot.net>=0?'pos':'neg'}">${fmt(tot.net)}</div></div>
+    <div class="card"><div class="l">Ø Saldo / Monat</div><div class="v ${avg>=0?'pos':'neg'}">${act.length?fmt(avg):'–'}</div><div class="muted savsub">${act.length?`über ${act.length} Monat${act.length===1?'':'e'}`:'noch keine Monate'}${nOff?` · ${nOff} ausgegraut`:''}</div></div>
     ${(S.savings||[]).length?savCard(all,tot):''}
   </div>
   ${flowCard(all)}
   <h2>Monate</h2>
+  <p class="muted" style="margin:-6px 0 10px">Mit dem Auge graust du einen Monat aus – er zählt dann in Summen und Durchschnitt nicht mit (z. B. unvollständige Monate).</p>
   <div class="tablewrap"><table><thead><tr><th>Monat</th><th>Verlauf</th><th class="n">Einnahmen</th><th class="n">Ausgaben</th><th class="n">Saldo</th>${(S.savings||[]).length?'<th class="n hide-s">Ersparnis</th>':''}</tr></thead><tbody>
-  ${months.map(x=>`<tr class="click${x.inc||x.exp?'':' zero'}" data-m="${x.m}"><td>${new Date(x.m+'-01T12:00').toLocaleDateString('de-DE',{month:'short'})}</td>
-   <td style="width:35%"><div style="height:8px;border-radius:4px;background:var(--pos);width:${x.inc/max*100}%;margin-bottom:3px"></div><div style="height:8px;border-radius:4px;background:var(--neg);width:${-x.exp/max*100}%"></div></td>
-   <td class="n pos">${fmt(x.inc)}</td><td class="n neg">${fmt(x.exp)}</td><td class="n ${x.net>=0?'pos':'neg'}">${fmt(x.net)}</td>${(S.savings||[]).length?(()=>{const sv=savedMonth(all.filter(t=>t.date.startsWith(x.m)),x.m).v;return `<td class="n hide-s ${sv>0?'pos':sv<0?'neg':''}">${sv?(sv>0?'+':'')+fmt(sv):'–'}</td>`})():''}</tr>`).join('')}
+  ${months.map(x=>`<tr class="click${x.inc||x.exp?'':' zero'}${x.off?' moff':''}" data-m="${x.m}"><td><button type="button" class="moffbtn" data-moff="${x.m}" aria-pressed="${x.off}" title="${x.off?'Monat wieder einbeziehen':'Monat ausgrauen'}" aria-label="${x.off?'Monat wieder einbeziehen':'Monat ausgrauen'}">${x.off?EYE_OFF:EYE_ON}</button>${new Date(x.m+'-01T12:00').toLocaleDateString('de-DE',{month:'short'})}</td>
+   <td style="width:35%"><div style="height:8px;border-radius:4px;background:var(--pos);width:${Math.min(100,x.inc/max*100)}%;margin-bottom:3px"></div><div style="height:8px;border-radius:4px;background:var(--neg);width:${Math.min(100,-x.exp/max*100)}%"></div></td>
+   <td class="n pos">${fmt(x.inc)}</td><td class="n neg">${fmt(x.exp)}</td><td class="n ${x.net>=0?'pos':'neg'}">${fmt(x.net)}</td>${(S.savings||[]).length?(()=>{const sv=savedMonth(raw.filter(t=>t.date.startsWith(x.m)),x.m).v;return `<td class="n hide-s ${sv>0?'pos':sv<0?'neg':''}">${sv?(sv>0?'+':'')+fmt(sv):'–'}</td>`})():''}</tr>`).join('')}
   </tbody></table></div>
   <h2>Ausgaben nach Kategorie (Jahr)</h2><div class="card">${catBars(all)}</div>
   <h2>Einnahmen nach Kategorie (Jahr)</h2><div class="card">${catBars(all,INC)}</div>`;
@@ -1857,6 +1868,7 @@ function bindView(){
   on('#fc','change',e=>{filter.cat=e.target.value;render()});
   on('#fa','change',e=>{filter.acc=e.target.value;render()});
   document.querySelectorAll('tr[data-id]').forEach(r=>r.onclick=()=>editTx(r.dataset.id));
+  document.querySelectorAll('[data-moff]').forEach(b=>b.onclick=e=>{e.stopPropagation();const m=b.dataset.moff,o=new Set(S.yoff||[]);o.has(m)?o.delete(m):o.add(m);S.yoff=[...o].sort();save();const y=scrollY;render();scrollTo(0,y)});
   document.querySelectorAll('tr[data-m]').forEach(r=>r.onclick=()=>{curMonth=r.dataset.m;view='year';setPeriod('month')});
   // Einstellungen
   document.querySelectorAll('[data-ci]').forEach(e=>e.onchange=()=>{S.cats[e.dataset.ci].color=e.value;save()});
@@ -2844,8 +2856,8 @@ function serMonth(m){
   return `{\n "tx": [${jlines(tx)}],\n "tomb": [${jlines(tb)}]\n}\n`;
 }
 /* Felder, die diese App-Version nicht kennt (aus einer neueren Version), bleiben beim Speichern erhalten */
-const SETTINGS_KEYS=new Set(['u','catsV','cats','rules','access','ai','accounts','owner','fixed','fixDone','recv','pay','learn','savings','shared','bal']);
-const serSettings=()=>JSON.stringify({...(S.sx||{}),u:S.su||0,catsV:S.catsV||0,cats:S.cats,rules:S.rules,access:S.access||null,ai:S.ai||null,accounts:S.accounts,owner:S.owner||'',fixed:S.fixed||[],fixDone:S.fixDone||{},recv:S.recv||[],pay:S.pay||[],learn:S.learn||[],savings:S.savings||[],shared:S.shared||[],bal:S.bal||{}},null,1)+'\n';
+const SETTINGS_KEYS=new Set(['u','catsV','cats','rules','access','ai','accounts','owner','fixed','fixDone','recv','pay','learn','savings','shared','bal','yoff']);
+const serSettings=()=>JSON.stringify({...(S.sx||{}),u:S.su||0,catsV:S.catsV||0,cats:S.cats,rules:S.rules,access:S.access||null,ai:S.ai||null,accounts:S.accounts,owner:S.owner||'',fixed:S.fixed||[],fixDone:S.fixDone||{},recv:S.recv||[],pay:S.pay||[],learn:S.learn||[],savings:S.savings||[],shared:S.shared||[],bal:S.bal||{},yoff:S.yoff||[]},null,1)+'\n';
 const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
 function b64e(s){const b=new TextEncoder().encode(s);let o='';for(let i=0;i<b.length;i+=8192)o+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(o)}
 
@@ -2900,7 +2912,7 @@ function mergeFile(name,content){
   if(name==='todos.json')return mergeTodos(d);
   if(name==='settings.json'){
     {const x={};for(const k in d)if(!SETTINGS_KEYS.has(k))x[k]=d[k];S.sx=x}
-    if((d.u||0)>(S.su||0)&&Array.isArray(d.cats)&&Array.isArray(d.rules)){S.cats=d.cats;S.rules=d.rules;S.access=d.access||S.access;S.ai=d.ai===undefined?S.ai:d.ai;if(Array.isArray(d.accounts))S.accounts=d.accounts;if(typeof d.owner==='string')S.owner=d.owner;if(Array.isArray(d.fixed))S.fixed=d.fixed;if(d.fixDone&&typeof d.fixDone==='object')S.fixDone=d.fixDone;if(Array.isArray(d.recv))S.recv=d.recv;if(Array.isArray(d.pay))S.pay=d.pay;if(Array.isArray(d.learn))S.learn=d.learn;if(Array.isArray(d.savings))S.savings=d.savings;if(Array.isArray(d.shared))S.shared=d.shared;if(d.bal&&typeof d.bal==='object')S.bal=d.bal;S.su=d.u;ssig=JSON.stringify([S.cats,S.rules,S.access,S.ai,S.accounts,S.owner,S.fixed,S.fixDone,S.recv,S.pay,S.learn,S.savings,S.shared,S.bal]);S.catsV=d.catsV||0;if(S.catsV<CATS_V){S.su=d.u;migrateCats()}return true}
+    if((d.u||0)>(S.su||0)&&Array.isArray(d.cats)&&Array.isArray(d.rules)){S.cats=d.cats;S.rules=d.rules;S.access=d.access||S.access;S.ai=d.ai===undefined?S.ai:d.ai;if(Array.isArray(d.accounts))S.accounts=d.accounts;if(typeof d.owner==='string')S.owner=d.owner;if(Array.isArray(d.fixed))S.fixed=d.fixed;if(d.fixDone&&typeof d.fixDone==='object')S.fixDone=d.fixDone;if(Array.isArray(d.recv))S.recv=d.recv;if(Array.isArray(d.pay))S.pay=d.pay;if(Array.isArray(d.learn))S.learn=d.learn;if(Array.isArray(d.savings))S.savings=d.savings;if(Array.isArray(d.shared))S.shared=d.shared;if(d.bal&&typeof d.bal==='object')S.bal=d.bal;if(Array.isArray(d.yoff))S.yoff=d.yoff;S.su=d.u;ssig=JSON.stringify([S.cats,S.rules,S.access,S.ai,S.accounts,S.owner,S.fixed,S.fixDone,S.recv,S.pay,S.learn,S.savings,S.shared,S.bal,S.yoff]);S.catsV=d.catsV||0;if(S.catsV<CATS_V){S.su=d.u;migrateCats()}return true}
     return false;
   }
   return mergeIn(d.tx||[],d.tomb||[]);
