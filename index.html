@@ -616,7 +616,7 @@ tr.moff td{opacity:.35}tr.moff td:first-child{opacity:.8}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-07.8';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-07.9';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -968,14 +968,14 @@ function bindVoiceSettings(){
 /* Gesprächsmodus: Mitte antippen → zuhören → Navigation direkt, alles andere fragt den Assistenten → Antwort sprechen → wieder zuhören */
 const conv={on:false};
 function hubBubble(text,mode){const b=$('#hubVoice');if(!b)return;b.hidden=!text;b.textContent=text||'';b.dataset.mode=mode||''}
-function convEnd(msg){lampRestore();conv.on=false;asst.voice=false;if(vnRec)try{vnRec.abort()}catch(e){}vnRec=null;stopSpeaking();Orb.listen(false);hubBubble(msg||'',msg?'bot':'');if(msg)setTimeout(()=>{if(!conv.on)hubBubble('')},3500)}
+function convEnd(msg){lampRestore();conv.on=false;asst.voice=false;mic.cancel=true;micRelease();if(vnRec)try{vnRec.abort()}catch(e){}vnRec=null;stopSpeaking();Orb.listen(false);hubBubble(msg||'',msg?'bot':'');if(msg)setTimeout(()=>{if(!conv.on)hubBubble('')},3500)}
 function voiceNav(){
   if(conv.on){convEnd();return}
-  unlockAudio();try{speechSynthesis.getVoices()}catch(e){}
-  conv.on=true;lampOn();convListen();
+  unlockAudio();micPrepare();try{speechSynthesis.getVoices()}catch(e){}try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
+  conv.on=true;Orb.listen('listen');hubBubble('Ich höre zu …','listen');lampOn();convListen();
 }
-function convListen(){
-  /* Zuhören bis zu einer echten Sprechpause: Der Browser beendet die Erkennung oft schon nach kurzer Stille (v. a. auf dem iPhone).
+function convListenBrowser(){
+  /* Fallback: Spracherkennung des Browsers – Zuhören bis zu einer echten Sprechpause: Der Browser beendet die Erkennung oft schon nach kurzer Stille (v. a. auf dem iPhone).
      Darum läuft sie fortlaufend, wird bei vorzeitigem Ende neu gestartet und erst nach 1,8 s Stille nach dem Sprechen
      bzw. nach 10 s ohne ein Wort beendet. */
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -1004,15 +1004,75 @@ function convListen(){
     else if(!st.last&&now-st.t0>10000)finish();        /* gar nichts gesagt */
   },200);
 }
+/* ============ Zuhören wie in der Cortana-App: Mitte antippen → der Kern reagiert auf deine Stimme →
+   nach einer Sprechpause wird die Aufnahme bei ElevenLabs (Scribe) in Text umgewandelt.
+   Ohne ElevenLabs-Schlüssel (oder ohne Berechtigung „Speech to Text“) nutzt Cortana die Spracherkennung des Browsers. ============ */
+const mic={stream:null,ac:null,rec:null,cancel:false,noStt:false};
+function micPrepare(){ /* im Tipp-Ereignis aufrufen: Audio-Kontext darf auf dem iPhone nur nach einer Berührung starten */
+  try{const AC=window.AudioContext||window.webkitAudioContext;if(!mic.ac&&AC)mic.ac=new AC();if(mic.ac&&mic.ac.state==='suspended')mic.ac.resume()}catch(e){}
+}
+function micRelease(){try{if(mic.rec&&mic.rec.state!=='inactive')mic.rec.stop()}catch(e){}mic.rec=null;if(mic.stream){mic.stream.getTracks().forEach(t=>t.stop());mic.stream=null}}
+async function micRecord(){
+  /* nimmt eine Äußerung auf: endet 1,3 s nach dem letzten lauten Moment, nach 8 s ohne Sprache oder spätestens nach 30 s */
+  mic.cancel=false;
+  if(!mic.stream)mic.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  micPrepare();const ac=mic.ac,src=ac.createMediaStreamSource(mic.stream),an=ac.createAnalyser();an.fftSize=1024;src.connect(an);
+  const buf=new Float32Array(an.fftSize);
+  const mime=['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/aac'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))||'';
+  const rec=new MediaRecorder(mic.stream,mime?{mimeType:mime}:undefined),chunks=[];mic.rec=rec;
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  const stopped=new Promise(r=>rec.onstop=r);rec.start(250);
+  const t0=performance.now();let floor=0,nf=0,spoke=0,first=0,lastLoud=0,lv=0;
+  await new Promise(res=>{const iv=setInterval(()=>{
+    an.getFloatTimeDomainData(buf);let s=0;for(const x of buf)s+=x*x;const rms=Math.sqrt(s/buf.length),now=performance.now();
+    if(now-t0<350){floor+=rms;nf++;return}               /* Grundrauschen messen */
+    const thr=Math.max(.012,(floor/Math.max(1,nf))*2.6);
+    lv=lv*.6+Math.min(1,rms/(thr*4))*.4;Orb.level(lv);
+    if(rms>thr){if(!first)first=now;lastLoud=now;if(now-first>180)spoke=1}
+    if(mic.cancel||(spoke&&now-lastLoud>1300)||(!spoke&&now-t0>8000)||now-t0>30000){clearInterval(iv);res()}
+  },50)});
+  try{rec.stop()}catch(e){}await stopped;mic.rec=null;try{src.disconnect()}catch(e){}Orb.level(0);
+  return mic.cancel||!spoke?null:new Blob(chunks,{type:rec.mimeType||mime||'audio/webm'});
+}
+async function sttEleven(blob){
+  const fd=new FormData();fd.append('model_id','scribe_v2');fd.append('language_code','de');fd.append('tag_audio_events','false');
+  fd.append('file',blob,'cortana.'+(/mp4|aac/.test(blob.type)?'m4a':'webm'));
+  const r=await fetch('https://api.elevenlabs.io/v1/speech-to-text',{method:'POST',headers:{'xi-api-key':elCfg().key},body:fd});
+  if(!r.ok){let m='';try{const j=await r.json();m=j.detail&&(j.detail.message||j.detail.status||j.detail)}catch(e){}
+    const err=new Error('ElevenLabs '+r.status+(m?': '+m:''));err.perm=r.status===401||r.status===403;throw err}
+  return String((await r.json()).text||'').replace(/\((?:[^)]*)\)/g,'').trim();
+}
+const canRecord=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
+async function convListen(){
+  if(!(elCfg().key&&canRecord()&&!mic.noStt))return convListenBrowser();
+  Orb.listen('listen');hubBubble('Ich höre zu …','listen');
+  let blob;
+  try{blob=await micRecord()}
+  catch(e){console.warn(e);micRelease();
+    if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')){convEnd();toast('Mikrofon nicht erlaubt – bitte in den iPhone-Einstellungen für Safari freigeben');return}
+    mic.noStt=true;return convListenBrowser()}
+  if(!conv.on)return;
+  if(!blob){convEnd();return}                      /* nichts gesagt */
+  Orb.listen('think');hubBubble('…','think');
+  let t='';
+  try{t=await sttEleven(blob)}
+  catch(e){console.warn(e);
+    if(e.perm){mic.noStt=true;toast('Dein ElevenLabs-Schlüssel braucht die Berechtigung „Speech to Text“ – ich nutze solange die Browser-Erkennung');if(conv.on)return convListenBrowser()}
+    else{const m='Ich konnte dich gerade nicht verstehen.';hubBubble(m,'bot');await speak(m);if(conv.on)return convListen()}
+    return}
+  if(!conv.on)return;
+  if(!t){convEnd();return}
+  hubBubble('„'+t+'“','user');convHandle(t);
+}
 async function convHandle(t){
-  if(/^(danke|dankeschön|stopp?|ende|tschüss|ciao|das wars|das war's|nichts)\b/i.test(t.trim())){hubBubble('Gerne.','bot');await speak('Gerne.');convEnd();return}
+  if(/^(danke|dankeschön|stopp?|ende|tschüss|ciao|das wars|das war's|nichts)\b/i.test(t.trim())){hubBubble('Gerne.','bot');micRelease();Orb.listen('speak');await speak('Gerne.');convEnd();return}
   const nav=voiceCommand(t,true);
-  if(nav){hubBubble(nav,'bot');conv.on=false;asst.voice=false;Orb.listen(false);speak(nav).then(lampRestore);return} /* Navigation verlässt die Startseite */
+  if(nav){hubBubble(nav,'bot');conv.on=false;asst.voice=false;Orb.listen(false);micRelease();speak(nav).then(lampRestore);return} /* Navigation verlässt die Startseite */
   if(!aiKey()){const m='Für Fragen brauche ich deinen Claude-Schlüssel in den Einstellungen.';hubBubble(m,'bot');await speak(m);convEnd();return}
-  hubBubble('Einen Moment …','think');asst.voice=true;
+  hubBubble('Einen Moment …','think');Orb.listen('think');asst.voice=true;micRelease();
   const ans=await asstSend(t);
   if(!conv.on)return;
-  const out=ans||'Erledigt.';hubBubble(out,'bot');await speak(out);
+  const out=ans||'Erledigt.';hubBubble(out,'bot');Orb.listen('speak');await speak(out);Orb.listen(false);
   if(conv.on&&view==='hub')convListen();else convEnd();
 }
 /* ============ Sprachsteuerung: Mitte des Kerns antippen und sprechen ============
@@ -1882,7 +1942,7 @@ function settingsHead(){
 }
 /* Holografischer Kern (nur im HUD-Design): im Hintergrund dekorativ, auf der Startseite („hub“) der Navigator.
    Ziehen dreht die Kugel, Tippen auf einen Knoten zoomt hinein und öffnet den Bereich. */
-const Orb=(()=>{let cv,cx,raf=0,bokeh=[],rings=[],spokes=[],circ=[],listen=false,lastC=null,onCenter=null,W=0,H=0,dpr=1,last=0;
+const Orb=(()=>{let cv,cx,raf=0,bokeh=[],rings=[],spokes=[],circ=[],listen=false,lvl=0,lvS=0,lastC=null,onCenter=null,W=0,H=0,dpr=1,last=0;
   let yaw=0,pitch=0,vy=0,vp=0,drag=null,nodes=null,hover=-1,zoom=null,P=[],NP=[];
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const NODE_POS=[[0,.15,-1],[.95,.05,-.3],[-.95,.1,-.3],[.55,-.1,.83],[-.55,-.05,.83],[0,-.98,0]].map(v=>{const l=Math.hypot(...v);return v.map(x=>x/l)});
@@ -1933,11 +1993,16 @@ const Orb=(()=>{let cv,cx,raf=0,bokeh=[],rings=[],spokes=[],circ=[],listen=false
       cx.strokeStyle=AM(c.a*tw*(.5+fr*.5),185,80);cx.lineWidth=1;cx.beginPath();P.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.stroke();
       const e=P[P.length-1];cx.fillStyle=AM(c.a*tw,225,150);cx.beginPath();cx.arc(e[0],e[1],1.6,0,6.283);cx.fill()}
     /* Kern: Leuchten, heller Ring, dunkle Mitte */
-    const cr=g.s*.11*(listen?1+.22*Math.abs(Math.sin(t/240)):1);lastC={x:C[0],y:C[1],r:Math.max(46,cr*2.2)};const cg=cx.createRadialGradient(C[0],C[1],cr*.4,C[0],C[1],cr*4);cg.addColorStop(0,AM(listen?.85:.55,200,110));cg.addColorStop(.3,AM(.22,150,40));cg.addColorStop(1,AM(0));
+    lvS+=(lvl-lvS)*.25;
+    const puls=listen==='listen'?1+.08*Math.sin(t/300)+.55*lvS:listen==='speak'?1+.12*Math.abs(Math.sin(t/170))+.05*Math.sin(t/90):listen==='think'?1+.04*Math.sin(t/200):listen?1+.22*Math.abs(Math.sin(t/240)):1;
+    const cr=g.s*.11*puls;lastC={x:C[0],y:C[1],r:Math.max(46,cr*2.2)};const cg=cx.createRadialGradient(C[0],C[1],cr*.4,C[0],C[1],cr*4);cg.addColorStop(0,AM(listen?.85:.55,200,110));cg.addColorStop(.3,AM(.22,150,40));cg.addColorStop(1,AM(0));
     cx.fillStyle=cg;cx.beginPath();cx.arc(C[0],C[1],cr*4,0,6.283);cx.fill();
     cx.strokeStyle=AM(.95,225,160);cx.lineWidth=Math.max(2,cr*.28);cx.beginPath();cx.arc(C[0],C[1],cr,0,6.283);cx.stroke();
     cx.globalCompositeOperation='source-over';cx.fillStyle='rgba(0,4,14,.85)';cx.beginPath();cx.arc(C[0],C[1],cr*.72,0,6.283);cx.fill();
     cx.globalCompositeOperation='lighter';cx.strokeStyle=AM(.5,200,110);cx.lineWidth=1;cx.beginPath();cx.arc(C[0],C[1],cr*.5,0,6.283);cx.stroke();
+    if(listen==='think'){const a0=t/260;cx.strokeStyle=AM(.95,235,190);cx.lineWidth=Math.max(2,cr*.16);cx.lineCap='round';
+      for(let k=0;k<2;k++){cx.beginPath();cx.arc(C[0],C[1],cr*1.45,a0+k*Math.PI,a0+k*Math.PI+1.1);cx.stroke()}cx.lineCap='butt'}
+    if(listen==='listen'){cx.strokeStyle=AM(.25+.5*lvS,210,140);cx.lineWidth=1.5;cx.beginPath();cx.arc(C[0],C[1],cr*(1.35+.6*lvS),0,6.283);cx.stroke()}
     cx.globalCompositeOperation='source-over';
     NP=[];if(nodes)drawNodes(g,t);cx.globalAlpha=1;
     if(zoom&&performance.now()-zoom.t0>=450){const go=zoom.go;zoom=null;go()}}
@@ -1978,7 +2043,7 @@ const Orb=(()=>{let cv,cx,raf=0,bokeh=[],rings=[],spokes=[],circ=[],listen=false
   document.addEventListener('visibilitychange',()=>{if(document.hidden)off();else if(document.documentElement.dataset.theme==='hud')on()});
   return{sync(){document.documentElement.dataset.theme==='hud'?on():off()},
     hub(list){nodes=list&&list.length?list:null;hover=-1;if(!nodes){zoom=null;document.body.classList.remove('hubzoom')}},
-    open(i){open(i)},listen(v){listen=!!v},set onCenter(f){onCenter=f}}})();
+    open(i){open(i)},listen(v){listen=v===true?true:(v||false)},level(v){lvl=+v||0},set onCenter(f){onCenter=f}}})();
 function getTheme(){try{return localStorage.getItem('1percent-theme')||'dark'}catch(e){return 'dark'}}
 function applyTheme(){const t=getTheme(),l=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches),h=t==='hud';
   document.documentElement.dataset.theme=h?'hud':l?'light':'dark';const m=document.querySelector('meta[name=theme-color]');if(m)m.content=h?'#02040a':l?'#f4f5f7':'#000000';
@@ -3458,7 +3523,7 @@ function openData(){
   ${aiKey()?`<div class="field" style="margin:10px 0 4px"><label for="ai_mode">Modell</label><select id="ai_mode"><option value="spar" ${aiMode()==='spar'?'selected':''}>Sparsam – Claude Haiku (Standard, ca. 0,1–0,5 US-Cent pro Auszug)</option><option value="genau" ${aiMode()==='genau'?'selected':''}>Genauer – Claude Sonnet (ca. 20× teurer)</option></select></div>
   <p class="muted" style="margin:4px 0 0">Claude-Kosten diesen Monat auf diesem Gerät: <b>${fmtUsd(aiCostMonth().usd)}</b> (${aiCostMonth().n} Anfrage${aiCostMonth().n===1?'':'n'}, geschätzt aus den gemeldeten Tokens).</p>`:''}
   <h4>Stimme – ElevenLabs</h4>
-  <p class="muted">Damit Cortana dir mit einer echten Stimme antwortet. Tippe auf der Startseite (HUD-Design) auf die Mitte und sprich – Cortana antwortet und hört danach wieder zu. „Danke“ oder „Stopp“ beendet das Gespräch. Ohne Schlüssel spricht die eingebaute Stimme deines Geräts. Den Schlüssel bekommst du bei <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">ElevenLabs → API Keys</a> (Berechtigungen „Text to Speech“ und „Voices: Read“ reichen).</p>
+  <p class="muted">Damit Cortana dir mit einer echten Stimme antwortet. Tippe auf der Startseite (HUD-Design) auf die Mitte und sprich – Cortana antwortet und hört danach wieder zu. „Danke“ oder „Stopp“ beendet das Gespräch. Ohne Schlüssel spricht die eingebaute Stimme deines Geräts. Den Schlüssel bekommst du bei <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">ElevenLabs → API Keys</a> (Berechtigungen „Text to Speech“, „Speech to Text“ und „Voices: Read“).</p>
   <div class="row"><input id="el_key" type="password" class="grow" autocomplete="off" placeholder="${elCfg().key?'gespeichert – zum Ändern neuen Schlüssel eingeben':'sk_…'}"><button id="el_save" class="primary">Speichern</button>${elCfg().key?'<button id="el_del" type="button">Entfernen</button>':''}</div>
   ${elCfg().key?`<div class="row" style="margin-top:8px"><div class="field grow"><label for="el_voice">Stimme</label><select id="el_voice"><option value="${esc(elCfg().voice||'')}">${esc(elCfg().voiceName||'Lädt …')}</option></select></div>
     <div class="field"><label for="el_model">Modell</label><select id="el_model"><option value="eleven_flash_v2_5" ${elCfg().model!=='eleven_multilingual_v2'?'selected':''}>Flash v2.5 – schnell, günstig</option><option value="eleven_multilingual_v2" ${elCfg().model==='eleven_multilingual_v2'?'selected':''}>Multilingual v2 – beste Qualität</option></select></div></div>
