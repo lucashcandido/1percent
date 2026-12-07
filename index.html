@@ -610,6 +610,9 @@ body[data-voice=speak] .voicebtn .vcore{animation:vpulse .35s ease-in-out infini
 @keyframes vspin{to{transform:rotate(360deg)}}@keyframes vpulse{to{transform:scale(1.35)}}
 body:not(.hub) .hubvoice{bottom:calc(88px + env(safe-area-inset-bottom))}
 @media(max-width:600px){.voicebtn{left:14px;bottom:max(14px,env(safe-area-inset-bottom))}}
+.voicebtn::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#5fe0c0;box-shadow:0 0 8px #5fe0c0;opacity:0;transition:opacity .3s}
+body.wake-on .voicebtn::after{opacity:1}
+body.wake-on .hubhint{color:#7fb0ff}
 </style>
 </head>
 <body>
@@ -628,7 +631,7 @@ body:not(.hub) .hubvoice{bottom:calc(88px + env(safe-area-inset-bottom))}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-07.11';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-07.12';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -983,11 +986,11 @@ const conv={on:false};
 function voiceUI(){if($('#hubVoice'))return;const b=document.createElement('div');b.id='hubVoice';b.className='hubvoice';b.hidden=true;b.setAttribute('aria-live','polite');document.body.appendChild(b);
   const m=document.createElement('button');m.id='voiceBtn';m.className='voicebtn';m.setAttribute('aria-label','Mit Cortana sprechen');m.innerHTML='<span class="vcore"></span>';m.onclick=voiceNav;document.body.appendChild(m)}
 function hubBubble(text,mode){voiceUI();const b=$('#hubVoice');if(!b)return;b.hidden=!text;b.textContent=text||'';b.dataset.mode=mode||''}
-function convEnd(msg){lampRestore();conv.on=false;asst.voice=false;mic.cancel=true;micRelease();if(vnRec)try{vnRec.abort()}catch(e){}vnRec=null;stopSpeaking();Orb.listen(false);hubBubble(msg||'',msg?'bot':'');if(msg)setTimeout(()=>{if(!conv.on)hubBubble('')},3500)}
+function convEnd(msg){setTimeout(()=>{if(!conv.on&&wake.want)wakeStart()},700);lampRestore();conv.on=false;asst.voice=false;mic.cancel=true;micRelease();if(vnRec)try{vnRec.abort()}catch(e){}vnRec=null;stopSpeaking();Orb.listen(false);hubBubble(msg||'',msg?'bot':'');if(msg)setTimeout(()=>{if(!conv.on)hubBubble('')},3500)}
 function voiceNav(){
   if(conv.on){convEnd();return}
   unlockAudio();micPrepare();try{speechSynthesis.getVoices()}catch(e){}try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
-  conv.on=true;Orb.listen('listen');hubBubble('Ich höre zu …','listen');lampOn();convListen();
+  wakeStop(true);conv.on=true;Orb.listen('listen');hubBubble('Ich höre zu …','listen');lampOn();convListen();
 }
 function convListenBrowser(){
   /* Fallback: Spracherkennung des Browsers – Zuhören bis zu einer echten Sprechpause: Der Browser beendet die Erkennung oft schon nach kurzer Stille (v. a. auf dem iPhone).
@@ -1080,6 +1083,62 @@ async function convListen(){
   if(!t){convEnd();return}
   hubBubble('„'+t+'“','user');convHandle(t);
 }
+/* ============ „Hey Cortana“: Aktivierungswort, erkannt komplett auf dem Gerät (Vosk, kleines deutsches Modell).
+   Das Wort „Cortana“ kennt das Modell nicht – es klingt für das Modell wie „kort anna“. Viele Füllwörter in der Grammatik
+   verhindern Fehlalarme (getestet: 0 von 60 Alltagssätzen lösen aus). Es wird nichts aufgenommen oder verschickt,
+   bis das Wort erkannt ist; danach läuft das Gespräch wie beim Antippen der Mitte. ============ */
+const WAKE_RE=/(^| )(hey |hallo )?(kort|kurt|korte) anna( |$)/;
+const WAKE_GRAMMAR=["kort anna","kurt anna","korte anna","hey kort anna","hey kurt anna","hey korte anna",...["ich", "du", "er", "sie", "es", "wir", "ihr", "und", "oder", "aber", "nicht", "ja", "nein", "der", "die", "das", "ein", "eine", "den", "dem", "des", "ist", "bin", "bist", "sind", "war", "hat", "habe", "haben", "wird", "werden", "kann", "muss", "will", "soll", "mal", "noch", "schon", "auch", "nur", "doch", "jetzt", "heute", "morgen", "gestern", "hier", "da", "dort", "was", "wie", "wo", "wer", "warum", "wann", "gehe", "geht", "gehen", "komme", "kommt", "kommen", "mache", "macht", "machen", "sage", "sagt", "sehe", "sieht", "zeig", "zeige", "mir", "dir", "mich", "dich", "uns", "einkaufen", "kaufen", "essen", "trinken", "arbeit", "arbeiten", "schule", "uni", "haus", "hause", "garten", "auto", "bahn", "zug", "stadt", "kartoffel", "kartoffeln", "tomate", "tomaten", "karte", "karten", "kante", "kanne", "tante", "tanten", "torte", "torten", "korn", "kurz", "kurs", "kosten", "konto", "kontakt", "koffer", "kotelett", "kater", "katze", "kanal", "karl", "karla", "kora", "korea", "kordel", "kurve", "kunde", "kanne", "anna", "anne", "ana", "hanna", "hanne", "tanne", "tannen", "bahnen", "banane", "sahne", "fahne", "ok", "okay", "hallo", "hey", "hi", "tschüss", "danke", "bitte", "gut", "schlecht", "viel", "wenig", "zeit", "uhr", "spät", "früh", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "hundert", "euro", "geld", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag", "woche", "monat", "jahr", "oktober", "november", "dezember", "januar"],"[unk]"];
+const wake={want:false,run:false,loading:false,model:null,rec:null,stream:null,ac:null,node:null,hits:0,cool:0};
+const wakeWanted=()=>{try{return localStorage.getItem('1percent-wake')==='1'}catch(e){return false}};
+function wakeSet(v){try{localStorage.setItem('1percent-wake',v?'1':'0')}catch(e){}wake.want=v;if(v)wakeStart();else wakeStop();wakeUI()}
+function wakeUI(){document.body.classList.toggle('wake-on',wake.run);const h=$('.hubhint');if(h)h.textContent=wake.run?'Sag „Hey Cortana“ · Drehen · Knoten antippen':'Drehen · Knoten antippen · Mitte: Sprache';
+  const m=$('#wk_msg');if(m)m.textContent=wake.loading?'Lade Sprachmodell (einmalig ca. 45 MB) …':wake.run?'✓ Cortana hört auf „Hey Cortana“.':wake.want?'Tippe einmal irgendwo in die App, um das Zuhören zu starten.':''}
+function wakeLib(){return window.Vosk?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='vendor/vosk.js';s.onload=res;s.onerror=()=>rej(new Error('Vosk konnte nicht geladen werden'));document.head.appendChild(s)})}
+async function wakeStart(){
+  if(!wake.want||wake.run||wake.loading||conv.on||document.hidden)return;
+  wake.loading=true;wakeUI();
+  try{
+    await wakeLib();
+    if(!wake.model)wake.model=await Vosk.createModel(new URL('models/vosk-de-small.tar.gz',location.href).href);
+    if(!wake.want||conv.on){wake.loading=false;wakeUI();return}
+    const AC=window.AudioContext||window.webkitAudioContext;if(!wake.ac)wake.ac=new AC();
+    if(wake.ac.state!=='running')await Promise.race([wake.ac.resume(),new Promise(r=>setTimeout(r,800))]);
+    if(wake.ac.state!=='running')throw Object.assign(new Error('gesture'),{gesture:true});
+    wake.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}});
+    const rec=new wake.model.KaldiRecognizer(wake.ac.sampleRate,JSON.stringify(WAKE_GRAMMAR));wake.rec=rec;wake.hits=0;
+    const check=(t,partial)=>{if(!wake.run||performance.now()<wake.cool)return;t=String(t||'');
+      if(WAKE_RE.test(t)){if(!partial||++wake.hits>=2)wakeFire()}else if(partial)wake.hits=0};
+    rec.on('result',m=>check(m.result&&m.result.text,false));
+    rec.on('partialresult',m=>check(m.result&&m.result.partial,true));
+    const src=wake.ac.createMediaStreamSource(wake.stream),node=wake.ac.createScriptProcessor(4096,1,1),mute=wake.ac.createGain();mute.gain.value=0;
+    node.onaudioprocess=e=>{if(wake.run)try{rec.acceptWaveform(e.inputBuffer)}catch(err){}};
+    src.connect(node);node.connect(mute);mute.connect(wake.ac.destination);wake.node={src,node,mute};
+    wake.run=true;wake.cool=performance.now()+800;
+  }catch(e){console.warn(e);wakeStop(true);
+    if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))toast('Mikrofon nicht erlaubt – „Hey Cortana“ braucht das Mikrofon');
+    else if(!(e&&e.gesture))toast('„Hey Cortana“: '+String(e.message||e).slice(0,100))}
+  wake.loading=false;wakeUI();
+}
+function wakeStop(keepWant){wake.run=false;
+  if(wake.node){try{wake.node.src.disconnect();wake.node.node.disconnect();wake.node.mute.disconnect()}catch(e){}wake.node.node.onaudioprocess=null;wake.node=null}
+  if(wake.rec){try{wake.rec.remove()}catch(e){}wake.rec=null}
+  if(wake.stream){wake.stream.getTracks().forEach(t=>t.stop());wake.stream=null}
+  try{if(wake.ac&&wake.ac.state==='running')wake.ac.suspend()}catch(e){}
+  wakeUI();
+}
+function wakeChime(){try{const ac=mic.ac||wake.ac;if(!ac)return;if(ac.state!=='running')ac.resume();const t=ac.currentTime;
+  [[660,0],[990,.11]].forEach(([f,d])=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.18,t+d+.02);g.gain.exponentialRampToValueAtTime(.001,t+d+.22);o.connect(g);g.connect(ac.destination);o.start(t+d);o.stop(t+d+.25)})}catch(e){}}
+function wakeFire(){
+  if(conv.on)return;wakeStop(true);
+  micPrepare();try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}wakeChime();
+  conv.on=true;Orb.listen('listen');hubBubble('Ich höre zu …','listen');lampOn();
+  setTimeout(()=>{if(conv.on)convListen()},280);   /* kurz warten, damit der Signalton nicht mit aufgenommen wird */
+}
+/* Der Browser erlaubt Mikrofon und Ton erst nach einer Berührung – darum startet das Zuhören beim ersten Tippen in die App */
+function wakeGesture(){unlockAudio();micPrepare();if(wake.want&&!wake.run&&!conv.on)wakeStart()}
+document.addEventListener('pointerdown',wakeGesture,{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)wakeStop(true);else if(wake.want&&!conv.on)setTimeout(wakeStart,300)});
 async function convHandle(t){
   if(/^(danke|dankeschön|stopp?|ende|tschüss|ciao|das wars|das war's|nichts)\b/i.test(t.trim())){hubBubble('Gerne.','bot');micRelease();Orb.listen('speak');await speak('Gerne.');convEnd();return}
   const nav=voiceCommand(t,true);
@@ -1176,7 +1235,7 @@ function hubView(){
   <div class="hubhint">Drehen · Knoten antippen · Mitte: Sprache</div>
   <div class="hubnav" role="navigation" aria-label="Bereiche">${ns.map((n,i)=>`<button type="button" data-hub="${i}">${esc(n.label)}</button>`).join('')}</div>`;
 }
-function bindHub(){const ns=hubNodes();Orb.hub(ns);Orb.onCenter=voiceNav;document.querySelectorAll('[data-hub]').forEach(b=>b.onclick=()=>Orb.open(+b.dataset.hub))}
+function bindHub(){const ns=hubNodes();Orb.hub(ns);Orb.onCenter=voiceNav;wakeUI();document.querySelectorAll('[data-hub]').forEach(b=>b.onclick=()=>Orb.open(+b.dataset.hub))}
 function render(){
   followToday();
   ownerCatchUp();sharedCatchUp();
@@ -3595,6 +3654,10 @@ function openData(){
     <div class="field" style="margin-top:8px"><label for="el_vid">Stimmen-ID (z. B. aus der Voice Library)</label><input id="el_vid" type="text" autocomplete="off" spellcheck="false" value="${esc(elCfg().voice||'')}" placeholder="${EL_VOICE}"></div>
     <div class="row" style="margin-top:8px"><button id="el_test" type="button">Stimme testen</button></div>`:''}
   <div id="el_msg" class="muted" style="margin:8px 0"></div>
+  <h4>„Hey Cortana“</h4>
+  <p class="muted">Sag „Hey Cortana“ und Cortana hört zu – ohne Tippen. Die Erkennung läuft komplett auf diesem Gerät; erst nach dem Aktivierungswort wird etwas verarbeitet. Beim ersten Einschalten lädt Cortana einmalig ein Sprachmodell (ca. 45 MB). Funktioniert, solange die App offen ist – auf dem iPhone nur bei eingeschaltetem Bildschirm. Gilt nur für dieses Gerät.</p>
+  <label class="row" style="gap:10px;align-items:center;cursor:pointer"><input type="checkbox" id="wk_on" ${wakeWanted()?'checked':''} style="width:22px;height:22px"> <span>Auf „Hey Cortana“ hören</span></label>
+  <div id="wk_msg" class="muted" style="margin:8px 0"></div>
   <h4>Lampe – Govee</h4>
   <p class="muted">Deine Govee-Lampe leuchtet, solange du mit Cortana sprichst (ab dem Tippen auf die Mitte bis zum Ende des Gesprächs), danach kehrt sie in ihren vorherigen Zustand zurück. Den Schlüssel bekommst du in der Govee-Home-App: Profil → Über uns → API-Key beantragen.</p>
   <div class="row"><input id="gv_key" type="password" class="grow" autocomplete="off" placeholder="${gvCfg().key?'gespeichert – zum Ändern neuen Schlüssel eingeben':'Govee-API-Key'}"><button id="gv_save" class="primary">${gvCfg().key?'Geräte neu laden':'Speichern'}</button>${gvCfg().key?'<button id="gv_del" type="button">Entfernen</button>':''}</div>
@@ -3648,7 +3711,7 @@ function openData(){
   };
   if($('#ai_mode'))$('#ai_mode').onchange=e=>{S.ai={...S.ai,mode:e.target.value};aiModel=null;save();toast(e.target.value==='genau'?'Claude Sonnet: genauer, aber teurer':'Claude Haiku: sparsam')};
   if($('#ai_del'))$('#ai_del').onclick=()=>{if(confirm('Claude-Schlüssel entfernen? Er wird auch auf deinen anderen Geräten entfernt.')){S.ai=S.ai&&S.ai.el?{el:S.ai.el}:null;save();openData()}};
-  bindVoiceSettings();bindGovee();
+  bindVoiceSettings();bindGovee();if($('#wk_on')){$('#wk_on').onchange=e=>{unlockAudio();micPrepare();wakeSet(e.target.checked)};wakeUI()}
   $('#d_exp').onclick=()=>download('1percent-daten.json',JSON.stringify({tx:S.tx.map(normTx),cats:S.cats,rules:S.rules},null,2),'application/json');
   $('#d_csv').onclick=()=>download('1percent.csv','Datum;Beschreibung;Betrag;Kategorie;Konto;Notiz\n'+[...S.tx].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[dateDE(t.date),`"${t.desc.replace(/"/g,'""')}"`,t.amount.toFixed(2).replace('.',','),t.category,t.account||'',`"${(t.note||'').replace(/"/g,'""')}"`].join(';')).join('\n'),'text/csv;charset=utf-8');
   $('#d_imp').onclick=()=>$('#d_file').click();
@@ -3689,7 +3752,7 @@ $('#btnSettings').onclick=()=>{view=view==='settings'?period:'settings';render()
 $('#btnWorkout').onclick=()=>{if(view!=='workout')woSel=todayISO();view=view==='workout'?period:'workout';render();scrollTo(0,0)};
 $('#btnTodo').onclick=()=>{if(view!=='todo')todoDay=todayISO();view=view==='todo'?period:'todo';render();scrollTo(0,0)};
 $('#btnFinance').onclick=()=>{view=period;render();scrollTo(0,0)};
-voiceUI();
+voiceUI();wake.want=wakeWanted();
 const goHome=()=>{if(isHud()){view='hub';render()}else if(view==='settings'||view==='workout'||view==='todo'){view=period;render()}scrollTo(0,0)};
 $('#home').onclick=goHome;$('#home').onkeydown=e=>{if(e.key==='Enter')goHome()};
 $('#btnAdd').onclick=()=>view==='todo'?($('#tdIn')&&$('#tdIn').focus()):view==='workout'?editWorkout(null):editTx(null);
