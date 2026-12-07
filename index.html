@@ -598,6 +598,18 @@ tr.moff td{opacity:.35}tr.moff td:first-child{opacity:.8}
 :root[data-theme="hud"] input,:root[data-theme="hud"] select,:root[data-theme="hud"] textarea{font-family:var(--sans);font-weight:600;font-size:16px}
 :root[data-theme="hud"] .login::before{font:800 30px/1 var(--disp)!important;letter-spacing:.16em;text-transform:uppercase;text-shadow:0 0 22px rgba(90,150,255,.55)}
 .hubdate{font-weight:600;font-size:15px}.hubhint{font-weight:700}.hubvoice{font-weight:600;font-size:16px}
+/* ===== Sprachknopf auf jeder Seite (wie der Kreis in der Cortana-App) ===== */
+.voicebtn{position:fixed;left:18px;bottom:max(18px,env(safe-area-inset-bottom));z-index:16;width:56px;height:56px;padding:0!important;border-radius:50%!important;display:grid;place-items:center;
+  background:radial-gradient(circle,rgba(20,40,90,.95),rgba(4,10,26,.95))!important;border:1px solid rgba(120,170,255,.45)!important;box-shadow:0 0 24px -4px rgba(80,150,255,.7),0 10px 30px rgba(0,0,0,.6)}
+.voicebtn .vcore{width:22px;height:22px;border-radius:50%;border:3px solid #9fd0ff;box-shadow:0 0 12px rgba(120,190,255,.9),inset 0 0 6px rgba(120,190,255,.6);transition:transform .08s}
+body.hub .voicebtn,body.locked .voicebtn,body.asst-open .voicebtn{display:none}
+body[data-voice=listen] .voicebtn .vcore{transform:scale(calc(1 + var(--vlv,0)*.9))}
+body[data-voice=listen] .voicebtn{box-shadow:0 0 calc(24px + var(--vlv,0)*40px) 0 rgba(90,170,255,.9)}
+body[data-voice=think] .voicebtn .vcore{border-color:#9fd0ff transparent #9fd0ff transparent;animation:vspin .8s linear infinite}
+body[data-voice=speak] .voicebtn .vcore{animation:vpulse .35s ease-in-out infinite alternate}
+@keyframes vspin{to{transform:rotate(360deg)}}@keyframes vpulse{to{transform:scale(1.35)}}
+body:not(.hub) .hubvoice{bottom:calc(88px + env(safe-area-inset-bottom))}
+@media(max-width:600px){.voicebtn{left:14px;bottom:max(14px,env(safe-area-inset-bottom))}}
 </style>
 </head>
 <body>
@@ -616,7 +628,7 @@ tr.moff td{opacity:.35}tr.moff td:first-child{opacity:.8}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-07.9';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-07.10';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -967,7 +979,9 @@ function bindVoiceSettings(){
 }
 /* Gesprächsmodus: Mitte antippen → zuhören → Navigation direkt, alles andere fragt den Assistenten → Antwort sprechen → wieder zuhören */
 const conv={on:false};
-function hubBubble(text,mode){const b=$('#hubVoice');if(!b)return;b.hidden=!text;b.textContent=text||'';b.dataset.mode=mode||''}
+function voiceUI(){if($('#hubVoice'))return;const b=document.createElement('div');b.id='hubVoice';b.className='hubvoice';b.hidden=true;b.setAttribute('aria-live','polite');document.body.appendChild(b);
+  const m=document.createElement('button');m.id='voiceBtn';m.className='voicebtn';m.setAttribute('aria-label','Mit Cortana sprechen');m.innerHTML='<span class="vcore"></span>';m.onclick=voiceNav;document.body.appendChild(m)}
+function hubBubble(text,mode){voiceUI();const b=$('#hubVoice');if(!b)return;b.hidden=!text;b.textContent=text||'';b.dataset.mode=mode||''}
 function convEnd(msg){lampRestore();conv.on=false;asst.voice=false;mic.cancel=true;micRelease();if(vnRec)try{vnRec.abort()}catch(e){}vnRec=null;stopSpeaking();Orb.listen(false);hubBubble(msg||'',msg?'bot':'');if(msg)setTimeout(()=>{if(!conv.on)hubBubble('')},3500)}
 function voiceNav(){
   if(conv.on){convEnd();return}
@@ -1067,13 +1081,13 @@ async function convListen(){
 async function convHandle(t){
   if(/^(danke|dankeschön|stopp?|ende|tschüss|ciao|das wars|das war's|nichts)\b/i.test(t.trim())){hubBubble('Gerne.','bot');micRelease();Orb.listen('speak');await speak('Gerne.');convEnd();return}
   const nav=voiceCommand(t,true);
-  if(nav){hubBubble(nav,'bot');conv.on=false;asst.voice=false;Orb.listen(false);micRelease();speak(nav).then(lampRestore);return} /* Navigation verlässt die Startseite */
+  if(nav!==null&&nav!==undefined){hubBubble(nav||'✓','bot');micRelease();if(nav){Orb.listen('speak');await speak(nav)}Orb.listen(false);if(conv.on)convListen();return}
   if(!aiKey()){const m='Für Fragen brauche ich deinen Claude-Schlüssel in den Einstellungen.';hubBubble(m,'bot');await speak(m);convEnd();return}
   hubBubble('Einen Moment …','think');Orb.listen('think');asst.voice=true;micRelease();
   const ans=await asstSend(t);
   if(!conv.on)return;
   const out=ans||'Erledigt.';hubBubble(out,'bot');Orb.listen('speak');await speak(out);Orb.listen(false);
-  if(conv.on&&view==='hub')convListen();else convEnd();
+  if(conv.on)convListen();else convEnd();
 }
 /* ============ Sprachsteuerung: Mitte des Kerns antippen und sprechen ============
    Erkennt Navigation („Finanzen November“, „Jahr 2026“, „Overview“, „ToDos morgen“, „Training“, „Einstellungen“)
@@ -1091,6 +1105,31 @@ function voiceCommand(raw,conversational){
     txt=txt.replace(/^(für|an|zu)\s+/,'').trim();txt=txt.charAt(0).toUpperCase()+txt.slice(1);
     if(txt){S.todo.push({id:uid(),date:day,text:txt,done:0,c:Date.now()});save();todoDay=day;go('todo');return say(`ToDo „${txt}“ ${day===now?'für heute':'für '+tdLabel(day)} eingetragen`)}
   }
+  /* ---- Navigation in der ganzen App ---- */
+  const fin=()=>view==='month'||view==='day'||view==='year';
+  if(/^(zurück|zur startseite|startseite|start|home|hauptmenü|menü|kern)$/.test(t)||/^(geh|bring mich) (zurück )?(zur|zum) (start|startseite|hauptmenü|menü)/.test(t)){closeModal();asstClose();goHome();return say('Startseite')}
+  if(/^(schließ|schliess|schließe|fertig|zu|ausblenden|abbrechen)\b/.test(t)&&t.split(' ').length<=3){closeModal();asstClose();return say('Geschlossen')}
+  if(/^(scroll|scrolle|nach)? ?(runter|unten|weiter runter)$/.test(t)){scrollBy({top:innerHeight*.7,behavior:'smooth'});return say('')}
+  if(/^(scroll|scrolle|nach)? ?(hoch|oben|ganz nach oben|nach oben)$/.test(t)){scrollTo({top:0,behavior:'smooth'});return say('')}
+  const nx=t.match(/^(?:zum |zu |den |die |das )?(nächste[nrs]?|vorherige[nrs]?|letzte[nrs]?|vorige[nrs]?|weiter|zurück) ?(monat|tag|jahr|woche)?$/);
+  if(nx&&(nx[2]||(nx[1]!=='zurück'))){
+    const d=/^(nächst|weiter)/.test(nx[1])?1:-1,u=nx[2]||(view==='year'?'jahr':view==='month'?'monat':'tag');
+    if(view==='todo'){todoDay=shiftDay(todoDay,u==='woche'?7*d:d);render();return say(tdLabel(todoDay))}
+    if(view==='workout'){woSel=shiftDay(woSel,u==='woche'?7*d:d);render();return say(tdLabel(woSel))}
+    if(u==='jahr'){curYear=(fin()?Number((view==='year'?String(curYear):curMonth).slice(0,4)):+now.slice(0,4))+d;curMonth=curYear+curMonth.slice(4);view='year';setPeriod('year');return say('Jahr '+curYear)}
+    if(u==='tag'&&view==='day'){curDay=shiftDay(curDay,d);render();return say(dayLabel(curDay))}
+    curMonth=shiftMonth(fin()?curMonth:now.slice(0,7),d);view='month';setPeriod('month');return say(monthLabel(curMonth))
+  }
+  if(/^(tagesansicht|ansicht tag|heute in finanzen|finanzen heute)$/.test(t)){curDay=now;view='day';setPeriod('day');return say('Heute')}
+  if(/^(suche|filter|filtern) (zurücksetzen|löschen|aufheben|weg)|^alle buchungen$/.test(t)){filter.q='';filter.cat='*';render();return say('Filter zurückgesetzt')}
+  const sq=t.match(/^(?:such(?:e)?|finde?|filter(?:e)?)(?: nach)? (.+)$/);
+  if(sq){filter.q=sq[1].replace(/^(buchungen?|ausgaben?) (von|bei|mit) /,'');closeModal();if(!fin()){view=period==='year'?'month':period;}render();
+    setTimeout(()=>{const f=$('#fq');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})},80);return say(`Ich suche nach „${filter.q}“`)}
+  if(/^(neue|neuer|neues) (buchung|ausgabe|einnahme)$/.test(t)){if(!fin()){view=period;render()}editTx(null);return say('Neue Buchung')}
+  if(/^(neues|neue) (training|workout|einheit)$/.test(t)){view='workout';render();editWorkout(null);return say('Neues Training')}
+  if(/^(sync|synchronisier|daten|backup|verbindung)/.test(t)&&t.split(' ').length<=3){openData();return say('Sync und Daten')}
+  /* längere Sätze (z. B. „Zeig mir alle Ausgaben für Essen im Oktober“) versteht Claude besser */
+  if(conversational&&aiKey()&&t.split(' ').length>5)return null;
   /* im Gespräch nur eindeutige Navigation („Zeig mir …“, „Öffne …“ oder kurze Befehle wie „Finanzen November“) – Fragen gehen an den Assistenten */
   if(conversational&&t.split(' ').length>3&&!/^(zeig|öffne|oeffne|geh|gehe|wechsel|navigier|bring mich|wechsle)/.test(t))return null;
   if(/einstellung/.test(t)){go('settings');return say('Einstellungen')}
@@ -1132,7 +1171,6 @@ function hubView(){
   const d=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
   const ns=hubNodes();
   return `<div class="hubui"><div class="hubgreet">${greet}</div><div class="hubdate">${esc(d)}</div></div>
-  <div id="hubVoice" class="hubvoice" hidden aria-live="polite"></div>
   <div class="hubhint">Drehen · Knoten antippen · Mitte: Sprache</div>
   <div class="hubnav" role="navigation" aria-label="Bereiche">${ns.map((n,i)=>`<button type="button" data-hub="${i}">${esc(n.label)}</button>`).join('')}</div>`;
 }
@@ -2043,7 +2081,7 @@ const Orb=(()=>{let cv,cx,raf=0,bokeh=[],rings=[],spokes=[],circ=[],listen=false
   document.addEventListener('visibilitychange',()=>{if(document.hidden)off();else if(document.documentElement.dataset.theme==='hud')on()});
   return{sync(){document.documentElement.dataset.theme==='hud'?on():off()},
     hub(list){nodes=list&&list.length?list:null;hover=-1;if(!nodes){zoom=null;document.body.classList.remove('hubzoom')}},
-    open(i){open(i)},listen(v){listen=v===true?true:(v||false)},level(v){lvl=+v||0},set onCenter(f){onCenter=f}}})();
+    open(i){open(i)},listen(v){listen=v===true?true:(v||false);document.body.dataset.voice=listen===true?'listen':(listen||'')},level(v){lvl=+v||0;document.body.style.setProperty('--vlv',lvl.toFixed(3))},set onCenter(f){onCenter=f}}})();
 function getTheme(){try{return localStorage.getItem('1percent-theme')||'dark'}catch(e){return 'dark'}}
 function applyTheme(){const t=getTheme(),l=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches),h=t==='hud';
   document.documentElement.dataset.theme=h?'hud':l?'light':'dark';const m=document.querySelector('meta[name=theme-color]');if(m)m.content=h?'#02040a':l?'#f4f5f7':'#000000';
@@ -2839,6 +2877,10 @@ const ASST_TOOLS=[
    date:{type:'string'},description:{type:'string'},amount:{type:'number',description:'Ausgaben negativ, Einnahmen positiv'},category:{type:'string'},account:{type:'string'},note:{type:'string'}}}},
  {name:'summarize',description:'Summen gruppiert nach Kategorie, Monat oder Konto. Umbuchungen sind ausgeschlossen. Filter wie bei find_transactions.',
   input_schema:{type:'object',required:['group_by'],properties:{group_by:{type:'string',enum:['category','month','account']},from:{type:'string'},to:{type:'string'},account:{type:'string'},type:{type:'string',enum:['expense','income']},text:{type:'string'}}}},
+ {name:'navigate',description:'Öffnet eine Ansicht der App auf dem Bildschirm des Nutzers. Nutze es immer, wenn er etwas sehen, öffnen, anzeigen oder hingehen möchte. Kombinierbar mit Suche, Kategorie- und Konto-Filter und der Overview (Diagramme).',
+  input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','finanzen_monat','finanzen_tag','finanzen_jahr','todos','training','einstellungen','sync_daten']},
+   month:{type:'string',description:'YYYY-MM'},day:{type:'string',description:'YYYY-MM-DD'},year:{type:'integer'},search:{type:'string',description:'Suchtext für die Buchungsliste; leer = Suche zurücksetzen'},
+   category:{type:'string',description:'Kategorie-Filter; leer = alle'},account:{type:'string',description:'Konto-Filter; leer = alle Konten'},overview:{type:'boolean',description:'Overview mit Diagrammen öffnen'}}}},
  {name:'add_rule',description:'Legt eine Stichwort-Regel für künftige Importe an (Beschreibung enthält Stichwort → Kategorie).',
   input_schema:{type:'object',required:['keyword','category'],properties:{keyword:{type:'string'},category:{type:'string'}}}},
 ];
@@ -2860,6 +2902,7 @@ function asstSnapshot(){if(!asst.turnSnap)asst.turnSnap={tx:JSON.parse(JSON.stri
 function asstCatErr(cat,amount){if(cat===''||cat==null)return '';return S.cats.some(c=>c.name===cat&&catType(c)===typeOf(amount))?'':`Kategorie „${cat}“ gibt es für ${typeOf(amount)===INC?'Einnahmen':'Ausgaben'} nicht`}
 function asstRun(name,a){
   a=a||{};
+  if(name==='navigate')return navRun(a);
   if(name==='find_transactions'){const l=asstFilter(a),lim=Math.min(80,a.limit||25);return {count:l.length,sum:round2(l.reduce((x,t)=>x+t.amount,0)),transactions:l.slice(0,lim).map(compactTx),...(l.length>lim?{note:`nur die ersten ${lim} von ${l.length}`}:{})}}
   if(name==='summarize'){
     const l=asstFilter(a).filter(t=>!isXfer(t)),g={};
@@ -2899,10 +2942,29 @@ function asstRun(name,a){
   }
   return {error:'unbekanntes Werkzeug'};
 }
+function navRun(a){
+  const now=todayISO();closeModal();
+  const v=a.view||'';
+  if(typeof a.search==='string')filter.q=a.search;
+  if(typeof a.category==='string')filter.cat=a.category?(S.cats.some(c=>c.name===a.category)?a.category:'*'):'*';
+  if(typeof a.account==='string')filter.acc=a.account==='*'||!a.account?'*':(S.accounts.includes(a.account)?a.account:'*');
+  if(v==='start'){goHome();return {ok:true,view:'start'}}
+  if(v==='todos'){todoDay=a.day&&/^\d{4}-\d\d-\d\d$/.test(a.day)?a.day:now;view='todo';render();scrollTo(0,0);return {ok:true,view:'todos',day:todoDay}}
+  if(v==='training'){woSel=a.day&&/^\d{4}-\d\d-\d\d$/.test(a.day)?a.day:now;view='workout';render();scrollTo(0,0);return {ok:true,view:'training',day:woSel}}
+  if(v==='einstellungen'){view='settings';render();scrollTo(0,0);return {ok:true}}
+  if(v==='sync_daten'){openData();return {ok:true}}
+  if(v==='finanzen_jahr'){curYear=+(a.year||String(a.month||'').slice(0,4)||now.slice(0,4));curMonth=curYear+curMonth.slice(4);view='year';setPeriod('year')}
+  else if(v==='finanzen_tag'){curDay=a.day&&/^\d{4}-\d\d-\d\d$/.test(a.day)?a.day:now;view='day';setPeriod('day')}
+  else{curMonth=a.month&&/^\d{4}-\d\d$/.test(a.month)?a.month:(a.day?String(a.day).slice(0,7):view==='month'?curMonth:now.slice(0,7));view='month';setPeriod('month')}
+  if(a.overview)setTimeout(openOverview,60);
+  else if(filter.q||filter.cat!=='*')setTimeout(()=>{const f=$('#fq');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})},80);
+  else scrollTo(0,0);
+  return {ok:true,view:view==='year'?'Jahr '+curYear:view==='day'?'Tag '+curDay:'Monat '+curMonth,search:filter.q||undefined,category:filter.cat!=='*'?filter.cat:undefined};
+}
 function asstSystem(){
   const dates=S.tx.map(t=>t.date).sort();
   const voiceRule=asst.voice?'\n\nWICHTIG – Sprachgespräch: Deine Antwort wird vorgelesen. Antworte natürlich gesprochen in 1–3 kurzen Sätzen, ohne Markdown, Listen, Tabellen, Emojis oder Links.':'';
-  return `Du bist Cortana, der persönliche Assistent des Nutzers (zuerst für seine Finanzen) (Deutsch, Euro). Du verwaltest seine Buchungen mit den Werkzeugen. Heute ist ${new Date().toISOString().slice(0,10)}; in der App ist gerade ${view==='year'?'das Jahr '+curYear:view==='day'?'der Tag '+curDay:'der Monat '+curMonth} geöffnet${filter.acc!=='*'?` (Konto-Filter: ${filter.acc||NO_ACC})`:''}.
+  return `Du bist Cortana, der persönliche Assistent des Nutzers (zuerst für seine Finanzen) (Deutsch, Euro). Du verwaltest seine Buchungen mit den Werkzeugen. Heute ist ${new Date().toISOString().slice(0,10)}; in der App ist gerade ${view==='hub'?'die Startseite':view==='todo'?'die ToDo-Ansicht ('+todoDay+')':view==='workout'?'das Training ('+woSel+')':view==='settings'?'die Einstellungen':view==='year'?'das Jahr '+curYear:view==='day'?'der Tag '+curDay:'der Monat '+curMonth} geöffnet${filter.acc!=='*'?` (Konto-Filter: ${filter.acc||NO_ACC})`:''}.
 Es gibt ${S.tx.length} Buchungen${dates.length?` von ${dates[0]} bis ${dates[dates.length-1]}`:''}.
 Ausgaben-Kategorien: ${S.cats.filter(c=>catType(c)===EXP).map(c=>c.name).join(', ')}.
 Einnahmen-Kategorien: ${S.cats.filter(c=>catType(c)===INC).map(c=>c.name).join(', ')}.
@@ -2913,6 +2975,7 @@ Regeln für dich:
 - Ausgaben haben negative, Einnahmen positive Beträge. Ausgaben bekommen nur Ausgaben-, Einnahmen nur Einnahmen-Kategorien.
 - Ist unklar, welche Buchungen gemeint sind, oder träfe eine Änderung/Löschung unerwartet viele (mehr als 15), frage kurz nach, statt zu raten – außer der Nutzer hat es eindeutig so verlangt.
 - Für Fragen zu Summen nutze summarize.
+- Will der Nutzer etwas sehen oder öffnen (Monat, Tag, Jahr, Overview, ToDos, Training, Einstellungen, eine Suche oder Kategorie), nutze navigate und bestätige danach in einem kurzen Satz, was jetzt zu sehen ist.
 - Antworte kurz auf Deutsch: was du gefunden bzw. geändert hast (Anzahl, wichtigste Beispiele mit Datum und Betrag). Kein Markdown außer **fett** und Listen mit „- “.${voiceRule}`;
 }
 /* Nur die letzten Fragen mitschicken (ältere Runden kosten bei jeder Anfrage erneut) und den festen Teil cachen. */
@@ -2932,7 +2995,7 @@ async function asstCall(){
   if(!res.ok)throw await aiError(res);
   const j=await res.json();aiCostAdd(model,j.usage);return j;
 }
-const TOOL_LABEL={find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
+const TOOL_LABEL={navigate:'öffnet',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
 async function asstSend(text){
   if(asst.busy||!text.trim())return;
   if(!aiKey()){asstAdd('bot','Für den Assistenten brauche ich deinen Claude-API-Schlüssel – trag ihn unter **Sync & Daten → Claude** ein.');return}
@@ -3624,6 +3687,7 @@ $('#btnSettings').onclick=()=>{view=view==='settings'?period:'settings';render()
 $('#btnWorkout').onclick=()=>{if(view!=='workout')woSel=todayISO();view=view==='workout'?period:'workout';render();scrollTo(0,0)};
 $('#btnTodo').onclick=()=>{if(view!=='todo')todoDay=todayISO();view=view==='todo'?period:'todo';render();scrollTo(0,0)};
 $('#btnFinance').onclick=()=>{view=period;render();scrollTo(0,0)};
+voiceUI();
 const goHome=()=>{if(isHud()){view='hub';render()}else if(view==='settings'||view==='workout'||view==='todo'){view=period;render()}scrollTo(0,0)};
 $('#home').onclick=goHome;$('#home').onkeydown=e=>{if(e.key==='Enter')goHome()};
 $('#btnAdd').onclick=()=>view==='todo'?($('#tdIn')&&$('#tdIn').focus()):view==='workout'?editWorkout(null):editTx(null);
