@@ -1,0 +1,37 @@
+# Lädt einmalig das kleine deutsche Vosk-Sprachmodell für das Aktivierungswort „Cortana“ (läuft komplett auf dem Gerät)
+name: Wake-Word-Modell
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/wake-model.yml"]
+permissions:
+  contents: write
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Modell laden und prüfen
+        run: |
+          set -e
+          curl -sSL -o m.zip https://alphacephei.com/vosk/models/vosk-model-small-de-0.15.zip
+          unzip -q m.zip
+          D=vosk-model-small-de-0.15
+          ls -R $D | head -50
+          W=$(find $D -name words.txt | head -1)
+          echo "words: $W"
+          grep -niE "^(cortana|kortana|cortona|kortina|kurtana)\b" "$W" || echo "kein Treffer exakt"
+          grep -iE "^[ck]or?t[ae]n" "$W" | head -40 || true
+          grep -ciE "" "$W"
+          mkdir -p models && rm -rf model && mv $D model
+          tar czf models/vosk-de-small.tar.gz model
+          { echo "# Wake-Word-Modell"; echo; echo "Datei: vosk-model-small-de-0.15 (Apache 2.0, alphacephei.com/vosk)"; echo; echo '```'; grep -iE "^[ck]or?t[ae]n|^tanna|^ana\b" "$W" | head -40; echo '```'; } > models/README.md
+          ls -la models
+      - name: Speichern
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898208+github-actions[bot]@users.noreply.github.com"
+          git add models
+          git commit -m "Wake-Word-Modell (Vosk, Deutsch, klein)" || exit 0
+          git pull --rebase -q origin main
+          git push
