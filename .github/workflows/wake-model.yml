@@ -18,14 +18,13 @@ jobs:
           unzip -q m.zip
           D=vosk-model-small-de-0.15
           ls -R $D | head -50
-          W=$(find $D -name words.txt | head -1)
-          echo "words: $W"
-          grep -niE "^(cortana|kortana|cortona|kortina|kurtana)\b" "$W" || echo "kein Treffer exakt"
-          grep -iE "^[ck]or?t[ae]n" "$W" | head -40 || true
-          grep -ciE "" "$W"
+          strings -n 3 $D/graph/Gr.fst > words.txt || true
+          wc -l words.txt
+          grep -nixE "(cortana|kortana|cortona|kortina|kurtana|kortan|tana|corta|korta)" words.txt || echo "kein Treffer exakt"
+          grep -iE "^[ck]or?t[aeo]n" words.txt | head -40 || true
           mkdir -p models && rm -rf model && mv $D model
           tar czf models/vosk-de-small.tar.gz model
-          { echo "# Wake-Word-Modell"; echo; echo "Datei: vosk-model-small-de-0.15 (Apache 2.0, alphacephei.com/vosk)"; echo; echo '```'; grep -iE "^[ck]or?t[ae]n|^tanna|^ana\b" "$W" | head -40; echo '```'; } > models/README.md
+          { echo "# Wake-Word-Modell"; echo; echo "Datei: vosk-model-small-de-0.15 (Apache 2.0, alphacephei.com/vosk)"; echo; echo '```'; grep -iE "^[ck]or?t[aeo]n" words.txt | head -40; echo '```'; } > models/README.md
           ls -la models
       - name: Speichern
         run: |
