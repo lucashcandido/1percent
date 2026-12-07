@@ -597,7 +597,7 @@ tr.moff td{opacity:.35}tr.moff td:first-child{opacity:.8}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-07.6';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-07.7';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -956,13 +956,34 @@ function voiceNav(){
   conv.on=true;lampOn();convListen();
 }
 function convListen(){
+  /* Zuhören bis zu einer echten Sprechpause: Der Browser beendet die Erkennung oft schon nach kurzer Stille (v. a. auf dem iPhone).
+     Darum läuft sie fortlaufend, wird bei vorzeitigem Ende neu gestartet und erst nach 1,8 s Stille nach dem Sprechen
+     bzw. nach 10 s ohne ein Wort beendet. */
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){convEnd();toast('Spracheingabe wird von diesem Browser nicht unterstützt');return}
-  const r=new SR();r.lang='de-DE';r.interimResults=true;r.continuous=false;let fin='';
-  r.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=x;else it+=x}hubBubble('„'+(fin+it).trim()+'“','user')};
-  r.onerror=e=>{if(e.error==='not-allowed'){convEnd();toast('Mikrofon nicht erlaubt – bitte in den Einstellungen freigeben')}};
-  r.onend=()=>{vnRec=null;Orb.listen(false);if(!conv.on)return;const t=fin.trim();if(!t){convEnd();return}convHandle(t)};
-  try{r.start();vnRec=r;Orb.listen(true);hubBubble('Ich höre zu …','listen')}catch(e){conv.on=false;Orb.listen(false);lampRestore();hubBubble('Tippe auf die Mitte, um weiterzusprechen','bot')}
+  const st={fin:'',it:'',done:false,t0:Date.now(),last:0,timer:null,fails:0};
+  const text=()=>(st.fin+' '+st.it).replace(/\s+/g,' ').trim();
+  const finish=()=>{if(st.done)return;st.done=true;clearInterval(st.timer);const r=vnRec;vnRec=null;if(r)try{r.onend=null;r.stop()}catch(e){}
+    Orb.listen(false);if(!conv.on)return;const t=text();if(!t){convEnd();return}convHandle(t)};
+  const start=()=>{
+    const r=new SR();r.lang='de-DE';r.interimResults=true;r.continuous=true;r.maxAlternatives=1;
+    r.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i][0].transcript;if(e.results[i].isFinal)st.fin+=' '+x;else it+=x}
+      st.it=it;st.last=Date.now();const t=text();if(t)hubBubble('„'+t+'“','user')};
+    r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){st.done=true;clearInterval(st.timer);convEnd();toast('Mikrofon nicht erlaubt – bitte in den Einstellungen freigeben')}
+      else if(e.error!=='no-speech'&&e.error!=='aborted')st.fails++};
+    r.onend=()=>{if(st.done||!conv.on)return;
+      /* vorzeitig beendet: Zwischentext übernehmen und weiter zuhören, solange das Zeitfenster offen ist */
+      if(st.it){st.fin+=' '+st.it;st.it=''}
+      if(st.fails>2||Date.now()-st.t0>(st.last?30000:10000)){finish();return}
+      setTimeout(()=>{if(!st.done&&conv.on)try{start()}catch(e){finish()}},120)};
+    r.start();vnRec=r;
+  };
+  try{start();Orb.listen(true);hubBubble('Ich höre zu …','listen')}
+  catch(e){conv.on=false;Orb.listen(false);lampRestore();hubBubble('Tippe auf die Mitte, um weiterzusprechen','bot');return}
+  st.timer=setInterval(()=>{if(st.done)return;const now=Date.now();
+    if(st.last&&now-st.last>1800)finish();            /* Sprechpause nach dem Satz */
+    else if(!st.last&&now-st.t0>10000)finish();        /* gar nichts gesagt */
+  },200);
 }
 async function convHandle(t){
   if(/^(danke|dankeschön|stopp?|ende|tschüss|ciao|das wars|das war's|nichts)\b/i.test(t.trim())){hubBubble('Gerne.','bot');await speak('Gerne.');convEnd();return}
