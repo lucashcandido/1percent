@@ -576,6 +576,7 @@ tr.moff td{opacity:.35}tr.moff td:first-child{opacity:.8}
 .ovm.off{opacity:.45;text-decoration:line-through}
 .offm{stroke:var(--dim);stroke-width:3;stroke-linecap:round;opacity:.6}
 @media(max-width:480px){header h1{font-size:19px!important;letter-spacing:.02em!important}:root[data-theme="hud"] header h1{font-size:15px!important;letter-spacing:.14em!important}}
+.hubvoice[data-mode=bot]{color:#fff;border-color:rgba(140,190,255,.5)}.hubvoice[data-mode=think]{color:#9fb6e0}
 .hubvoice{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;max-width:min(86vw,520px);text-align:center;
   padding:10px 18px;border-radius:999px;background:rgba(4,10,26,.82);border:1px solid rgba(120,170,255,.3);color:#e4eeff;font:400 15px/1.35 var(--sans);box-shadow:0 0 30px -6px rgba(90,150,255,.6)}
 </style>
@@ -596,7 +597,7 @@ tr.moff td{opacity:.35}tr.moff td:first-child{opacity:.8}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-07.3';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-07.4';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -838,25 +839,97 @@ let sharedSig='';
 function sharedCatchUp(){const k=JSON.stringify(S.shared||[])+'|'+S.tx.length+'|'+S.su;if(k===sharedSig)return;sharedSig=k;if(applyShared())save()}
 let lastToday=todayISO();
 function followToday(){const t=todayISO();if(t===lastToday)return;if(woSel===lastToday)woSel=t;if(todoDay===lastToday)todoDay=t;if(view==='day'&&curDay===lastToday)curDay=t;lastToday=t}
+/* ============ Stimme (ElevenLabs) und Gesprächsmodus ============
+   Claude bleibt das Gehirn (Assistent mit Zugriff auf die Daten), ElevenLabs spricht die Antwort.
+   Ohne ElevenLabs-Schlüssel: eingebaute Sprachausgabe des Geräts. */
+const elCfg=()=>(S.ai&&S.ai.el)||{};
+const setEl=o=>{S.ai={...(S.ai||{}),el:{...elCfg(),...o}};save()};
+let vAudio=null,vSpeaking=null,vSilence=null;
+function silentWav(){ /* 0,05 s Stille als WAV – zum Freischalten der Wiedergabe auf dem iPhone */
+  const n=800,b=new ArrayBuffer(44+n*2),d=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)d.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');d.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);
+  d.setUint32(24,16000,true);d.setUint32(28,32000,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n*2,true);
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+}
+function unlockAudio(){ /* iOS: Audio nur nach einer Berührung abspielbar – Element beim Tippen einmal anstoßen und danach wiederverwenden */
+  try{if(!vAudio){vAudio=new Audio();vAudio.playsInline=true}if(!vSilence)vSilence=silentWav();vAudio.src=vSilence;const p=vAudio.play();if(p)p.catch(()=>{})}catch(e){}
+}
+const speakText=t=>String(t||'').replace(/```[\s\S]*?```/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/[*_#`>|]/g,'').replace(/\s+/g,' ').trim().slice(0,900);
+function stopSpeaking(){try{if(vAudio)vAudio.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}if(vSpeaking){const f=vSpeaking;vSpeaking=null;f()}}
+async function speak(text){
+  const t=speakText(text);if(!t)return;stopSpeaking();const el=elCfg();
+  if(el.key&&el.voice){
+    try{
+      const r=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(el.voice)}?output_format=mp3_44100_128`,{method:'POST',
+        headers:{'xi-api-key':el.key,'Content-Type':'application/json','Accept':'audio/mpeg'},body:JSON.stringify({text:t,model_id:el.model||'eleven_flash_v2_5',language_code:'de'})});
+      if(!r.ok){let m='';try{const j=await r.json();m=j.detail&&(j.detail.message||j.detail.status||j.detail)}catch(e){}throw new Error('ElevenLabs '+r.status+(m?': '+m:''))}
+      const url=URL.createObjectURL(await r.blob());if(!vAudio){vAudio=new Audio();vAudio.playsInline=true}
+      try{await new Promise((res,rej)=>{vSpeaking=res;vAudio.onended=()=>{vSpeaking=null;res()};vAudio.onerror=()=>{vSpeaking=null;rej(new Error('Wiedergabe fehlgeschlagen'))};vAudio.src=url;const p=vAudio.play();if(p)p.catch(rej)})}
+      finally{URL.revokeObjectURL(url)}
+      return;
+    }catch(e){console.warn(e);toast(String(e.message||e).slice(0,120)+' – nutze Gerätestimme')}
+  }
+  if(!('speechSynthesis' in window))return;
+  await new Promise(res=>{const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';const v=speechSynthesis.getVoices().find(v=>/^de/i.test(v.lang));if(v)u.voice=v;
+    vSpeaking=res;u.onend=u.onerror=()=>{vSpeaking=null;res()};speechSynthesis.speak(u)});
+}
+async function elLoadVoices(){
+  const sel=$('#el_voice');if(!sel||!elCfg().key)return;
+  try{const r=await fetch('https://api.elevenlabs.io/v1/voices',{headers:{'xi-api-key':elCfg().key}});if(!r.ok)throw new Error('HTTP '+r.status);
+    const vs=((await r.json()).voices||[]).sort((a,b)=>(a.category==='premade')-(b.category==='premade')||a.name.localeCompare(b.name));
+    const cur=elCfg().voice,g=v=>v.labels&&v.labels.gender?' · '+(v.labels.gender==='female'?'weiblich':v.labels.gender==='male'?'männlich':v.labels.gender):'';
+    sel.innerHTML=vs.map(v=>`<option value="${esc(v.voice_id)}" ${v.voice_id===cur?'selected':''}>${esc(v.name)}${esc(g(v))}${v.category&&v.category!=='premade'?' · eigene':''}</option>`).join('');
+    if(!cur&&vs.length){const f=vs.find(v=>v.labels&&v.labels.gender==='female')||vs[0];sel.value=f.voice_id;setEl({voice:f.voice_id,voiceName:f.name})}
+  }catch(e){const m=$('#el_msg');if(m)m.textContent='⚠ Stimmen konnten nicht geladen werden ('+e.message+'). Darf der Schlüssel „Voices“ lesen?'}
+}
+function bindVoiceSettings(){
+  const m=$('#el_msg');if(!$('#el_save'))return;
+  $('#el_save').onclick=async()=>{const k=$('#el_key').value.trim();if(!k){m.textContent=elCfg().key?'✓ ElevenLabs ist eingerichtet.':'Bitte einen API-Schlüssel eingeben.';return}
+    m.textContent='Prüfe Schlüssel …';
+    try{const r=await fetch('https://api.elevenlabs.io/v1/voices',{headers:{'xi-api-key':k}});if(r.status===401)throw new Error('Schlüssel ungültig');if(!r.ok)throw new Error('HTTP '+r.status)}
+    catch(e){m.textContent='⚠ '+e.message;return}
+    setEl({key:k,model:elCfg().model||'eleven_flash_v2_5'});openData();setTimeout(()=>{const x=$('#el_msg');if(x)x.textContent='✓ Gespeichert – wähle eine Stimme und teste sie.'},50)};
+  if($('#el_del'))$('#el_del').onclick=()=>{if(confirm('ElevenLabs-Schlüssel entfernen? Er wird auch auf deinen anderen Geräten entfernt.')){const a={...(S.ai||{})};delete a.el;S.ai=Object.keys(a).length?a:null;save();openData()}};
+  if($('#el_voice')){$('#el_voice').onchange=e=>setEl({voice:e.target.value,voiceName:e.target.selectedOptions[0].textContent.split(' · ')[0]});elLoadVoices()}
+  if($('#el_model'))$('#el_model').onchange=e=>setEl({model:e.target.value});
+  if($('#el_test'))$('#el_test').onclick=()=>{unlockAudio();speak('Hallo Lucas, ich bin Cortana. Was kann ich für dich tun?')};
+}
+/* Gesprächsmodus: Mitte antippen → zuhören → Navigation direkt, alles andere fragt den Assistenten → Antwort sprechen → wieder zuhören */
+const conv={on:false};
+function hubBubble(text,mode){const b=$('#hubVoice');if(!b)return;b.hidden=!text;b.textContent=text||'';b.dataset.mode=mode||''}
+function convEnd(msg){conv.on=false;asst.voice=false;if(vnRec)try{vnRec.abort()}catch(e){}vnRec=null;stopSpeaking();Orb.listen(false);hubBubble(msg||'',msg?'bot':'');if(msg)setTimeout(()=>{if(!conv.on)hubBubble('')},3500)}
+function voiceNav(){
+  if(conv.on){convEnd();return}
+  unlockAudio();try{speechSynthesis.getVoices()}catch(e){}
+  conv.on=true;convListen();
+}
+function convListen(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){convEnd();toast('Spracheingabe wird von diesem Browser nicht unterstützt');return}
+  const r=new SR();r.lang='de-DE';r.interimResults=true;r.continuous=false;let fin='';
+  r.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=x;else it+=x}hubBubble('„'+(fin+it).trim()+'“','user')};
+  r.onerror=e=>{if(e.error==='not-allowed'){convEnd();toast('Mikrofon nicht erlaubt – bitte in den Einstellungen freigeben')}};
+  r.onend=()=>{vnRec=null;Orb.listen(false);if(!conv.on)return;const t=fin.trim();if(!t){convEnd();return}convHandle(t)};
+  try{r.start();vnRec=r;Orb.listen(true);hubBubble('Ich höre zu …','listen')}catch(e){conv.on=false;Orb.listen(false);hubBubble('Tippe auf die Mitte, um weiterzusprechen','bot')}
+}
+async function convHandle(t){
+  if(/^(danke|dankeschön|stopp?|ende|tschüss|ciao|das wars|das war's|nichts)\b/i.test(t.trim())){hubBubble('Gerne.','bot');await speak('Gerne.');convEnd();return}
+  const nav=voiceCommand(t,true);
+  if(nav){hubBubble(nav,'bot');conv.on=false;asst.voice=false;Orb.listen(false);speak(nav);return} /* Navigation verlässt die Startseite */
+  if(!aiKey()){const m='Für Fragen brauche ich deinen Claude-Schlüssel in den Einstellungen.';hubBubble(m,'bot');await speak(m);convEnd();return}
+  hubBubble('Einen Moment …','think');asst.voice=true;
+  const ans=await asstSend(t);
+  if(!conv.on)return;
+  const out=ans||'Erledigt.';hubBubble(out,'bot');await speak(out);
+  if(conv.on&&view==='hub')convListen();else convEnd();
+}
 /* ============ Sprachsteuerung: Mitte des Kerns antippen und sprechen ============
    Erkennt Navigation („Finanzen November“, „Jahr 2026“, „Overview“, „ToDos morgen“, „Training“, „Einstellungen“)
    und „Neues ToDo …“ / „Notier …“. Alles andere geht als Frage an den Assistenten (falls ein Claude-Schlüssel da ist). */
 let vnRec=null;
-function voiceNav(){
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){toast('Spracheingabe wird von diesem Browser nicht unterstützt');return}
-  if(vnRec){vnRec.stop();return}
-  const r=new SR();r.lang='de-DE';r.interimResults=true;r.continuous=false;let fin='';
-  const box=()=>$('#hubVoice'),ui=on=>{const b=box();if(b){b.hidden=!on;if(on)b.textContent='Ich höre zu …'}};
-  r.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=x;else it+=x}
-    const b=box();if(b)b.textContent='„'+(fin+it).trim()+'“'};
-  r.onerror=e=>{if(e.error!=='aborted')toast(e.error==='not-allowed'?'Mikrofon nicht erlaubt – bitte in den Einstellungen freigeben':e.error==='no-speech'?'Ich habe nichts gehört':'Spracheingabe: '+e.error)};
-  r.onend=()=>{vnRec=null;Orb.listen(false);ui(false);const t=fin.trim();if(t)voiceCommand(t)};
-  try{r.start();vnRec=r;Orb.listen(true);ui(true)}catch(e){toast('Spracheingabe konnte nicht gestartet werden')}
-}
 const VMONTHS=['januar','februar','märz','april','mai','juni','juli','august','september','oktober','november','dezember'];
-function voiceCommand(raw){
-  const t=raw.toLowerCase().replace(/[.!?,]/g,' ').replace(/\s+/g,' ').trim(),now=todayISO(),say=m=>toast('Cortana: '+m);
+function voiceCommand(raw,conversational){
+  const t=raw.toLowerCase().replace(/[.!?,]/g,' ').replace(/\s+/g,' ').trim(),now=todayISO(),say=m=>{if(!conversational)toast('Cortana: '+m);return m};
   const go=v=>{view=v;render();scrollTo(0,0)};
   /* neues ToDo */
   const m=t.match(/^(?:neues |ein )?(?:todo|to-do|to do|aufgabe)(?: hinzufügen| anlegen| eintragen)? (.+)$/)||t.match(/^(?:notier(?:e)?|merk dir|erinnere mich(?: an| daran)?|schreib auf)(?: dass)? (.+)$/);
@@ -866,8 +939,10 @@ function voiceCommand(raw){
     txt=txt.replace(/^(für|an|zu)\s+/,'').trim();txt=txt.charAt(0).toUpperCase()+txt.slice(1);
     if(txt){S.todo.push({id:uid(),date:day,text:txt,done:0,c:Date.now()});save();todoDay=day;go('todo');return say(`ToDo „${txt}“ ${day===now?'für heute':'für '+tdLabel(day)} eingetragen`)}
   }
+  /* im Gespräch nur eindeutige Navigation („Zeig mir …“, „Öffne …“ oder kurze Befehle wie „Finanzen November“) – Fragen gehen an den Assistenten */
+  if(conversational&&t.split(' ').length>3&&!/^(zeig|öffne|oeffne|geh|gehe|wechsel|navigier|bring mich|wechsle)/.test(t))return null;
   if(/einstellung/.test(t)){go('settings');return say('Einstellungen')}
-  if(/assistent|frage/.test(t)&&t.split(' ').length<=2){asstOpen();return}
+  if(/assistent|frage/.test(t)&&t.split(' ').length<=2){asstOpen();return say('Der Assistent ist offen.')}
   if(/training|workout|gym|fitness|muskel/.test(t)){woSel=/gestern/.test(t)?shiftDay(now,-1):now;go('workout');return say('Training')}
   if(/todo|to-do|to do|aufgabe|erledig|termin/.test(t)){todoDay=/übermorgen/.test(t)?shiftDay(now,2):/morgen/.test(t)?shiftDay(now,1):/gestern/.test(t)?shiftDay(now,-1):now;go('todo');return say('ToDos · '+tdLabel(todoDay))}
   const mi=VMONTHS.findIndex(x=>t.includes(x)),y=(t.match(/\b(20\d\d)\b/)||[])[1];
@@ -877,9 +952,10 @@ function voiceCommand(raw){
       if(mi>=0){const yy=y||(mi+1>+now.slice(5,7)?String(+now.slice(0,4)-1):now.slice(0,4));mk=yy+'-'+String(mi+1).padStart(2,'0')}
       else if(/letzt|vormonat|vorig/.test(t))mk=shiftMonth(mk,-1);
       curMonth=mk;view='month';setPeriod('month');say('Finanzen · '+monthLabel(mk))}
-    if(/overview|übersicht|diagramm|grafik|chart/.test(t))setTimeout(openOverview,60);
-    return;
+    const ov=/overview|übersicht|diagramm|grafik|chart/.test(t);if(ov)setTimeout(openOverview,60);
+    return period==='year'?`Hier ist das Jahr ${curYear}.`:`Hier ist ${monthLabel(curMonth)}.`+(ov?' Mit Diagrammen.':'');
   }
+  if(conversational)return null;
   if(aiKey()){asstOpen();asstSend(raw);return}
   say(`Das habe ich nicht verstanden: „${raw}“`);
 }
@@ -2668,6 +2744,7 @@ function asstRun(name,a){
 }
 function asstSystem(){
   const dates=S.tx.map(t=>t.date).sort();
+  const voiceRule=asst.voice?'\n\nWICHTIG – Sprachgespräch: Deine Antwort wird vorgelesen. Antworte natürlich gesprochen in 1–3 kurzen Sätzen, ohne Markdown, Listen, Tabellen, Emojis oder Links.':'';
   return `Du bist Cortana, der persönliche Assistent des Nutzers (zuerst für seine Finanzen) (Deutsch, Euro). Du verwaltest seine Buchungen mit den Werkzeugen. Heute ist ${new Date().toISOString().slice(0,10)}; in der App ist gerade ${view==='year'?'das Jahr '+curYear:view==='day'?'der Tag '+curDay:'der Monat '+curMonth} geöffnet${filter.acc!=='*'?` (Konto-Filter: ${filter.acc||NO_ACC})`:''}.
 Es gibt ${S.tx.length} Buchungen${dates.length?` von ${dates[0]} bis ${dates[dates.length-1]}`:''}.
 Ausgaben-Kategorien: ${S.cats.filter(c=>catType(c)===EXP).map(c=>c.name).join(', ')}.
@@ -2679,7 +2756,7 @@ Regeln für dich:
 - Ausgaben haben negative, Einnahmen positive Beträge. Ausgaben bekommen nur Ausgaben-, Einnahmen nur Einnahmen-Kategorien.
 - Ist unklar, welche Buchungen gemeint sind, oder träfe eine Änderung/Löschung unerwartet viele (mehr als 15), frage kurz nach, statt zu raten – außer der Nutzer hat es eindeutig so verlangt.
 - Für Fragen zu Summen nutze summarize.
-- Antworte kurz auf Deutsch: was du gefunden bzw. geändert hast (Anzahl, wichtigste Beispiele mit Datum und Betrag). Kein Markdown außer **fett** und Listen mit „- “.`;
+- Antworte kurz auf Deutsch: was du gefunden bzw. geändert hast (Anzahl, wichtigste Beispiele mit Datum und Betrag). Kein Markdown außer **fett** und Listen mit „- “.${voiceRule}`;
 }
 /* Nur die letzten Fragen mitschicken (ältere Runden kosten bei jeder Anfrage erneut) und den festen Teil cachen. */
 function asstHistory(){
@@ -2705,14 +2782,14 @@ async function asstSend(text){
   asst.busy=true;asst.turnSnap=null;asstAdd('user',text);
   asst.messages.push({role:'user',content:text});
   const status=asstAdd('status','denkt nach …');
-  let changes=0;
+  let changes=0,finalTxt='';
   try{
     for(let step=0;step<6;step++){
       const r=await asstCall();
       asst.messages.push({role:'assistant',content:r.content});
       const uses=(r.content||[]).filter(b=>b.type==='tool_use');
       const txt=(r.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
-      if(!uses.length||r.stop_reason!=='tool_use'){if(txt)asstAdd('bot',txt);break}
+      if(!uses.length||r.stop_reason!=='tool_use'){if(txt)asstAdd('bot',txt);finalTxt=txt;break}
       const results=[];
       for(const u of uses){
         status.textContent=TOOL_LABEL[u.name]||'arbeitet';
@@ -2723,7 +2800,7 @@ async function asstSend(text){
       asst.messages.push({role:'user',content:results});
       if(step===9)asstAdd('bot','(Ich habe aufgehört, weil es zu viele Schritte wurden – sag mir, wie ich weitermachen soll.)');
     }
-  }catch(e){console.error(e);asstAdd('bot','⚠ '+(e.message||e));asst.messages=asstTrim(asst.messages,true)}
+  }catch(e){console.error(e);asstAdd('bot','⚠ '+(e.message||e));finalTxt='Da ist etwas schiefgelaufen: '+(e.message||e);asst.messages=asstTrim(asst.messages,true)}
   status.remove();
   if(asst.turnSnap&&!changes)asst.turnSnap=null;
   if(asst.turnSnap){
@@ -2734,7 +2811,8 @@ async function asstSend(text){
     document.querySelectorAll('#asstLog .undo').forEach(x=>{if(x!==u&&x.querySelector('button'))x.innerHTML='<span class="muted">(ältere Änderung – nur die letzte lässt sich rückgängig machen)</span>'});
   }
   asst.messages=asstTrim(asst.messages);
-  asst.busy=false;$('#asstIn')&&$('#asstIn').focus();
+  asst.busy=false;if(!asst.voice)$('#asstIn')&&$('#asstIn').focus();
+  return finalTxt;
 }
 /* Verlauf kurz halten; er muss mit einer Nutzer-Textnachricht beginnen. Nach einem Fehler: offene Tool-Aufrufe entfernen. */
 function asstTrim(m,afterError){
@@ -3287,6 +3365,13 @@ function openData(){
   <div id="ai_msg" class="muted" style="margin:8px 0">${aiKey()?'✓ Claude ist eingerichtet.':''}</div>
   ${aiKey()?`<div class="field" style="margin:10px 0 4px"><label for="ai_mode">Modell</label><select id="ai_mode"><option value="spar" ${aiMode()==='spar'?'selected':''}>Sparsam – Claude Haiku (Standard, ca. 0,1–0,5 US-Cent pro Auszug)</option><option value="genau" ${aiMode()==='genau'?'selected':''}>Genauer – Claude Sonnet (ca. 20× teurer)</option></select></div>
   <p class="muted" style="margin:4px 0 0">Claude-Kosten diesen Monat auf diesem Gerät: <b>${fmtUsd(aiCostMonth().usd)}</b> (${aiCostMonth().n} Anfrage${aiCostMonth().n===1?'':'n'}, geschätzt aus den gemeldeten Tokens).</p>`:''}
+  <h4>Stimme – ElevenLabs</h4>
+  <p class="muted">Damit Cortana dir mit einer echten Stimme antwortet. Tippe auf der Startseite (HUD-Design) auf die Mitte und sprich – Cortana antwortet und hört danach wieder zu. „Danke“ oder „Stopp“ beendet das Gespräch. Ohne Schlüssel spricht die eingebaute Stimme deines Geräts. Den Schlüssel bekommst du bei <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">ElevenLabs → API Keys</a> (Berechtigungen „Text to Speech“ und „Voices: Read“ reichen).</p>
+  <div class="row"><input id="el_key" type="password" class="grow" autocomplete="off" placeholder="${elCfg().key?'gespeichert – zum Ändern neuen Schlüssel eingeben':'sk_…'}"><button id="el_save" class="primary">Speichern</button>${elCfg().key?'<button id="el_del" type="button">Entfernen</button>':''}</div>
+  ${elCfg().key?`<div class="row" style="margin-top:8px"><div class="field grow"><label for="el_voice">Stimme</label><select id="el_voice"><option value="${esc(elCfg().voice||'')}">${esc(elCfg().voiceName||'Lädt …')}</option></select></div>
+    <div class="field"><label for="el_model">Modell</label><select id="el_model"><option value="eleven_flash_v2_5" ${elCfg().model!=='eleven_multilingual_v2'?'selected':''}>Flash v2.5 – schnell, günstig</option><option value="eleven_multilingual_v2" ${elCfg().model==='eleven_multilingual_v2'?'selected':''}>Multilingual v2 – beste Qualität</option></select></div></div>
+    <div class="row" style="margin-top:8px"><button id="el_test" type="button">Stimme testen</button></div>`:''}
+  <div id="el_msg" class="muted" style="margin:8px 0"></div>
   <h4>Backup</h4>
   <div class="row">
     <button id="d_exp">Als JSON exportieren</button>
@@ -3325,10 +3410,11 @@ function openData(){
     if(!k){m.textContent=aiKey()?'✓ Claude ist eingerichtet.':'Bitte einen API-Schlüssel eingeben.';return}
     m.textContent='Prüfe Schlüssel…';const err=await testAiKey(k);
     if(err){m.textContent='⚠ '+err;return}
-    S.ai={key:k,t:Date.now(),mode:aiMode()};aiModel=null;save();m.textContent='✓ Gespeichert – Claude wertet ab jetzt Importe aus.';$('#ai_key').value='';
+    S.ai={...(S.ai||{}),key:k,t:Date.now(),mode:aiMode()};aiModel=null;save();m.textContent='✓ Gespeichert – Claude wertet ab jetzt Importe aus.';$('#ai_key').value='';
   };
   if($('#ai_mode'))$('#ai_mode').onchange=e=>{S.ai={...S.ai,mode:e.target.value};aiModel=null;save();toast(e.target.value==='genau'?'Claude Sonnet: genauer, aber teurer':'Claude Haiku: sparsam')};
-  if($('#ai_del'))$('#ai_del').onclick=()=>{if(confirm('Claude-Schlüssel entfernen? Er wird auch auf deinen anderen Geräten entfernt.')){S.ai=null;save();openData()}};
+  if($('#ai_del'))$('#ai_del').onclick=()=>{if(confirm('Claude-Schlüssel entfernen? Er wird auch auf deinen anderen Geräten entfernt.')){S.ai=S.ai&&S.ai.el?{el:S.ai.el}:null;save();openData()}};
+  bindVoiceSettings();
   $('#d_exp').onclick=()=>download('1percent-daten.json',JSON.stringify({tx:S.tx.map(normTx),cats:S.cats,rules:S.rules},null,2),'application/json');
   $('#d_csv').onclick=()=>download('1percent.csv','Datum;Beschreibung;Betrag;Kategorie;Konto;Notiz\n'+[...S.tx].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[dateDE(t.date),`"${t.desc.replace(/"/g,'""')}"`,t.amount.toFixed(2).replace('.',','),t.category,t.account||'',`"${(t.note||'').replace(/"/g,'""')}"`].join(';')).join('\n'),'text/csv;charset=utf-8');
   $('#d_imp').onclick=()=>$('#d_file').click();
