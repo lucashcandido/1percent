@@ -9,7 +9,7 @@
 <script>(function(){var t='dark';try{t=localStorage.getItem('1percent-theme')||'dark'}catch(e){}
   var l=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches),h=t==='hud';
   document.documentElement.dataset.theme=h?'hud':l?'light':'dark';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=h?'#02040a':l?'#f4f5f7':'#000000';
-  if(h)document.write('<link id="hudfont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@200;300;400;500&display=swap">')})()</script>
+  if(h)document.write('<link id="hudfont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&family=Rajdhani:wght@500;600;700&display=swap">')})()</script>
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cortana">
@@ -579,6 +579,25 @@ tr.moff td{opacity:.35}tr.moff td:first-child{opacity:.8}
 .hubvoice[data-mode=bot]{color:#fff;border-color:rgba(140,190,255,.5)}.hubvoice[data-mode=think]{color:#9fb6e0}
 .hubvoice{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;max-width:min(86vw,520px);text-align:center;
   padding:10px 18px;border-radius:999px;background:rgba(4,10,26,.82);border:1px solid rgba(120,170,255,.3);color:#e4eeff;font:400 15px/1.35 var(--sans);box-shadow:0 0 30px -6px rgba(90,150,255,.6)}
+/* ===== Schrift im Sci-Fi-Stil: kantig, kräftig – Orbitron für Titel, Rajdhani für alles andere ===== */
+:root[data-theme="hud"]{--serif:"Rajdhani","Barlow Condensed",sans-serif;--sans:"Rajdhani","Barlow",ui-sans-serif,system-ui,sans-serif;--disp:"Orbitron","Rajdhani",sans-serif}
+:root[data-theme="hud"] body{font-family:var(--sans);font-weight:600;font-size:16px;letter-spacing:.02em}
+:root[data-theme="hud"] header h1,:root[data-theme="hud"] .ptitle,:root[data-theme="hud"] .modal h3,:root[data-theme="hud"] .login h2,:root[data-theme="hud"] .asst-head strong,.hubgreet{
+  font-family:var(--disp)!important;font-weight:700!important;text-transform:uppercase}
+:root[data-theme="hud"] header h1{letter-spacing:.16em!important}
+:root[data-theme="hud"] .ptitle{font-size:24px!important;letter-spacing:.1em!important}:root[data-theme="hud"] .ptitle.day{font-size:19px!important}
+:root[data-theme="hud"] .modal h3{font-size:17px!important;letter-spacing:.08em!important}
+.hubgreet{font-size:26px!important;letter-spacing:.14em!important}
+@media(max-width:480px){:root[data-theme="hud"] header h1{font-size:12.5px!important;letter-spacing:.06em!important;flex:0 1 auto!important}:root[data-theme="hud"] header h1 span{overflow:visible;text-overflow:clip}}
+@media(max-width:600px){.hubgreet{font-size:19px!important}:root[data-theme="hud"] .ptitle{font-size:19px!important}}
+:root[data-theme="hud"] h2{font:700 13px/1 var(--disp)!important;letter-spacing:.2em}
+:root[data-theme="hud"] .card .l,:root[data-theme="hud"] th{font-weight:700;font-size:11.5px;letter-spacing:.16em}
+:root[data-theme="hud"] .card .v{font-weight:700;letter-spacing:.02em}
+:root[data-theme="hud"] button,:root[data-theme="hud"] .seg button{font-weight:700!important;font-size:13.5px!important;letter-spacing:.1em}
+:root[data-theme="hud"] main>.row strong,:root[data-theme="hud"] .ovnav #ovSub,:root[data-theme="hud"] .impdate b{font-weight:700!important}
+:root[data-theme="hud"] input,:root[data-theme="hud"] select,:root[data-theme="hud"] textarea{font-family:var(--sans);font-weight:600;font-size:16px}
+:root[data-theme="hud"] .login::before{font:800 30px/1 var(--disp)!important;letter-spacing:.16em;text-transform:uppercase;text-shadow:0 0 22px rgba(90,150,255,.55)}
+.hubdate{font-weight:600;font-size:15px}.hubhint{font-weight:700}.hubvoice{font-weight:600;font-size:16px}
 </style>
 </head>
 <body>
@@ -597,7 +616,7 @@ tr.moff td{opacity:.35}tr.moff td:first-child{opacity:.8}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-07.7';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-07.8';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1934,13 +1953,13 @@ const Orb=(()=>{let cv,cx,raf=0,bokeh=[],rings=[],spokes=[],circ=[],listen=false
       cx.fillStyle=`rgba(235,245,255,${vis.toFixed(3)})`;cx.beginPath();cx.arc(p[0],p[1],r*.45,0,6.283);cx.fill();
       if(fr>.35){const a=Math.min(1,(fr-.35)/.3)*vis,right=p[0]<W-150,ax=right?p[0]+r+14:p[0]-r-14;cx.textAlign=right?'left':'right';
         const lab=n.label.toUpperCase().split('').join(String.fromCharCode(8202)),f1=Math.round(12+fr*3),f2=Math.round(11+fr*2);
-        cx.font=`500 ${f1}px "Exo 2",Barlow,sans-serif`;let bw=cx.measureText(lab).width;cx.font=`400 ${f2}px Barlow,sans-serif`;if(n.sub)bw=Math.max(bw,cx.measureText(n.sub).width);
+        cx.font=`700 ${f1}px Orbitron,Rajdhani,sans-serif`;let bw=cx.measureText(lab).width;cx.font=`600 ${f2+1}px Rajdhani,Barlow,sans-serif`;if(n.sub)bw=Math.max(bw,cx.measureText(n.sub).width);
         const bx=right?ax-8:ax-bw-8,by=p[1]-f1-4,bh=n.sub?f1+f2+14:f1+10;cx.fillStyle=`rgba(3,7,18,${(.72*a).toFixed(3)})`;cx.beginPath();
         if(cx.roundRect)cx.roundRect(bx,by,bw+16,bh,8);else cx.rect(bx,by,bw+16,bh);cx.fill();
         cx.strokeStyle=`rgba(120,170,255,${(.22*a).toFixed(3)})`;cx.lineWidth=1;cx.stroke();
-        cx.fillStyle=`rgba(230,240,255,${a.toFixed(3)})`;cx.font=`500 ${f1}px "Exo 2",Barlow,sans-serif`;
+        cx.fillStyle=`rgba(230,240,255,${a.toFixed(3)})`;cx.font=`700 ${f1}px Orbitron,Rajdhani,sans-serif`;
         cx.save();cx.shadowColor='rgba(90,150,255,.9)';cx.shadowBlur=8;cx.fillText(lab,ax,p[1]-2);cx.restore();
-        if(n.sub){cx.fillStyle=`rgba(160,190,240,${(a*.95).toFixed(3)})`;cx.font=`400 ${f2}px Barlow,sans-serif`;cx.fillText(n.sub,ax,p[1]+14)}}
+        if(n.sub){cx.fillStyle=`rgba(160,190,240,${(a*.95).toFixed(3)})`;cx.font=`600 ${f2+1}px Rajdhani,Barlow,sans-serif`;cx.fillText(n.sub,ax,p[1]+14)}}
       NP.push({i,x:p[0],y:p[1],z:p[2],r:Math.max(26,r*2.4)})}}
   function hit(x,y){let best=-1,bz=9;for(const q of NP)if(q.z<.45&&Math.hypot(q.x-x,q.y-y)<q.r&&q.z<bz){bz=q.z;best=q.i}return best}
   function down(e){if(!nodes||zoom)return;drag={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,t:performance.now(),moved:0};vy=vp=0;try{cv.setPointerCapture(e.pointerId)}catch(_){}}
@@ -1963,7 +1982,7 @@ const Orb=(()=>{let cv,cx,raf=0,bokeh=[],rings=[],spokes=[],circ=[],listen=false
 function getTheme(){try{return localStorage.getItem('1percent-theme')||'dark'}catch(e){return 'dark'}}
 function applyTheme(){const t=getTheme(),l=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches),h=t==='hud';
   document.documentElement.dataset.theme=h?'hud':l?'light':'dark';const m=document.querySelector('meta[name=theme-color]');if(m)m.content=h?'#02040a':l?'#f4f5f7':'#000000';
-  if(h&&!document.getElementById('hudfont')){const k=document.createElement('link');k.id='hudfont';k.rel='stylesheet';k.href='https://fonts.googleapis.com/css2?family=Exo+2:wght@200;300;400;500&display=swap';document.head.appendChild(k)}Orb.sync()}
+  if(h&&!document.getElementById('hudfont')){const k=document.createElement('link');k.id='hudfont';k.rel='stylesheet';k.href='https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800&family=Rajdhani:wght@500;600;700&display=swap';document.head.appendChild(k)}Orb.sync()}
 function setTheme(t){try{localStorage.setItem('1percent-theme',t)}catch(e){}applyTheme();if(t!=='hud'&&view==='hub')view=period;const y=scrollY;render();scrollTo(0,y)}
 try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{if(getTheme()==='system')applyTheme()})}catch(e){}
 try{Orb.sync()}catch(e){}
