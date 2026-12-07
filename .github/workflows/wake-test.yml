@@ -1,0 +1,14 @@
+# Prüft, ob das Vosk-Modell „Cortana“ mit der Grammatik der App erkennt (synthetische Stimme, verschiedene Sätze)
+name: Wake-Word-Test
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/wake-test.yml","tools/wake_test.py"]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get -qq update && sudo apt-get -qq install -y espeak-ng ffmpeg >/dev/null
+      - run: pip -q install vosk
+      - run: tar xzf models/vosk-de-small.tar.gz && python tools/wake_test.py
