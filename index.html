@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>1Percent</title>
+<title>Cortana</title>
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark light">
 <script>(function(){var t='dark';try{t=localStorage.getItem('1percent-theme')||'dark'}catch(e){}
@@ -12,14 +12,14 @@
   if(h)document.write('<link id="hudfont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@200;300;400;500&display=swap">')})()</script>
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="1Percent">
+<meta name="apple-mobile-web-app-title" content="Cortana">
 <link rel="icon" type="image/png" href="icon-64.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,600;1,700;1,800&family=Barlow:wght@400;500;600&display=swap">
 <style>
-/* ===== 1Percent – black chrome / liquid glass ===== */
+/* ===== Cortana (früher 1Percent) – black chrome / liquid glass ===== */
 :root{
   color-scheme:dark;
   --bg:#000;--tx:#eef2fa;--mut:#8a95aa;--dim:#5d677b;--line:rgba(255,255,255,.08);
@@ -163,7 +163,7 @@ code{background:rgba(255,255,255,.07);border-radius:6px;padding:1px 5px;font-siz
 
 /* --- Login / Kopplung --- */
 .login{max-width:420px;margin:10vh auto 0;padding:30px;border-radius:24px;text-align:center}
-.login::before{content:"1P";display:block;margin:0 auto 14px;font:800 italic 56px/1 var(--serif);color:var(--tx)}
+.login::before{content:"Cortana";display:block;margin:0 auto 14px;font:800 italic 56px/1 var(--serif);color:var(--tx)}
 .login h2{display:block;margin:0 0 8px;font:600 28px/1.1 var(--serif);color:transparent;background:var(--chrome-tx);-webkit-background-clip:text;background-clip:text}
 .login h2::after{display:none}
 .login p{color:var(--mut);margin:0 0 18px}
@@ -575,12 +575,13 @@ tr.moff td{opacity:.35}tr.moff td:first-child{opacity:.8}
 .ovm{display:inline-flex;align-items:center;gap:5px;padding:4px 10px!important;font-size:12px!important;border-radius:999px;min-width:0;font-style:normal!important;text-transform:none!important;letter-spacing:0!important}
 .ovm.off{opacity:.45;text-decoration:line-through}
 .offm{stroke:var(--dim);stroke-width:3;stroke-linecap:round;opacity:.6}
+@media(max-width:480px){header h1{font-size:19px!important;letter-spacing:.02em!important}:root[data-theme="hud"] header h1{font-size:15px!important;letter-spacing:.14em!important}}
 </style>
 </head>
 <body>
 <div class="liquid" aria-hidden="true"><i></i><i></i><i></i></div><canvas id="orb" aria-hidden="true"></canvas>
 <header>
-  <h1 id="home" role="button" tabindex="0" title="Übersicht" aria-label="1Percent – Übersicht"><span>1P</span></h1>
+  <h1 id="home" role="button" tabindex="0" title="Übersicht" aria-label="Cortana – Übersicht"><span>Cortana</span></h1>
   <button id="syncBtn" class="pill" type="button"><span class="dot"></span><span class="txt"></span></button>
   <button id="btnAdd" class="icon-btn" type="button" aria-label="Neue Buchung" title="Neue Buchung"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   <button id="btnImport" class="icon-btn" type="button" aria-label="Dateien hochladen" title="Dateien hochladen (PDF, Screenshots, CSV)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
@@ -593,7 +594,7 @@ tr.moff td{opacity:.35}tr.moff td:first-child{opacity:.8}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-07.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-07.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1665,18 +1666,25 @@ function settingsHead(){
 }
 /* Holografischer Kern (nur im HUD-Design): im Hintergrund dekorativ, auf der Startseite („hub“) der Navigator.
    Ziehen dreht die Kugel, Tippen auf einen Knoten zoomt hinein und öffnet den Bereich. */
-const Orb=(()=>{let cv,cx,raf=0,bokeh=[],rings=[],spokes=[],circ=[],W=0,H=0,dpr=1,last=0;
+const Orb=(()=>{let cv,cx,raf=0,bokeh=[],rings=[],spokes=[],circ=[],orbs=[],spr=null,W=0,H=0,dpr=1,last=0;
   let yaw=0,pitch=0,vy=0,vp=0,drag=null,nodes=null,hover=-1,zoom=null,P=[],NP=[];
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const NODE_POS=[[0,.15,-1],[.95,.05,-.3],[-.95,.1,-.3],[.55,-.1,.83],[-.55,-.05,.83],[0,-.98,0]].map(v=>{const l=Math.hypot(...v);return v.map(x=>x/l)});
-  function build(){const R=Math.random;bokeh=[];rings=[];spokes=[];circ=[];
+  function build(){const R=Math.random;bokeh=[];rings=[];spokes=[];circ=[];orbs=[];
+    /* Kern: Kreis aus vielen kleinen blauen Orbs – dicht am Rand, lockerer nach innen, jeder kreist in eigenem Tempo */
+    const NO=innerWidth<700?650:1000;
+    for(let i=0;i<NO;i++){const rim=R()<.62,r=rim?.78+Math.pow(R(),1.5)*.26*(R()<.5?-1:1)*.6+.12:Math.sqrt(R())*.8;
+      orbs.push({a:R()*6.283,r:Math.max(.04,r),w:(.0025+R()*.006)*(R()<.85?1:-1)*(1.25-Math.min(1,r)*.6),z:(R()-.5)*.12,sz:rim?.5+R()*1.5:.4+R()*1.1,al:.35+R()*.65,ph:R()*6.283,hot:R()<.08})}
+    spr=document.createElement('canvas');spr.width=spr.height=48;const sc=spr.getContext('2d'),sg=sc.createRadialGradient(24,24,0,24,24,24);
+    sg.addColorStop(0,'rgba(235,248,255,1)');sg.addColorStop(.18,'rgba(140,205,255,.95)');sg.addColorStop(.45,'rgba(40,130,255,.35)');sg.addColorStop(1,'rgba(20,80,255,0)');
+    sc.fillStyle=sg;sc.fillRect(0,0,48,48);
     const NB=innerWidth<700?70:110;
     for(let i=0;i<NB;i++){const u=R()*2-1,a=R()*6.283,rr=.25+Math.pow(R(),.7)*1.45,r=Math.sqrt(1-u*u);bokeh.push([Math.cos(a)*r*rr,u*rr*.75,Math.sin(a)*r*rr,R(),.6+R()*2.6])}
     /* Ringe: Radius, Neigung X/Z, Drehtempo, Strichmuster, Breite, Deckkraft, Skalenstriche */
-    const defs=[[.15,0,0,.018,null,2.4,1,0],[.22,0,0,-.011,[3,4],1.3,.75,0],[.33,.18,.08,.007,null,1,.6,48],[.47,-.14,.28,-.005,[18,10],1.5,.65,0],
+    const defs=[[.4,.18,.08,.007,null,1,.55,48],[.47,-.14,.28,-.005,[18,10],1.5,.65,0],
       [.61,.32,-.18,.0035,null,.8,.5,72],[.76,.1,.45,-.0028,[40,14,6,14],1.7,.6,0],[.9,-.36,.14,.0022,null,1.1,.55,120],[1.06,.55,-.32,-.0016,[2,6],1.1,.4,0],[1.24,.22,.66,.0012,[70,34],.9,.3,0]];
     for(const d of defs)rings.push({r:d[0],tx:d[1],tz:d[2],sp:d[3],dash:d[4],w:d[5],a:d[6],ticks:d[7],ph:R()*6.283});
-    for(let i=0;i<16;i++)spokes.push({a:i/16*6.283+R()*.25,el:(R()-.5)*.6,r0:.17,r1:.85+R()*.65,al:.25+R()*.4});
+    for(let i=0;i<16;i++)spokes.push({a:i/16*6.283+R()*.25,el:(R()-.5)*.6,r0:.36,r1:.85+R()*.65,al:.25+R()*.4});
     for(let i=0;i<54;i++){const a=R()*6.283,r=.38+R()*.7,pt=[[a,r]];let ca=a,cr=r;for(let k=0,n=2+Math.floor(R()*3);k<n;k++){if(R()<.55)ca+=(R()<.5?-1:1)*(.05+R()*.18);else cr+=(R()<.5?-1:1)*(.03+R()*.08);pt.push([ca,cr])}
       circ.push({pt,tilt:(R()-.5)*.5,a:.3+R()*.5})}}
   const rot=(x,y,z,tx,tz)=>{const y1=y*Math.cos(tx)-z*Math.sin(tx),z1=y*Math.sin(tx)+z*Math.cos(tx);return[x*Math.cos(tz)-y1*Math.sin(tz),x*Math.sin(tz)+y1*Math.cos(tz),z1]};
@@ -1715,13 +1723,14 @@ const Orb=(()=>{let cv,cx,raf=0,bokeh=[],rings=[],spokes=[],circ=[],W=0,H=0,dpr=
     for(const c of circ){const P=c.pt.map(([a,r])=>proj(rot(Math.cos(a)*r,Math.sin(a)*r,0,c.tilt,0),g)),fr=front(P[0][2]),tw=.6+.4*Math.sin(t/700+c.a*30);
       cx.strokeStyle=AM(c.a*tw*(.5+fr*.5),185,80);cx.lineWidth=1;cx.beginPath();P.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.stroke();
       const e=P[P.length-1];cx.fillStyle=AM(c.a*tw,225,150);cx.beginPath();cx.arc(e[0],e[1],1.6,0,6.283);cx.fill()}
-    /* Kern: Leuchten, heller Ring, dunkle Mitte */
-    const cr=g.s*.11,cg=cx.createRadialGradient(C[0],C[1],cr*.4,C[0],C[1],cr*4);cg.addColorStop(0,AM(.55,200,110));cg.addColorStop(.3,AM(.22,150,40));cg.addColorStop(1,AM(0));
-    cx.fillStyle=cg;cx.beginPath();cx.arc(C[0],C[1],cr*4,0,6.283);cx.fill();
-    cx.strokeStyle=AM(.95,225,160);cx.lineWidth=Math.max(2,cr*.28);cx.beginPath();cx.arc(C[0],C[1],cr,0,6.283);cx.stroke();
-    cx.globalCompositeOperation='source-over';cx.fillStyle='rgba(12,6,0,.85)';cx.beginPath();cx.arc(C[0],C[1],cr*.72,0,6.283);cx.fill();
-    cx.globalCompositeOperation='lighter';cx.strokeStyle=AM(.5,200,110);cx.lineWidth=1;cx.beginPath();cx.arc(C[0],C[1],cr*.5,0,6.283);cx.stroke();
-    cx.globalCompositeOperation='source-over';
+    /* Kern: Kreis aus unzähligen blauen Orbs */
+    const R0=g.s*.31,ga=cx.globalAlpha,bg=cx.createRadialGradient(C[0],C[1],0,C[0],C[1],R0*1.9);
+    bg.addColorStop(0,'rgba(50,130,255,.30)');bg.addColorStop(.55,'rgba(30,95,235,.16)');bg.addColorStop(1,'rgba(0,40,160,0)');
+    cx.fillStyle=bg;cx.beginPath();cx.arc(C[0],C[1],R0*1.9,0,6.283);cx.fill();
+    for(const o of orbs){if(mv)o.a+=o.w;const rr=o.r*(1+.035*Math.sin(t/1100+o.ph)),p=proj([Math.cos(o.a)*rr*.31,Math.sin(o.a)*rr*.31,o.z*.31],g),fr=front(p[2]);
+      const sz=o.sz*(g.s/240)*(o.hot?2.2:1)*(.8+fr*.4)*4.2,tw=.55+.45*Math.sin(t/(o.hot?420:800)+o.ph*5);
+      cx.globalAlpha=ga*Math.min(1,o.al*tw*(.7+fr*.3));cx.drawImage(spr,p[0]-sz/2,p[1]-sz/2,sz,sz)}
+    cx.globalAlpha=ga;cx.globalCompositeOperation='source-over';
     NP=[];if(nodes)drawNodes(g,t);cx.globalAlpha=1;
     if(zoom&&performance.now()-zoom.t0>=450){const go=zoom.go;zoom=null;go()}}
   function drawNodes(g,t){
@@ -1867,7 +1876,7 @@ function settingsView(){
   <h2>Gelernte Zuordnungen ${(S.learn||[]).length?`(${S.learn.length})`:''}</h2>
   <p class="muted">Wenn du eine Buchung selbst einer Kategorie zuordnest (in der Import-Vorschau oder beim Bearbeiten), merkt sich die App den Händler. Beim nächsten Import wird er sofort so zugeordnet – ohne Claude, also ohne Kosten.</p>
   <div class="card fixcard">${(S.learn||[]).length?S.learn.map((l,i)=>`<div class="fixrow"><div class="fixmain"><div class="fixname">${esc(l.k)}</div><div class="muted">${l.t===INC?'Einnahme':'Ausgabe'} → ${esc(l.c)}</div></div><button type="button" class="upx" data-ld="${i}" aria-label="Zuordnung ${esc(l.k)} vergessen">✕</button></div>`).join(''):'<p class="muted">Noch nichts gelernt.</p>'}</div>
-  <p class="muted" style="text-align:center;margin-top:28px">1Percent · Version ${APP_VERSION}</p>`;
+  <p class="muted" style="text-align:center;margin-top:28px">Cortana · Version ${APP_VERSION}</p>`;
 }
 function bindView(){
   const on=(id,ev,fn)=>{const e=$(id);if(e)e.addEventListener(ev,fn)};
@@ -2618,7 +2627,7 @@ function asstRun(name,a){
 }
 function asstSystem(){
   const dates=S.tx.map(t=>t.date).sort();
-  return `Du bist der Assistent in „1Percent“, der Finanz-App des Nutzers (Deutsch, Euro). Du verwaltest seine Buchungen mit den Werkzeugen. Heute ist ${new Date().toISOString().slice(0,10)}; in der App ist gerade ${view==='year'?'das Jahr '+curYear:view==='day'?'der Tag '+curDay:'der Monat '+curMonth} geöffnet${filter.acc!=='*'?` (Konto-Filter: ${filter.acc||NO_ACC})`:''}.
+  return `Du bist Cortana, der persönliche Assistent des Nutzers (zuerst für seine Finanzen) (Deutsch, Euro). Du verwaltest seine Buchungen mit den Werkzeugen. Heute ist ${new Date().toISOString().slice(0,10)}; in der App ist gerade ${view==='year'?'das Jahr '+curYear:view==='day'?'der Tag '+curDay:'der Monat '+curMonth} geöffnet${filter.acc!=='*'?` (Konto-Filter: ${filter.acc||NO_ACC})`:''}.
 Es gibt ${S.tx.length} Buchungen${dates.length?` von ${dates[0]} bis ${dates[dates.length-1]}`:''}.
 Ausgaben-Kategorien: ${S.cats.filter(c=>catType(c)===EXP).map(c=>c.name).join(', ')}.
 Einnahmen-Kategorien: ${S.cats.filter(c=>catType(c)===INC).map(c=>c.name).join(', ')}.
@@ -3194,7 +3203,7 @@ async function copyText(text,ok){try{await navigator.clipboard.writeText(text);t
 function devicesHTML(){
   const code=S.access&&S.access.code,ready=code&&S.access.pub&&!accessErr;
   if(code)return `<h4>Weitere Geräte</h4>
-    <p class="muted">Auf dem neuen Gerät 1Percent öffnen und diesen Code eingeben – oder den QR-Code scannen.</p>
+    <p class="muted">Auf dem neuen Gerät Cortana öffnen und diesen Code eingeben – oder den QR-Code scannen.</p>
     <div class="codebig" style="font-size:26px;margin:6px 0 4px">${esc(showCode(code))}</div>
     <div id="ac_state" class="muted" style="margin:4px 0 8px">${ready?'<span class="ok">✓ Bereit – der Code funktioniert auf jedem Gerät.</span>':accessErr==='noperm'?`<div class="warn">⚠ Der Code kann noch nicht bereitgestellt werden: Dein Token braucht zusätzlich Zugriff auf das App-Repo <b>${esc(appRepo())}</b>. Auf GitHub beim Token unter <i>Repository access</i> dieses Repo hinzufügen (Contents: Read and write), dann hier „Erneut versuchen“. <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">Token bearbeiten</a><br>Bis dahin funktioniert der QR-Code / Link (enthält den Zugang direkt).</div><button id="ac_retry" type="button">Erneut versuchen</button>`:accessErr?esc(accessErr):'Code wird bereitgestellt…'}</div>
     <div class="row"><button class="primary" id="ac_qr">QR-Code zeigen</button><button id="ac_copy">Code kopieren</button><button id="ac_link">Link kopieren</button><button id="ac_new">Neuen Code</button></div>
@@ -3310,7 +3319,7 @@ async function checkUpdate(){
       const busy=$('#modalBg')||woRec||mealBusy||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))||(stage&&stage.rows&&stage.rows.length);
       if(!busy){persist();location.replace(location.pathname+'?v='+encodeURIComponent(m[1])+location.hash);return}
       updShown=true;const b=document.createElement('div');b.className='updbar';
-      b.innerHTML='Neue Version von 1Percent verfügbar <button class="primary">Jetzt laden</button>';
+      b.innerHTML='Neue Version von Cortana verfügbar <button class="primary">Jetzt laden</button>';
       b.querySelector('button').onclick=()=>location.replace(location.pathname+'?v='+encodeURIComponent(m[1])+location.hash);document.body.appendChild(b)}
   }catch(e){}
 }

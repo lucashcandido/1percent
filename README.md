@@ -1,4 +1,4 @@
-# 1Percent
+# Cortana (früher 1Percent)
 
 Einnahmen und Ausgaben tracken – als einzelne HTML-Datei (`index.html`), ohne Server und ohne Build-Schritt.
 
