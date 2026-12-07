@@ -628,7 +628,7 @@ body:not(.hub) .hubvoice{bottom:calc(88px + env(safe-area-inset-bottom))}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-07.10';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-07.11';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -942,9 +942,10 @@ async function speak(text){
   if(el.key&&el.voice){
     try{
       const r=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(el.voice)}?output_format=mp3_44100_128`,{method:'POST',
-        headers:{'xi-api-key':el.key,'Content-Type':'application/json','Accept':'audio/mpeg'},body:JSON.stringify({text:t,model_id:el.model||'eleven_flash_v2_5',language_code:'de'})});
+        headers:{'xi-api-key':el.key,'Content-Type':'application/json','Accept':'audio/mpeg'},body:JSON.stringify({text:t,model_id:el.model||'eleven_flash_v2_5',language_code:'de',voice_settings:{stability:.6,similarity_boost:.85,style:0,use_speaker_boost:true}})});
       if(!r.ok){let m='';try{const j=await r.json();m=j.detail&&(j.detail.message||j.detail.status||j.detail)}catch(e){}throw new Error('ElevenLabs '+r.status+(m?': '+m:''))}
-      const url=URL.createObjectURL(await r.blob());if(!vAudio){vAudio=new Audio();vAudio.playsInline=true}
+      const blobA=await r.blob();if(mic.freedAt){const w=450-(performance.now()-mic.freedAt);if(w>0)await new Promise(z=>setTimeout(z,w))}
+      const url=URL.createObjectURL(blobA);if(!vAudio){vAudio=new Audio();vAudio.playsInline=true}
       try{await new Promise((res,rej)=>{vSpeaking=res;vAudio.onended=()=>{vSpeaking=null;res()};vAudio.onerror=()=>{vSpeaking=null;rej(new Error('Wiedergabe fehlgeschlagen'))};vAudio.src=url;const p=vAudio.play();if(p)p.catch(rej)})}
       finally{URL.revokeObjectURL(url)}
       return;
@@ -1025,12 +1026,13 @@ const mic={stream:null,ac:null,rec:null,cancel:false,noStt:false};
 function micPrepare(){ /* im Tipp-Ereignis aufrufen: Audio-Kontext darf auf dem iPhone nur nach einer Berührung starten */
   try{const AC=window.AudioContext||window.webkitAudioContext;if(!mic.ac&&AC)mic.ac=new AC();if(mic.ac&&mic.ac.state==='suspended')mic.ac.resume()}catch(e){}
 }
-function micRelease(){try{if(mic.rec&&mic.rec.state!=='inactive')mic.rec.stop()}catch(e){}mic.rec=null;if(mic.stream){mic.stream.getTracks().forEach(t=>t.stop());mic.stream=null}}
+function micRelease(){try{if(mic.rec&&mic.rec.state!=='inactive')mic.rec.stop()}catch(e){}mic.rec=null;if(mic.stream){mic.stream.getTracks().forEach(t=>t.stop());mic.stream=null;mic.freedAt=performance.now()}
+  try{if(mic.ac&&mic.ac.state==='running')mic.ac.suspend()}catch(e){}}
 async function micRecord(){
   /* nimmt eine Äußerung auf: endet 1,3 s nach dem letzten lauten Moment, nach 8 s ohne Sprache oder spätestens nach 30 s */
   mic.cancel=false;
   if(!mic.stream)mic.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
-  micPrepare();const ac=mic.ac,src=ac.createMediaStreamSource(mic.stream),an=ac.createAnalyser();an.fftSize=1024;src.connect(an);
+  micPrepare();try{if(mic.ac&&mic.ac.state==='suspended')await mic.ac.resume()}catch(e){}const ac=mic.ac,src=ac.createMediaStreamSource(mic.stream),an=ac.createAnalyser();an.fftSize=1024;src.connect(an);
   const buf=new Float32Array(an.fftSize);
   const mime=['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/aac'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))||'';
   const rec=new MediaRecorder(mic.stream,mime?{mimeType:mime}:undefined),chunks=[];mic.rec=rec;
