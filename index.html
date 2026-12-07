@@ -597,7 +597,7 @@ tr.moff td{opacity:.35}tr.moff td:first-child{opacity:.8}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-07.4';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-07.5';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -839,6 +839,55 @@ let sharedSig='';
 function sharedCatchUp(){const k=JSON.stringify(S.shared||[])+'|'+S.tx.length+'|'+S.su;if(k===sharedSig)return;sharedSig=k;if(applyShared())save()}
 let lastToday=todayISO();
 function followToday(){const t=todayISO();if(t===lastToday)return;if(woSel===lastToday)woSel=t;if(todoDay===lastToday)todoDay=t;if(view==='day'&&curDay===lastToday)curDay=t;lastToday=t}
+/* ============ Lampe (Govee): leuchtet, solange ein Gespräch mit Cortana läuft ============
+   Govee-Cloud-API (openapi.api.govee.com). Falls Govee direkte Anfragen aus dem Browser blockiert,
+   kann eine kleine Weiterleitung (tools/govee-proxy.js als Cloudflare Worker) eingetragen werden. */
+const gvCfg=()=>(S.ai&&S.ai.gv)||{};
+const setGv=o=>{S.ai={...(S.ai||{}),gv:{...gvCfg(),...o}};save()};
+const gvBase=()=>(gvCfg().proxy||'https://openapi.api.govee.com').replace(/\/+$/,'');
+async function gvReq(path,body,key){
+  let r;try{r=await fetch(gvBase()+path,{method:body?'POST':'GET',headers:{'Govee-API-Key':key||gvCfg().key,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})}
+  catch(e){throw new Error(gvCfg().proxy?'Weiterleitung nicht erreichbar':'Govee lässt keine direkten Anfragen aus dem Browser zu – trag unten die Weiterleitung ein')}
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok||(j.code&&j.code!==200))throw new Error(r.status===401||j.code===401?'Govee-Schlüssel ungültig':'Govee: '+(j.message||j.msg||r.status));
+  return j;
+}
+const gvRid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random());
+const gvCmd=(type,instance,value)=>{const g=gvCfg();return gvReq('/router/api/v1/device/control',{requestId:gvRid(),payload:{sku:g.sku,device:g.device,capability:{type,instance,value}}})};
+const hexInt=h=>parseInt(String(h||'#3b82f6').replace('#',''),16);
+let gvPrev=null,gvBusy=Promise.resolve();
+function lampOn(){const g=gvCfg();if(!g.key||!g.device||gvPrev)return;gvPrev={pending:true};
+  gvBusy=gvBusy.then(async()=>{
+    try{const st=await gvReq('/router/api/v1/device/state',{requestId:gvRid(),payload:{sku:g.sku,device:g.device}});
+      const caps=(st.payload&&st.payload.capabilities)||[],get=i=>{const c=caps.find(c=>c.instance===i);return c&&c.state?c.state.value:undefined};
+      gvPrev={on:get('powerSwitch'),color:get('colorRgb'),bright:get('brightness')}}catch(e){gvPrev={on:undefined}}
+    try{await gvCmd('devices.capabilities.on_off','powerSwitch',1);await gvCmd('devices.capabilities.color_setting','colorRgb',hexInt(g.color));
+      if(g.bright)await gvCmd('devices.capabilities.range','brightness',+g.bright)}catch(e){console.warn(e);toast(String(e.message||e).slice(0,140))}
+  })}
+function lampRestore(){const g=gvCfg();if(!gvPrev)return;
+  gvBusy=gvBusy.then(async()=>{const p=gvPrev;gvPrev=null;if(!p||!g.key)return;
+    try{if(p.on===0)await gvCmd('devices.capabilities.on_off','powerSwitch',0);
+      else{if(typeof p.color==='number')await gvCmd('devices.capabilities.color_setting','colorRgb',p.color);if(typeof p.bright==='number')await gvCmd('devices.capabilities.range','brightness',p.bright)}}
+    catch(e){console.warn(e)}})}
+async function gvLoadDevices(key){
+  const j=await gvReq('/router/api/v1/user/devices',null,key);
+  return (j.data||[]).filter(d=>(d.capabilities||[]).some(c=>c.instance==='powerSwitch')).map(d=>({sku:d.sku,device:d.device,name:d.deviceName||d.sku,color:(d.capabilities||[]).some(c=>c.instance==='colorRgb')}));
+}
+function bindGovee(){
+  const m=$('#gv_msg');if(!$('#gv_save'))return;
+  $('#gv_save').onclick=async()=>{const k=$('#gv_key').value.trim()||gvCfg().key,px=$('#gv_proxy')?$('#gv_proxy').value.trim():'';
+    if(!k){m.textContent='Bitte einen Govee-API-Schlüssel eingeben.';return}
+    setGv({proxy:px});m.textContent='Suche Lampen …';
+    try{const ds=await gvLoadDevices(k);if(!ds.length)throw new Error('Keine steuerbaren Geräte gefunden');
+      const cur=ds.find(d=>d.device===gvCfg().device)||ds[0];setGv({key:k,devices:ds,device:cur.device,sku:cur.sku,name:cur.name,color:gvCfg().color||'#3b82f6'});
+      openData();setTimeout(()=>{const x=$('#gv_msg');if(x)x.textContent=`✓ ${ds.length} Gerät${ds.length===1?'':'e'} gefunden – wähle deine Lampe und teste sie.`},50)}
+    catch(e){m.textContent='⚠ '+e.message}};
+  if($('#gv_dev'))$('#gv_dev').onchange=e=>{const d=(gvCfg().devices||[]).find(x=>x.device===e.target.value);if(d)setGv({device:d.device,sku:d.sku,name:d.name})};
+  if($('#gv_color'))$('#gv_color').onchange=e=>setGv({color:e.target.value});
+  if($('#gv_bright'))$('#gv_bright').onchange=e=>setGv({bright:e.target.value?Math.max(1,Math.min(100,+e.target.value)):''});
+  if($('#gv_test'))$('#gv_test').onclick=()=>{m.textContent='Lampe an … (5 Sekunden)';lampOn();setTimeout(()=>{lampRestore();gvBusy.then(()=>{const x=$('#gv_msg');if(x)x.textContent='✓ Test fertig – zurück im vorherigen Zustand.'})},5000)};
+  if($('#gv_del'))$('#gv_del').onclick=()=>{if(confirm('Govee-Verbindung entfernen?')){const a={...(S.ai||{})};delete a.gv;S.ai=Object.keys(a).length?a:null;save();openData()}};
+}
 /* ============ Stimme (ElevenLabs) und Gesprächsmodus ============
    Claude bleibt das Gehirn (Assistent mit Zugriff auf die Daten), ElevenLabs spricht die Antwort.
    Ohne ElevenLabs-Schlüssel: eingebaute Sprachausgabe des Geräts. */
@@ -897,11 +946,11 @@ function bindVoiceSettings(){
 /* Gesprächsmodus: Mitte antippen → zuhören → Navigation direkt, alles andere fragt den Assistenten → Antwort sprechen → wieder zuhören */
 const conv={on:false};
 function hubBubble(text,mode){const b=$('#hubVoice');if(!b)return;b.hidden=!text;b.textContent=text||'';b.dataset.mode=mode||''}
-function convEnd(msg){conv.on=false;asst.voice=false;if(vnRec)try{vnRec.abort()}catch(e){}vnRec=null;stopSpeaking();Orb.listen(false);hubBubble(msg||'',msg?'bot':'');if(msg)setTimeout(()=>{if(!conv.on)hubBubble('')},3500)}
+function convEnd(msg){lampRestore();conv.on=false;asst.voice=false;if(vnRec)try{vnRec.abort()}catch(e){}vnRec=null;stopSpeaking();Orb.listen(false);hubBubble(msg||'',msg?'bot':'');if(msg)setTimeout(()=>{if(!conv.on)hubBubble('')},3500)}
 function voiceNav(){
   if(conv.on){convEnd();return}
   unlockAudio();try{speechSynthesis.getVoices()}catch(e){}
-  conv.on=true;convListen();
+  conv.on=true;lampOn();convListen();
 }
 function convListen(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -910,12 +959,12 @@ function convListen(){
   r.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i][0].transcript;if(e.results[i].isFinal)fin+=x;else it+=x}hubBubble('„'+(fin+it).trim()+'“','user')};
   r.onerror=e=>{if(e.error==='not-allowed'){convEnd();toast('Mikrofon nicht erlaubt – bitte in den Einstellungen freigeben')}};
   r.onend=()=>{vnRec=null;Orb.listen(false);if(!conv.on)return;const t=fin.trim();if(!t){convEnd();return}convHandle(t)};
-  try{r.start();vnRec=r;Orb.listen(true);hubBubble('Ich höre zu …','listen')}catch(e){conv.on=false;Orb.listen(false);hubBubble('Tippe auf die Mitte, um weiterzusprechen','bot')}
+  try{r.start();vnRec=r;Orb.listen(true);hubBubble('Ich höre zu …','listen')}catch(e){conv.on=false;Orb.listen(false);lampRestore();hubBubble('Tippe auf die Mitte, um weiterzusprechen','bot')}
 }
 async function convHandle(t){
   if(/^(danke|dankeschön|stopp?|ende|tschüss|ciao|das wars|das war's|nichts)\b/i.test(t.trim())){hubBubble('Gerne.','bot');await speak('Gerne.');convEnd();return}
   const nav=voiceCommand(t,true);
-  if(nav){hubBubble(nav,'bot');conv.on=false;asst.voice=false;Orb.listen(false);speak(nav);return} /* Navigation verlässt die Startseite */
+  if(nav){hubBubble(nav,'bot');conv.on=false;asst.voice=false;Orb.listen(false);speak(nav).then(lampRestore);return} /* Navigation verlässt die Startseite */
   if(!aiKey()){const m='Für Fragen brauche ich deinen Claude-Schlüssel in den Einstellungen.';hubBubble(m,'bot');await speak(m);convEnd();return}
   hubBubble('Einen Moment …','think');asst.voice=true;
   const ans=await asstSend(t);
@@ -3372,6 +3421,17 @@ function openData(){
     <div class="field"><label for="el_model">Modell</label><select id="el_model"><option value="eleven_flash_v2_5" ${elCfg().model!=='eleven_multilingual_v2'?'selected':''}>Flash v2.5 – schnell, günstig</option><option value="eleven_multilingual_v2" ${elCfg().model==='eleven_multilingual_v2'?'selected':''}>Multilingual v2 – beste Qualität</option></select></div></div>
     <div class="row" style="margin-top:8px"><button id="el_test" type="button">Stimme testen</button></div>`:''}
   <div id="el_msg" class="muted" style="margin:8px 0"></div>
+  <h4>Lampe – Govee</h4>
+  <p class="muted">Deine Govee-Lampe leuchtet, solange du mit Cortana sprichst (ab dem Tippen auf die Mitte bis zum Ende des Gesprächs), danach kehrt sie in ihren vorherigen Zustand zurück. Den Schlüssel bekommst du in der Govee-Home-App: Profil → Über uns → API-Key beantragen.</p>
+  <div class="row"><input id="gv_key" type="password" class="grow" autocomplete="off" placeholder="${gvCfg().key?'gespeichert – zum Ändern neuen Schlüssel eingeben':'Govee-API-Key'}"><button id="gv_save" class="primary">${gvCfg().key?'Geräte neu laden':'Speichern'}</button>${gvCfg().key?'<button id="gv_del" type="button">Entfernen</button>':''}</div>
+  ${gvCfg().key&&(gvCfg().devices||[]).length?`<div class="row" style="margin-top:8px"><div class="field grow"><label for="gv_dev">Lampe</label><select id="gv_dev">${gvCfg().devices.map(d=>`<option value="${esc(d.device)}" ${d.device===gvCfg().device?'selected':''}>${esc(d.name)} (${esc(d.sku)})</option>`).join('')}</select></div>
+    <div class="field"><label for="gv_color">Farbe</label><input id="gv_color" type="color" value="${esc(gvCfg().color||'#3b82f6')}" style="width:56px;height:40px;padding:2px"></div>
+    <div class="field"><label for="gv_bright">Helligkeit %</label><input id="gv_bright" type="number" min="1" max="100" inputmode="numeric" placeholder="wie vorher" value="${esc(gvCfg().bright||'')}" style="width:110px"></div></div>
+    <div class="row" style="margin-top:8px"><button id="gv_test" type="button">Lampe testen</button></div>`:''}
+  <details style="margin-top:8px"><summary class="muted">Weiterleitung (nur falls Govee den Browser blockiert)</summary>
+    <p class="muted">Adresse deines Cloudflare Workers mit <code>tools/govee-proxy.js</code> aus dem App-Repo, z. B. <code>https://govee-proxy.deinname.workers.dev</code>. Danach „Speichern“ bzw. „Geräte neu laden“.</p>
+    <input id="gv_proxy" type="url" placeholder="https://…workers.dev" value="${esc(gvCfg().proxy||'')}" style="width:100%"></details>
+  <div id="gv_msg" class="muted" style="margin:8px 0"></div>
   <h4>Backup</h4>
   <div class="row">
     <button id="d_exp">Als JSON exportieren</button>
@@ -3414,7 +3474,7 @@ function openData(){
   };
   if($('#ai_mode'))$('#ai_mode').onchange=e=>{S.ai={...S.ai,mode:e.target.value};aiModel=null;save();toast(e.target.value==='genau'?'Claude Sonnet: genauer, aber teurer':'Claude Haiku: sparsam')};
   if($('#ai_del'))$('#ai_del').onclick=()=>{if(confirm('Claude-Schlüssel entfernen? Er wird auch auf deinen anderen Geräten entfernt.')){S.ai=S.ai&&S.ai.el?{el:S.ai.el}:null;save();openData()}};
-  bindVoiceSettings();
+  bindVoiceSettings();bindGovee();
   $('#d_exp').onclick=()=>download('1percent-daten.json',JSON.stringify({tx:S.tx.map(normTx),cats:S.cats,rules:S.rules},null,2),'application/json');
   $('#d_csv').onclick=()=>download('1percent.csv','Datum;Beschreibung;Betrag;Kategorie;Konto;Notiz\n'+[...S.tx].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[dateDE(t.date),`"${t.desc.replace(/"/g,'""')}"`,t.amount.toFixed(2).replace('.',','),t.category,t.account||'',`"${(t.note||'').replace(/"/g,'""')}"`].join(';')).join('\n'),'text/csv;charset=utf-8');
   $('#d_imp').onclick=()=>$('#d_file').click();
