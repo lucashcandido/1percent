@@ -1,0 +1,19 @@
+# Erzeugt Test-Audio („Hey Cortana“) für den Browser-Test des Aktivierungsworts
+name: Wake-Audio
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/wake-audio.yml"]
+jobs:
+  audio:
+    runs-on: ubuntu-latest
+    steps:
+      - run: sudo apt-get -qq update && sudo apt-get -qq install -y espeak-ng sox >/dev/null
+      - run: |
+          for v in de de+m3 de+f2; do
+            espeak-ng -v $v -s 150 -w a.wav "Hey Cortana"; sox -n -r 22050 -c 1 s.wav trim 0 1.5
+            sox s.wav a.wav s.wav a.wav s.wav out_${v/+/_}.wav
+          done
+          ls -la
+      - uses: actions/upload-artifact@v4
+        with: {name: wake-audio, path: "out_*.wav"}
