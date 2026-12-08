@@ -641,6 +641,13 @@ body.wake-on .hubhint{color:#7fb0ff}
   header .icon-btn svg{width:20px!important;height:20px!important}header .icon-btn .dollar{font-size:19px!important}
   header #syncBtn{flex:0 0 auto;margin:0 4px 0 6px!important}header h1{flex:1 1 auto!important;min-width:0}}
 .gcsteps{padding-left:20px;line-height:1.55}.gcsteps li{margin:6px 0}.gcsteps button{width:auto;display:inline-block;margin-right:6px}
+/* ===== Projekte ===== */
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:16px}
+.ptile{display:block;text-align:left;background:var(--glass,rgba(255,255,255,.03));border:1px solid var(--line);border-radius:16px;padding:14px;cursor:pointer;transition:border-color .15s}
+.ptile:hover{border-color:rgba(120,170,255,.5)}.ptile.arch{opacity:.55}
+.ptop{display:flex;justify-content:space-between;align-items:center;gap:8px}.ptop b{font-size:17px}
+.pnew{display:grid;place-items:center;min-height:110px;border-style:dashed!important;color:#9fc2ff;font-weight:700;width:100%}
+@media(max-width:400px){header .icon-btn{width:31px!important}}
 </style>
 
 </head>
@@ -654,6 +661,7 @@ body.wake-on .hubhint{color:#7fb0ff}
   <button id="btnFinance" class="icon-btn" type="button" aria-label="Finanzen" title="Finanzen"><span class="dollar" aria-hidden="true">$</span></button>
   <button id="btnWorkout" class="icon-btn" type="button" aria-label="Training" title="Training"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg></button>
   <button id="btnUni" class="icon-btn" type="button" aria-label="Uni" title="Uni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/></svg></button>
+  <button id="btnProj" class="icon-btn" type="button" aria-label="Projekte" title="Projekte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="11" rx="1.5"/><rect x="16" y="4" width="5" height="7" rx="1.5"/></svg></button>
   <button id="btnTodo" class="icon-btn" type="button" aria-label="ToDos" title="ToDos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.8 2.8L16.2 9.8"/></svg></button>
   <button id="btnSettings" class="icon-btn" type="button" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
@@ -661,7 +669,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.6';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.7';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1314,6 +1322,7 @@ function screenSpeech(){
   if($('#modalBg')){const h=$('#modalBg h3');return (h?h.textContent+'. ':'')+'Ein Fenster ist geöffnet. Sag „schließen“, um zurückzugehen.'}
   if(view==='todo')return todoSpeech(todoDay);
   if(view==='uni')return uniSpeech();
+  if(view==='proj')return projSpeech();
   if(view==='workout')return woSpeech();
   if(view==='month'||view==='day'||view==='year')return finSpeech();
   if(view==='hub')return hubSpeech();
@@ -1326,17 +1335,30 @@ function screenText(){const root=$('#modalBg')||$('#app');if(!root)return '';con
 function voiceCommand(raw,conversational){
   const t=raw.toLowerCase().replace(/[.!?,]/g,' ').replace(/\s+/g,' ').trim(),now=todayISO(),say=m=>{if(!conversational)toast('Cortana: '+m);return m};
   const go=v=>{view=v;render();scrollTo(0,0)};
+  /* Originalschreibweise eines Teilstücks (für Namen und Texte, t ist kleingeschrieben) */
+  const R=raw.replace(/[.!?,]/g,' ').replace(/\s+/g,' ').trim(),O=x=>{const i=t.lastIndexOf(x);const o=i<0||R.length!==t.length?x:R.substr(i,x.length);return o.charAt(0).toUpperCase()+o.slice(1)};
   /* Termine eintragen/verschieben/absagen versteht Claude */
   if(conversational&&aiKey()&&/(\btrag\b.*\bein\b|eintragen|\btermin\b.*\b(an|erstell|mach|leg|eintrag|verschieb|lösch|absag)|\bverschieb|\bsag\b.*\bab\b|absagen|\bplan\b.*\bein\b|\bblock\b.*\b(kalender|zeit)|in (den|meinen) kalender|wann (habe|hab) ich (zeit|frei)|bin ich .* frei)/.test(t))return null;
   /* Bildschirm vorlesen */
   if(/^(lies|lese|lies mir)( (das|es|alles|den bildschirm|die seite))?( (mal|bitte))? ?(vor)?$|^vorlesen$|^was (sehe ich|steht (hier|da)|ist hier|siehst du)|^(fass|fasse)( (das|es|alles))? zusammen$|^zusammenfassung$|^überblick$|^wie (sieht es|siehts) aus$/.test(t))return screenSpeech();
   if(/^(was|wann) (habe|hab) ich (heute |gestern |zuletzt |diese woche )?trainiert|^(mein |das )?(letztes |heutiges )?training vorlesen|^welche muskeln/.test(t)){woSel=/gestern/.test(t)?shiftDay(now,-1):now;
     if(/zuletzt/.test(t)){const lw=S.wo.filter(w=>isWorkout(w)&&w.ts).sort((a,b)=>b.ts.localeCompare(a.ts))[0];if(lw)woSel=lw.ts.slice(0,10)}go('workout');return woSpeech()}
+  /* Projekte */
+  const np=t.match(/^(?:neues|ein neues|leg (?:ein )?(?:neues )?) ?projekt(?: an| anlegen)?(?: namens| mit dem namen)? (.+?)(?: an| anlegen)?$/);
+  if(np){const name=O(np[1]);const n={id:uid(),kind:'proj',date:now,text:name,note:'',done:0,c:Date.now(),ord:Date.now()};S.todo.push(n);save();projSel=n.id;view='proj';render();scrollTo(0,0);return say(`Projekt „${name}“ angelegt`)}
+  const pk=t.match(/^(?:neue |eine )?(?:karte|aufgabe|todo)(?: für| im| in| zu)? (?:das |dem )?projekt (.+)$/);
+  if(pk){let pr=null,rest='';const c=pk[1].indexOf(':');
+    if(c>0){pr=projFind(pk[1].slice(0,c).trim());rest=pk[1].slice(c+1).trim()}
+    else{const hit=projects().map(p=>p.text.toLowerCase()).filter(n=>pk[1].startsWith(n+' ')).sort((a,b)=>b.length-a.length)[0];if(hit){pr=projFind(hit);rest=pk[1].slice(hit.length).trim()}}
+    if(pr&&rest){const txt=O(rest);kbNew(projCtx(pr),{text:txt});projSel=pr.id;view='proj';render();return say(`Karte „${txt}“ in ${pr.text} angelegt`)}}
+  if(/^(meine |die |alle )?projekte( öffnen| anzeigen| zeigen)?$|^(zeig|öffne|geh)\w* (mir )?(zu )?(den |die |meine |meinen )?projekten?$/.test(t)){projSel=null;go('proj');return conversational?projSpeech():say('Projekte')}
+  const po=t.match(/^(?:(?:zeig|öffne|geh)\w*(?: mir)?(?: zu)?(?: das| dem| zum)? )?projekt (.+?)(?: öffnen| anzeigen| zeigen)?$/);
+  if(po){const pr=projFind(po[1]);if(pr){projSel=pr.id;go('proj');return conversational?projSpeech():say(pr.text)}}
   /* Uni-Board */
   const um=t.match(/^(?:neue |eine )?(?:uni[- ]?(?:aufgabe|karte|todo)|karte)(?: für| in)? ?(.*)$/);
   if(um&&um[1]&&!/^(öffnen|anzeigen|zeigen)$/.test(um[1])){let txt=um[1],fach='';const fm=txt.match(/^([a-zäöüß]+)[:,]? (.+)$/);
     if(fm&&uniFaecher().some(f=>f.toLowerCase()===fm[1])){fach=uniFaecher().find(f=>f.toLowerCase()===fm[1]);txt=fm[2]}
-    txt=txt.charAt(0).toUpperCase()+txt.slice(1);S.todo.push({id:uid(),kind:'uni',date:now,text:txt,fach,col:'offen',done:0,c:Date.now(),ord:Date.now()});save();go('uni');return say(`Karte „${txt}“${fach?' für '+fach:''} angelegt`)}
+    txt=O(txt);S.todo.push({id:uid(),kind:'uni',date:now,text:txt,fach,col:'offen',done:0,c:Date.now(),ord:Date.now()});save();go('uni');return say(`Karte „${txt}“${fach?' für '+fach:''} angelegt`)}
   if(/^(uni|universität|studium|kanban|board|uni[- ]?board)( öffnen| anzeigen| zeigen)?$|^(zeig|öffne|geh)\w* (mir )?(zur |die |das |mein(e|en)? )?(uni|universität|studium|kanban|board)/.test(t)){go('uni');return conversational?uniSpeech():say('Uni')}
   if(/^was (steht|ist|muss ich).*\b(uni|studium)\b/.test(t)){go('uni');return uniSpeech()}
   /* ToDos vorlesen */
@@ -1347,7 +1369,7 @@ function voiceCommand(raw,conversational){
   if(m&&!/^(öffnen|anzeigen|zeigen|ansehen)$/.test(m[1])){
     let txt=m[1],day=now;
     if(/\bübermorgen\b/.test(txt)){day=shiftDay(now,2);txt=txt.replace(/\bübermorgen\b/,'')}else if(/\bmorgen\b/.test(txt)){day=shiftDay(now,1);txt=txt.replace(/\bmorgen\b/,'')}else txt=txt.replace(/\bheute\b/,'');
-    txt=txt.replace(/^(für|an|zu)\s+/,'').trim();txt=txt.charAt(0).toUpperCase()+txt.slice(1);
+    txt=txt.replace(/^(für|an|zu)\s+/,'').replace(/\s+/g,' ').trim();txt=O(txt);
     if(txt){S.todo.push({id:uid(),date:day,text:txt,done:0,c:Date.now()});save();todoDay=day;go('todo');return say(`ToDo „${txt}“ ${day===now?'für heute':'für '+tdLabel(day)} eingetragen`)}
   }
   /* ---- Navigation in der ganzen App ---- */
@@ -1408,6 +1430,7 @@ function hubNodes(){
     {label:'ToDos',sub:open?`${open} offen heute`+(late?` · ${late} älter`:''):(late?`${late} offen von früher`:'Heute alles erledigt'),go:go('todo')},
     {label:'Training',sub:ago===null?'Noch kein Training':ago===0?'Heute trainiert':ago===1?'Zuletzt gestern':`Zuletzt vor ${ago} Tagen`,go:go('workout')},
     {label:'Uni',sub:(()=>{const u=uniCards().filter(x=>x.col!=='fertig'),l=u.filter(x=>x.due&&x.due<t).length;return u.length?`${u.length} Karte${u.length===1?'':'n'} offen`+(l?` · ${l} überfällig`:''):'Board ist leer'})(),go:go('uni')},
+    {label:'Projekte',sub:(()=>{const ps=projects().filter(x=>!x.done);return ps.length?`${ps.length} aktiv`:'Noch keine Projekte'})(),go:()=>{projSel=null;view='proj';render();scrollTo(0,0)}},
     {label:'Assistent',sub:'Fragen & eintragen',go:()=>{asstOpen()}},
     {label:'Einstellungen',sub:'',go:go('settings')}
   ];
@@ -1433,9 +1456,10 @@ function render(){
   document.body.classList.toggle('td',view==='todo');{const gt=$('#btnTodo');if(gt)gt.classList.toggle('active',view==='todo')}
   if(view==='hub'&&!isHud())view=period;
   document.body.classList.toggle('hub',view==='hub');document.body.classList.remove('hubzoom');
-  if(view==='hub'){app.innerHTML=hubView();bindHub();document.body.classList.remove('wo','td');['#btnWorkout','#btnTodo','#btnUni','#btnFinance','#btnSettings'].forEach(q=>{const b=$(q);if(b)b.classList.remove('active')});updateSyncStatus();return}
+  if(view==='hub'){app.innerHTML=hubView();bindHub();document.body.classList.remove('wo','td');['#btnWorkout','#btnTodo','#btnUni','#btnProj','#btnFinance','#btnSettings'].forEach(q=>{const b=$(q);if(b)b.classList.remove('active')});updateSyncStatus();return}
   try{Orb.hub(null)}catch(e){}
-  {const gu=$('#btnUni');if(gu)gu.classList.toggle('active',view==='uni')}document.body.classList.toggle('uni',view==='uni');
+  {const gu=$('#btnUni');if(gu)gu.classList.toggle('active',view==='uni');const gp=$('#btnProj');if(gp)gp.classList.toggle('active',view==='proj')}document.body.classList.toggle('uni',view==='uni'||view==='proj');
+  if(view==='proj'){app.innerHTML=banner+projView();bindView();bindProj();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs5=$('#bannerSync');if(bs5)bs5.onclick=openData;return}
   if(view==='uni'){app.innerHTML=banner+uniView();bindView();bindUni();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs4=$('#bannerSync');if(bs4)bs4.onclick=openData;return}
   if(view==='todo'){app.innerHTML=banner+todoView();bindView();bindTodo();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs3=$('#bannerSync');if(bs3)bs3.onclick=openData;return}
   if(view==='workout'){app.innerHTML=banner+workoutView();bindView();bindWorkout();document.body.classList.add('wo');updateSyncStatus();const gw=$('#btnWorkout');if(gw)gw.classList.add('active');const gs2=$('#btnSettings');if(gs2)gs2.classList.remove('active');const bs2=$('#bannerSync');if(bs2)bs2.onclick=openData;return}
@@ -1982,80 +2006,132 @@ function bindWorkout(){
 /* ============ ToDos: tägliche Liste ============ */
 let todoDay=todayISO();
 const tdLabel=d=>{const t=todayISO();return d===t?'Heute':d===shiftDay(t,1)?'Morgen':d===shiftDay(t,-1)?'Gestern':new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'})};
-/* ============ Uni: eigenes Kanban-Board (Offen → In Arbeit → Erledigt), Karten mit Fach und Fälligkeit.
-   Gespeichert in S.todo mit kind:'uni' (gleicher Sync über todos.json, taucht nicht in den normalen ToDos auf). ============ */
+/* ============ Kanban-Boards (Offen → In Arbeit → Erledigt) für Uni und für jedes Projekt.
+   Alles liegt in S.todo (gleicher Sync über todos.json) und taucht nicht in den normalen ToDos auf:
+   Uni-Karten kind:'uni' (mit Fach), Projekte kind:'proj', Projektkarten kind:'pcard' mit proj:<Projekt-ID>. ============ */
 const UNI_COLS=[['offen','Offen'],['arbeit','In Arbeit'],['fertig','Erledigt']];
-let uniFach='*',uniDone=false;
-const uniCards=()=>(S.todo||[]).filter(x=>x.kind==='uni');
-const uniFaecher=()=>[...new Set(uniCards().map(x=>x.fach).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
+let uniFach='*';const kbAll={},kbTagSel={};
 const fachHue=f=>{let h=0;for(const ch of String(f))h=(h*31+ch.charCodeAt(0))%360;return h};
 const fachChip=f=>f?`<span class="ufach" style="--h:${fachHue(f)}">${esc(f)}</span>`:'';
 function uniDue(d){if(!d)return '';const t=todayISO(),n=Math.round((Date.parse(d)-Date.parse(t))/864e5);
   const txt=n===0?'heute':n===1?'morgen':n===-1?'gestern':n<0?`vor ${-n} Tagen`:n<7?new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'short'}):new Date(d+'T12:00').toLocaleDateString('de-DE',{day:'numeric',month:'short'});
   return `<span class="udue${n<0?' late':n<=2?' soon':''}">⏱ ${txt}</span>`}
 const uniSort=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.ord||a.c||0)-(b.ord||b.c||0);
-function uniView(){
-  const all=uniCards(),cards=all.filter(x=>uniFach==='*'||x.fach===uniFach),fs=uniFaecher();
-  const open=all.filter(x=>x.col!=='fertig'),late=open.filter(x=>x.due&&x.due<todayISO()).length;
+const UNI={id:'uni',kind:'uni',tagLabel:'Fach',tagPh:'z. B. Stochastik',textPh:'z. B. Übungsblatt 7',extra:{},match:x=>x.kind==='uni',getTag:()=>uniFach,setTag:v=>{uniFach=v}};
+const projCtx=p=>({id:'p:'+p.id,kind:'pcard',tagLabel:'Label',tagPh:'z. B. Design',textPh:'z. B. Logo entwerfen',extra:{proj:p.id},match:x=>x.kind==='pcard'&&x.proj===p.id,getTag:()=>kbTagSel[p.id]||'*',setTag:v=>{kbTagSel[p.id]=v}});
+const kbCards=ctx=>(S.todo||[]).filter(ctx.match);
+const kbTags=ctx=>[...new Set(kbCards(ctx).map(x=>x.fach).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
+function kbMove(ctx,id,col){const x=kbCards(ctx).find(v=>v.id===id);if(!x||!UNI_COLS.some(c=>c[0]===col))return null;if((x.col||'offen')!==col){x.col=col;x.ord=Date.now();x.done=col==='fertig'?Date.now():0;save()}return x}
+function kbNew(ctx,o){const col=['offen','arbeit','fertig'].includes(o.col)?o.col:'offen';const x={id:uid(),kind:ctx.kind,...ctx.extra,date:todayISO(),text:o.text,fach:o.fach||'',due:/^\d{4}-\d\d-\d\d$/.test(o.due||'')?o.due:'',note:o.note||'',col,done:col==='fertig'?Date.now():0,c:Date.now(),ord:Date.now()};S.todo.push(x);save();return x}
+function kbBoard(ctx){
+  const all=kbCards(ctx),tag=ctx.getTag(),cards=all.filter(x=>tag==='*'||x.fach===tag),fs=kbTags(ctx);
   const card=x=>{const ci=UNI_COLS.findIndex(c=>c[0]===(x.col||'offen'));return `<div class="ucard${x.col==='fertig'?' done':''}" draggable="true" data-uc="${x.id}">
     <div class="utext" data-ue="${x.id}" role="button" tabindex="0">${esc(x.text)}</div>
     ${x.note?`<div class="muted unote">${esc(x.note).slice(0,90)}</div>`:''}
     <div class="umeta">${fachChip(x.fach)}${x.col!=='fertig'?uniDue(x.due):''}<span class="umove">${ci>0?`<button type="button" data-um="${x.id}" data-d="-1" aria-label="Zurück schieben">‹</button>`:''}${ci<2?`<button type="button" data-um="${x.id}" data-d="1" aria-label="Weiter schieben">›</button>`:''}</span></div></div>`};
-  const col=([k,l])=>{let l2=cards.filter(x=>(x.col||'offen')===k).sort(k==='fertig'?(a,b)=>(b.done||0)-(a.done||0):uniSort);const n=l2.length,more=k==='fertig'&&!uniDone&&n>8;if(more)l2=l2.slice(0,8);
+  const col=([k,l])=>{let l2=cards.filter(x=>(x.col||'offen')===k).sort(k==='fertig'?(a,b)=>(b.done||0)-(a.done||0):uniSort);const n=l2.length,more=k==='fertig'&&!kbAll[ctx.id]&&n>8;if(more)l2=l2.slice(0,8);
     return `<section class="ucol" data-col="${k}"><div class="uhead"><b>${l}</b><span class="ucount">${n}</span></div>
-      <div class="ulist" data-drop="${k}">${l2.map(card).join('')||`<p class="muted uempty">${k==='offen'?'Noch nichts geplant':k==='arbeit'?'Hierher ziehen, woran du gerade sitzt':'Noch nichts erledigt'}</p>`}
+      <div class="ulist">${l2.map(card).join('')||`<p class="muted uempty">${k==='offen'?'Noch nichts geplant':k==='arbeit'?'Hierher ziehen, woran du gerade sitzt':'Noch nichts erledigt'}</p>`}
       ${more?`<button type="button" class="linkbtn" id="uMore">Alle ${n} anzeigen</button>`:''}</div>
       ${k!=='fertig'?`<form class="uadd" data-add="${k}" autocomplete="off"><input placeholder="+ Karte hinzufügen" aria-label="Neue Karte in ${l}" enterkeyhint="done"></form>`:''}</section>`};
-  return `<div class="period"><span class="ptitle">Uni</span></div>
-  <p class="muted" style="text-align:center;margin:2px 0 0">${open.length?`${open.length} offen`+(late?` · <span class="neg">${late} überfällig</span>`:''):'Alles erledigt ✓'}</p>
-  <div class="mchips pick ufilter">${['*',...fs].map(f=>`<span class="mchip${uniFach===f?' on':''}" data-uf="${esc(f)}" role="button" tabindex="0">${f==='*'?'Alle Fächer':esc(f)}</span>`).join('')}<span class="mchip" id="uNewCard" role="button" tabindex="0">＋ Karte</span></div>
+  return `<div class="mchips pick ufilter">${fs.length?['*',...fs].map(f=>`<span class="mchip${tag===f?' on':''}" data-uf="${esc(f)}" role="button" tabindex="0">${f==='*'?(ctx.kind==='uni'?'Alle Fächer':'Alle'):esc(f)}</span>`).join(''):''}<span class="mchip" id="uNewCard" role="button" tabindex="0">＋ Karte</span></div>
   <div class="uboard">${UNI_COLS.map(col).join('')}</div>`;
 }
-function uniEdit(id,col){
-  const x=id?uniCards().find(v=>v.id===id):null;if(id&&!x)return;
-  const fs=uniFaecher();
+const kbStat=ctx=>{const all=kbCards(ctx),open=all.filter(x=>x.col!=='fertig'),late=open.filter(x=>x.due&&x.due<todayISO()).length;return {all,open,late,done:all.length-open.length}};
+function kbEdit(ctx,id,col){
+  const x=id?kbCards(ctx).find(v=>v.id===id):null;if(id&&!x)return;
+  const fs=kbTags(ctx),tag=ctx.getTag();
   modal(`<h3>${x?'Karte bearbeiten':'Neue Karte'}</h3>
-    <div class="field"><label for="u_t">Aufgabe</label><input id="u_t" value="${esc(x?x.text:'')}" placeholder="z. B. Übungsblatt 7 Stochastik"></div>
-    <div class="row"><div class="field grow"><label for="u_f">Fach</label><input id="u_f" list="u_fl" value="${esc(x?x.fach||'':uniFach!=='*'?uniFach:'')}" placeholder="z. B. Stochastik"><datalist id="u_fl">${fs.map(f=>`<option value="${esc(f)}">`).join('')}</datalist></div>
+    <div class="field"><label for="u_t">Aufgabe</label><input id="u_t" value="${esc(x?x.text:'')}" placeholder="${esc(ctx.textPh)}"></div>
+    <div class="row"><div class="field grow"><label for="u_f">${ctx.tagLabel}</label><input id="u_f" list="u_fl" value="${esc(x?x.fach||'':tag!=='*'?tag:'')}" placeholder="${esc(ctx.tagPh)}"><datalist id="u_fl">${fs.map(f=>`<option value="${esc(f)}">`).join('')}</datalist></div>
       <div class="field"><label for="u_d">Fällig</label><input id="u_d" type="date" value="${esc(x?x.due||'':'')}"></div></div>
     <div class="field"><label for="u_c">Spalte</label><select id="u_c">${UNI_COLS.map(([k,l])=>`<option value="${k}" ${(x?x.col||'offen':col||'offen')===k?'selected':''}>${l}</option>`).join('')}</select></div>
-    <div class="field"><label for="u_n">Notiz</label><textarea id="u_n" rows="3" placeholder="Links, Seiten, Abgabe …">${esc(x?x.note||'':'')}</textarea></div>
+    <div class="field"><label for="u_n">Notiz</label><textarea id="u_n" rows="3" placeholder="Links, Details …">${esc(x?x.note||'':'')}</textarea></div>
     <div class="row" style="margin-top:12px"><button class="primary" id="u_s">Speichern</button>${x?'<button id="u_x" type="button">Löschen</button>':''}<button id="u_cl" type="button">Abbrechen</button></div>`);
   setTimeout(()=>{const i=$('#u_t');if(i&&!x)i.focus()},50);
   $('#u_cl').onclick=closeModal;
   $('#u_s').onclick=()=>{const text=$('#u_t').value.trim();if(!text){$('#u_t').focus();return}
     const o={text,fach:$('#u_f').value.trim(),due:$('#u_d').value,note:$('#u_n').value.trim(),col:$('#u_c').value};
-    if(x){if(o.col!==x.col){x.ord=Date.now();x.done=o.col==='fertig'?Date.now():0}Object.assign(x,o)}
-    else S.todo.push({id:uid(),kind:'uni',date:todayISO(),done:o.col==='fertig'?Date.now():0,c:Date.now(),ord:Date.now(),...o});
-    save();closeModal();render()};
+    if(x){if(o.col!==x.col){x.ord=Date.now();x.done=o.col==='fertig'?Date.now():0}Object.assign(x,o);save()}else kbNew(ctx,o);
+    closeModal();render()};
   if(x)$('#u_x').onclick=()=>{if(!confirm('Karte löschen?'))return;S.todo=S.todo.filter(v=>v.id!==x.id);save();closeModal();render()};
 }
-function uniMove(id,col){const x=uniCards().find(v=>v.id===id);if(!x||!UNI_COLS.some(c=>c[0]===col))return null;if((x.col||'offen')!==col){x.col=col;x.ord=Date.now();x.done=col==='fertig'?Date.now():0;save()}return x}
-function bindUni(){
+function bindKb(ctx){
   const on=(id,fn)=>{const e=$(id);if(e)e.onclick=fn};
   const keep=f=>{const y=scrollY,bx=($('.uboard')||{}).scrollLeft||0;f();render();scrollTo(0,y);const b=$('.uboard');if(b)b.scrollLeft=bx};
-  document.querySelectorAll('[data-uf]').forEach(e=>e.onclick=()=>{uniFach=e.dataset.uf;render()});
-  on('#uNewCard',()=>uniEdit(null,'offen'));on('#uMore',()=>{uniDone=true;render()});
-  document.querySelectorAll('[data-ue]').forEach(e=>{e.onclick=()=>uniEdit(e.dataset.ue);e.onkeydown=ev=>{if(ev.key==='Enter')uniEdit(e.dataset.ue)}});
-  document.querySelectorAll('[data-um]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const x=uniCards().find(v=>v.id===b.dataset.um);if(!x)return;
-    const i=UNI_COLS.findIndex(c=>c[0]===(x.col||'offen'))+(+b.dataset.d);if(UNI_COLS[i])keep(()=>uniMove(x.id,UNI_COLS[i][0]))});
+  document.querySelectorAll('[data-uf]').forEach(e=>e.onclick=()=>{ctx.setTag(e.dataset.uf);render()});
+  on('#uNewCard',()=>kbEdit(ctx,null,'offen'));on('#uMore',()=>{kbAll[ctx.id]=true;render()});
+  document.querySelectorAll('[data-ue]').forEach(e=>{e.onclick=()=>kbEdit(ctx,e.dataset.ue);e.onkeydown=ev=>{if(ev.key==='Enter')kbEdit(ctx,e.dataset.ue)}});
+  document.querySelectorAll('[data-um]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const x=kbCards(ctx).find(v=>v.id===b.dataset.um);if(!x)return;
+    const i=UNI_COLS.findIndex(c=>c[0]===(x.col||'offen'))+(+b.dataset.d);if(UNI_COLS[i])keep(()=>kbMove(ctx,x.id,UNI_COLS[i][0]))});
   document.querySelectorAll('form[data-add]').forEach(f=>f.onsubmit=e=>{e.preventDefault();const i=f.querySelector('input'),v=i.value.trim();if(!v)return;
-    let fach=uniFach!=='*'?uniFach:'',text=v;const m=v.match(/^([^:]{2,30}):\s*(.+)$/);if(m){fach=m[1].trim();text=m[2].trim()}  /* „Stochastik: Blatt 7“ setzt das Fach */
-    const col=f.dataset.add;keep(()=>S.todo.push({id:uid(),kind:'uni',date:todayISO(),text,fach,col,done:0,c:Date.now(),ord:Date.now()}));save();
-    const ni=document.querySelector(`form[data-add="${col}"] input`);if(ni)ni.focus()});
-  /* Ziehen & Ablegen (Maus/Trackpad) */
+    let fach=ctx.getTag()!=='*'?ctx.getTag():'',text=v;const m=v.match(/^([^:]{2,30}):\s*(.+)$/);if(m){fach=m[1].trim();text=m[2].trim()}  /* „Stochastik: Blatt 7“ setzt Fach/Label */
+    const col=f.dataset.add;keep(()=>kbNew(ctx,{text,fach,col}));const ni=document.querySelector(`form[data-add="${col}"] input`);if(ni)ni.focus()});
   let drag=null;
   document.querySelectorAll('.ucard').forEach(c=>{c.ondragstart=e=>{drag=c.dataset.uc;c.classList.add('dragging');try{e.dataTransfer.setData('text/plain',drag);e.dataTransfer.effectAllowed='move'}catch(err){}};c.ondragend=()=>{c.classList.remove('dragging');drag=null}});
   document.querySelectorAll('.ucol').forEach(z=>{z.ondragover=e=>{if(!drag)return;e.preventDefault();z.classList.add('over')};z.ondragleave=e=>{if(!z.contains(e.relatedTarget))z.classList.remove('over')};
-    z.ondrop=e=>{e.preventDefault();z.classList.remove('over');const id=drag||e.dataTransfer.getData('text/plain');if(id)keep(()=>uniMove(id,z.dataset.col))}});
+    z.ondrop=e=>{e.preventDefault();z.classList.remove('over');const id=drag||e.dataTransfer.getData('text/plain');if(id)keep(()=>kbMove(ctx,id,z.dataset.col))}});
 }
-function uniSpeech(){
-  const all=uniCards().filter(x=>uniFach==='*'||x.fach===uniFach),t=todayISO(),a=all.filter(x=>x.col==='arbeit').sort(uniSort),o=all.filter(x=>(x.col||'offen')==='offen').sort(uniSort);
-  if(!a.length&&!o.length)return `Im Uni-Board ist ${uniFach!=='*'?'für '+uniFach+' ':''}gerade alles erledigt.`;
-  const it=x=>x.text+(x.fach&&uniFach==='*'?` in ${x.fach}`:'')+(x.due?(x.due<t?', überfällig':x.due===t?', fällig heute':x.due===shiftDay(t,1)?', fällig morgen':''):'');
-  let s='';if(a.length)s+=`In Arbeit: ${sayList(a.slice(0,5).map(it))}. `;
+function kbSpeech(ctx,name){
+  const tag=ctx.getTag(),all=kbCards(ctx).filter(x=>tag==='*'||x.fach===tag),t=todayISO(),a=all.filter(x=>x.col==='arbeit').sort(uniSort),o=all.filter(x=>(x.col||'offen')==='offen').sort(uniSort);
+  if(!a.length&&!o.length)return all.length?`${name} ist ${tag!=='*'?'für '+tag+' ':''}gerade alles erledigt.`:`${name} ist noch leer.`;
+  const it=x=>x.text+(x.fach&&tag==='*'&&ctx.kind==='uni'?` in ${x.fach}`:'')+(x.due?(x.due<t?', überfällig':x.due===t?', fällig heute':x.due===shiftDay(t,1)?', fällig morgen':''):'');
+  let s=name+': ';if(a.length)s+=`In Arbeit ${sayList(a.slice(0,5).map(it))}. `;
   if(o.length)s+=`Offen ${o.length===1?'ist':'sind'} ${o.length===1?'eine Karte':o.length+' Karten'}${o.length<=5?': '+sayList(o.map(it)):', als Nächstes '+sayList(o.slice(0,3).map(it))}.`;
   return s.trim();
+}
+/* ---- Uni ---- */
+const uniCards=()=>kbCards(UNI),uniFaecher=()=>kbTags(UNI),uniMove=(id,c)=>kbMove(UNI,id,c),uniEdit=(id,c)=>kbEdit(UNI,id,c),bindUni=()=>bindKb(UNI),uniSpeech=()=>kbSpeech(UNI,'Im Uni-Board');
+function uniView(){const {open,late}=kbStat(UNI);
+  return `<div class="period"><span class="ptitle">Uni</span></div>
+  <p class="muted" style="text-align:center;margin:2px 0 0">${open.length?`${open.length} offen`+(late?` · <span class="neg">${late} überfällig</span>`:''):'Alles erledigt ✓'}</p>${kbBoard(UNI)}`}
+/* ---- Projekte: Übersicht aller Projekte, jedes mit eigenem Board ---- */
+let projSel=null,projArch=false;
+const projects=()=>(S.todo||[]).filter(x=>x.kind==='proj').sort((a,b)=>(a.ord||a.c||0)-(b.ord||b.c||0));
+const projFind=q=>{const ps=projects();if(!q)return null;const l=String(q).toLowerCase().trim();return ps.find(p=>p.id===q)||ps.find(p=>p.text.toLowerCase()===l)||ps.find(p=>p.text.toLowerCase().includes(l))||ps.find(p=>l.includes(p.text.toLowerCase()))||null};
+function projView(){
+  const p=projSel&&projects().find(x=>x.id===projSel);
+  if(p){const ctx=projCtx(p),{open,late,done,all}=kbStat(ctx);
+    return `<div class="period"><button id="pBack" class="navarrow" aria-label="Zurück zu den Projekten">&lt;</button><span class="ptitle day" id="pName" role="button" tabindex="0" title="Projekt bearbeiten">${esc(p.text)}</span><span class="navarrow" style="visibility:hidden"></span></div>
+    <p class="muted" style="text-align:center;margin:2px 0 0">${p.note?esc(p.note)+' · ':''}${all.length?`${open.length} offen · ${done} erledigt`+(late?` · <span class="neg">${late} überfällig</span>`:''):'Leg die erste Karte an'}</p>${kbBoard(ctx)}`}
+  const ps=projects().filter(x=>projArch||!x.done),arch=projects().filter(x=>x.done).length;
+  const tile=p=>{const {all,open,late,done}=kbStat(projCtx(p)),pct=all.length?Math.round(done/all.length*100):0,nx=open.filter(x=>x.due).sort(uniSort)[0];
+    return `<div class="ptile${p.done?' arch':''}" data-po="${p.id}" role="button" tabindex="0"><div class="ptop"><b>${esc(p.text)}</b><span class="ucount">${open.length}</span></div>
+      ${p.note?`<div class="muted unote">${esc(p.note).slice(0,120)}</div>`:''}
+      <div class="fixbar" style="margin-top:10px"><div style="width:${pct}%"></div></div>
+      <div class="umeta"><span class="muted">${all.length?`${done} von ${all.length} erledigt`:'Noch keine Karten'}</span>${late?`<span class="udue late">${late} überfällig</span>`:nx?uniDue(nx.due):''}</div></div>`};
+  return `<div class="period"><span class="ptitle">Projekte</span></div>
+  <p class="muted" style="text-align:center;margin:2px 0 0">${ps.length?`${ps.filter(x=>!x.done).length} aktiv`:'Noch keine Projekte'}</p>
+  <div class="pgrid">${ps.map(tile).join('')}<button type="button" class="ptile pnew" id="pNew">＋ Neues Projekt</button></div>
+  ${arch?`<p style="text-align:center"><button type="button" class="linkbtn" id="pArch" style="width:auto">${projArch?'Archiv ausblenden':`Archiv anzeigen (${arch})`}</button></p>`:''}`;
+}
+function projEdit(id){
+  const p=id?projects().find(x=>x.id===id):null;
+  modal(`<h3>${p?'Projekt bearbeiten':'Neues Projekt'}</h3>
+    <div class="field"><label for="p_t">Name</label><input id="p_t" value="${esc(p?p.text:'')}" placeholder="z. B. Ausblick Website"></div>
+    <div class="field"><label for="p_n">Beschreibung</label><textarea id="p_n" rows="2" placeholder="Worum geht es?">${esc(p?p.note||'':'')}</textarea></div>
+    <div class="row" style="margin-top:12px"><button class="primary" id="p_s">Speichern</button>${p?`<button id="p_a" type="button">${p.done?'Wieder aktivieren':'Archivieren'}</button><button id="p_x" type="button">Löschen</button>`:''}<button id="p_c" type="button">Abbrechen</button></div>`);
+  setTimeout(()=>{const i=$('#p_t');if(i&&!p)i.focus()},50);
+  $('#p_c').onclick=closeModal;
+  $('#p_s').onclick=()=>{const text=$('#p_t').value.trim();if(!text){$('#p_t').focus();return}const note=$('#p_n').value.trim();
+    if(p)Object.assign(p,{text,note});else{const n={id:uid(),kind:'proj',date:todayISO(),text,note,done:0,c:Date.now(),ord:Date.now()};S.todo.push(n);projSel=n.id}
+    save();closeModal();render();scrollTo(0,0)};
+  if(p){$('#p_a').onclick=()=>{p.done=p.done?0:Date.now();save();closeModal();if(p.done)projSel=null;render()};
+    $('#p_x').onclick=()=>{const n=kbCards(projCtx(p)).length;if(!confirm(`Projekt „${p.text}“${n?` mit ${n} Karte${n===1?'':'n'}`:''} löschen?`))return;
+      S.todo=S.todo.filter(v=>v.id!==p.id&&!(v.kind==='pcard'&&v.proj===p.id));projSel=null;save();closeModal();render()}}
+}
+function bindProj(){
+  const on=(id,fn)=>{const e=$(id);if(e)e.onclick=fn};
+  const p=projSel&&projects().find(x=>x.id===projSel);
+  if(p){on('#pBack',()=>{projSel=null;render();scrollTo(0,0)});on('#pName',()=>projEdit(p.id));bindKb(projCtx(p));return}
+  if(projSel)projSel=null;
+  document.querySelectorAll('[data-po]').forEach(e=>{const go=()=>{projSel=e.dataset.po;render();scrollTo(0,0)};e.onclick=go;e.onkeydown=ev=>{if(ev.key==='Enter')go()}});
+  on('#pNew',()=>projEdit(null));on('#pArch',()=>{projArch=!projArch;render()});
+}
+function projSpeech(){
+  const p=projSel&&projects().find(x=>x.id===projSel);if(p)return kbSpeech(projCtx(p),'Im Projekt '+p.text);
+  const ps=projects().filter(x=>!x.done);if(!ps.length)return 'Du hast noch keine Projekte. Sag zum Beispiel „Neues Projekt Website“.';
+  return `Du hast ${ps.length===1?'ein aktives Projekt':ps.length+' aktive Projekte'}: `+sayList(ps.map(p=>{const {open,late}=kbStat(projCtx(p));return `${p.text} mit ${open.length===1?'einer offenen Karte':open.length+' offenen Karten'}${late?`, ${late} überfällig`:''}`}))+'.';
 }
 function todoView(){
   const t=todayISO(),list=S.todo.filter(x=>!x.kind&&x.date===todoDay),tk=x=>x.src==='gcal'?(x.time?'1'+x.time:'0'):'2',open=list.filter(x=>!x.done).sort((a,b)=>(tk(a)<tk(b)?-1:tk(a)>tk(b)?1:0)||(a.c||0)-(b.c||0)),done=list.filter(x=>x.done).sort((a,b)=>(a.done||0)-(b.done||0));
@@ -2306,7 +2382,7 @@ function settingsHead(){
 const Orb=(()=>{let cv,cx,raf=0,bokeh=[],rings=[],spokes=[],circ=[],listen=false,lvl=0,lvS=0,lastC=null,onCenter=null,W=0,H=0,dpr=1,last=0;
   let yaw=0,pitch=0,vy=0,vp=0,drag=null,nodes=null,hover=-1,zoom=null,P=[],NP=[];
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  const NODE_POS=[[0,.15,-1],[.95,.05,-.3],[-.95,.1,-.3],[.55,-.1,.83],[-.55,-.05,.83],[0,-.98,0]].map(v=>{const l=Math.hypot(...v);return v.map(x=>x/l)});
+  const NODE_POS=[[0,.15,-1],[.95,.05,-.3],[-.95,.1,-.3],[.55,-.1,.83],[-.55,-.05,.83],[0,-.98,0],[0,.92,.4]].map(v=>{const l=Math.hypot(...v);return v.map(x=>x/l)});
   function build(){const R=Math.random;bokeh=[];rings=[];spokes=[];circ=[];
     const NB=innerWidth<700?70:110;
     for(let i=0;i<NB;i++){const u=R()*2-1,a=R()*6.283,rr=.25+Math.pow(R(),.7)*1.45,r=Math.sqrt(1-u*u);bokeh.push([Math.cos(a)*r*rr,u*rr*.75,Math.sin(a)*r*rr,R(),.6+R()*2.6])}
@@ -3213,10 +3289,15 @@ const ASST_TOOLS=[
  {name:'create_event',description:'Trägt einen Termin in Google Kalender ein. Ohne start_time ganztägig. Ohne Endzeit 60 Minuten.',input_schema:{type:'object',required:['title','date'],properties:{title:{type:'string'},date:{type:'string',description:'YYYY-MM-DD'},start_time:{type:'string',description:'HH:MM'},end_time:{type:'string',description:'HH:MM'},duration_min:{type:'integer'},end_date:{type:'string',description:'YYYY-MM-DD für mehrtägige Termine'},all_day:{type:'boolean'},calendar:{type:'string',description:'Kalendername, z. B. „Uni Übungen“; leer = Standard-Kalender'},location:{type:'string'},note:{type:'string'}}}},
  {name:'update_event',description:'Ändert/verschiebt einen Termin. id und calendar_id aus list_events. Bei neuem Datum/Uhrzeit date + start_time (+ end_time oder duration_min) angeben.',input_schema:{type:'object',required:['id','calendar_id'],properties:{id:{type:'string'},calendar_id:{type:'string'},title:{type:'string'},date:{type:'string'},start_time:{type:'string'},end_time:{type:'string'},duration_min:{type:'integer'},end_date:{type:'string'},all_day:{type:'boolean'},location:{type:'string'},note:{type:'string'}}}},
  {name:'delete_event',description:'Löscht einen Termin. Nur nach ausdrücklicher Bestätigung durch den Nutzer.',input_schema:{type:'object',required:['id','calendar_id'],properties:{id:{type:'string'},calendar_id:{type:'string'}}}},
+ {name:'list_projects',description:'Alle Projekte mit Anzahl offener/erledigter Karten.',input_schema:{type:'object',properties:{include_archived:{type:'boolean'}}}},
+ {name:'add_project',description:'Legt ein neues Projekt (mit eigenem Kanban-Board) an.',input_schema:{type:'object',required:['name'],properties:{name:{type:'string'},description:{type:'string'}}}},
+ {name:'list_project_cards',description:'Karten des Kanban-Boards eines Projekts (Spalten offen, arbeit, fertig).',input_schema:{type:'object',required:['project'],properties:{project:{type:'string',description:'Name oder ID'},include_done:{type:'boolean'}}}},
+ {name:'add_project_card',description:'Legt eine Karte im Board eines Projekts an.',input_schema:{type:'object',required:['project','text'],properties:{project:{type:'string'},text:{type:'string'},label:{type:'string'},due:{type:'string',description:'YYYY-MM-DD'},col:{type:'string',enum:['offen','arbeit','fertig']},note:{type:'string'}}}},
+ {name:'update_project_card',description:'Ändert/verschiebt eine Projektkarte oder löscht sie (delete:true). id aus list_project_cards.',input_schema:{type:'object',required:['id'],properties:{id:{type:'string'},text:{type:'string'},label:{type:'string'},due:{type:'string'},col:{type:'string',enum:['offen','arbeit','fertig']},note:{type:'string'},delete:{type:'boolean'}}}},
  {name:'navigate',description:'Öffnet eine Ansicht der App auf dem Bildschirm des Nutzers. Nutze es immer, wenn er etwas sehen, öffnen, anzeigen oder hingehen möchte. Kombinierbar mit Suche, Kategorie- und Konto-Filter und der Overview (Diagramme).',
-  input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','finanzen_monat','finanzen_tag','finanzen_jahr','todos','uni','training','einstellungen','sync_daten']},
+  input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','finanzen_monat','finanzen_tag','finanzen_jahr','todos','uni','projekte','training','einstellungen','sync_daten']},
    month:{type:'string',description:'YYYY-MM'},day:{type:'string',description:'YYYY-MM-DD'},year:{type:'integer'},search:{type:'string',description:'Suchtext für die Buchungsliste; leer = Suche zurücksetzen'},
-   category:{type:'string',description:'Kategorie-Filter; leer = alle'},account:{type:'string',description:'Konto-Filter; leer = alle Konten'},overview:{type:'boolean',description:'Overview mit Diagrammen öffnen'}}}},
+   project:{type:'string',description:'bei view=projekte: Name des Projekts, dessen Board geöffnet wird'},category:{type:'string',description:'Kategorie-Filter; leer = alle'},account:{type:'string',description:'Konto-Filter; leer = alle Konten'},overview:{type:'boolean',description:'Overview mit Diagrammen öffnen'}}}},
  {name:'add_rule',description:'Legt eine Stichwort-Regel für künftige Importe an (Beschreibung enthält Stichwort → Kategorie).',
   input_schema:{type:'object',required:['keyword','category'],properties:{keyword:{type:'string'},category:{type:'string'}}}},
 ];
@@ -3240,6 +3321,16 @@ function asstRun(name,a){
   a=a||{};
   if(/^(list|create|update|delete)_event$/.test(name))return gcTool(name,a);
   if(name==='navigate')return navRun(a);
+  if(name==='list_projects')return {projekte:projects().filter(p=>a.include_archived||!p.done).map(p=>{const {open,done,late}=kbStat(projCtx(p));return {id:p.id,name:p.text,beschreibung:p.note||undefined,offen:open.length,erledigt:done,ueberfaellig:late||undefined,archiviert:!!p.done||undefined}})};
+  if(name==='add_project'){const nm=String(a.name||'').trim();if(!nm)return {error:'Name fehlt'};const n={id:uid(),kind:'proj',date:todayISO(),text:nm,note:a.description||'',done:0,c:Date.now(),ord:Date.now()};S.todo.push(n);save();if(view==='proj'||view==='hub')render();return {ok:true,id:n.id}}
+  if(name==='list_project_cards'){const p=projFind(a.project);if(!p)return {error:'Projekt nicht gefunden',projekte:projects().map(p=>p.text)};
+    return {projekt:p.text,karten:kbCards(projCtx(p)).filter(x=>a.include_done||x.col!=='fertig').sort(uniSort).map(x=>({id:x.id,text:x.text,label:x.fach||undefined,spalte:x.col||'offen',faellig:x.due||undefined,notiz:x.note||undefined}))}}
+  if(name==='add_project_card'){const p=projFind(a.project);if(!p)return {error:'Projekt nicht gefunden',projekte:projects().map(p=>p.text)};const txt=String(a.text||'').trim();if(!txt)return {error:'Text fehlt'};
+    const x=kbNew(projCtx(p),{text:txt,fach:a.label,due:a.due,col:a.col,note:a.note});if(view==='proj'||view==='hub')render();return {ok:true,id:x.id,projekt:p.text}}
+  if(name==='update_project_card'){const x=(S.todo||[]).find(v=>v.kind==='pcard'&&v.id===a.id);if(!x)return {error:'Karte nicht gefunden'};
+    if(a.delete){S.todo=S.todo.filter(v=>v.id!==x.id);save();if(view==='proj')render();return {ok:true,geloescht:x.text}}
+    if(typeof a.label==='string')x.fach=a.label;for(const k of ['text','due','note'])if(typeof a[k]==='string')x[k]=a[k];
+    if(a.col&&a.col!==x.col){x.col=a.col;x.ord=Date.now();x.done=a.col==='fertig'?Date.now():0}save();if(view==='proj')render();return {ok:true,text:x.text,spalte:x.col}}
   if(name==='list_uni'){const l=uniCards().filter(x=>(!a.fach||String(x.fach||'').toLowerCase()===a.fach.toLowerCase())&&(a.include_done||x.col!=='fertig')).sort(uniSort);
     return {heute:todayISO(),faecher:uniFaecher(),karten:l.map(x=>({id:x.id,text:x.text,fach:x.fach||undefined,spalte:x.col||'offen',faellig:x.due||undefined,notiz:x.note||undefined}))}}
   if(name==='add_uni'){const txt=String(a.text||'').trim();if(!txt)return {error:'Text fehlt'};const col=['offen','arbeit','fertig'].includes(a.col)?a.col:'offen';
@@ -3306,6 +3397,7 @@ function navRun(a){
   if(v==='start'){goHome();return {ok:true,view:'start'}}
   if(v==='todos'){todoDay=a.day&&/^\d{4}-\d\d-\d\d$/.test(a.day)?a.day:now;view='todo';render();scrollTo(0,0);return {ok:true,view:'todos',day:todoDay}}
   if(v==='training'){woSel=a.day&&/^\d{4}-\d\d-\d\d$/.test(a.day)?a.day:now;view='workout';render();scrollTo(0,0);return {ok:true,view:'training',day:woSel}}
+  if(v==='projekte'){const p=a.project?projFind(a.project):null;projSel=p?p.id:null;view='proj';render();scrollTo(0,0);return {ok:true,view:'projekte',projekt:p?p.text:undefined}}
   if(v==='uni'){if(typeof a.search==='string'&&a.search&&uniFaecher().includes(a.search))uniFach=a.search;view='uni';render();scrollTo(0,0);return {ok:true,view:'uni'}}
   if(v==='einstellungen'){view='settings';render();scrollTo(0,0);return {ok:true}}
   if(v==='sync_daten'){openData();return {ok:true}}
@@ -3320,7 +3412,7 @@ function navRun(a){
 function asstSystem(){
   const dates=S.tx.map(t=>t.date).sort();
   const voiceRule=asst.voice?'\n\nWICHTIG – Sprachgespräch: Deine Antwort wird vorgelesen. Antworte natürlich gesprochen in 1–3 kurzen Sätzen, ohne Markdown, Listen, Tabellen, Emojis oder Links.':'';
-  return `Du bist Cortana, der persönliche Assistent des Nutzers (Finanzen, ToDos und Termine; Deutsch, Euro). Du verwaltest seine Buchungen und ToDos mit den Werkzeugen. Heute ist ${new Date(todayISO()+'T12:00').toLocaleDateString('de-DE',{weekday:'long'})}, ${todayISO()}; in der App ist gerade ${view==='hub'?'die Startseite':view==='uni'?'das Uni-Board':view==='todo'?'die ToDo-Ansicht ('+todoDay+')':view==='workout'?'das Training ('+woSel+')':view==='settings'?'die Einstellungen':view==='year'?'das Jahr '+curYear:view==='day'?'der Tag '+curDay:'der Monat '+curMonth} geöffnet${filter.acc!=='*'?` (Konto-Filter: ${filter.acc||NO_ACC})`:''}.
+  return `Du bist Cortana, der persönliche Assistent des Nutzers (Finanzen, ToDos und Termine; Deutsch, Euro). Du verwaltest seine Buchungen und ToDos mit den Werkzeugen. Heute ist ${new Date(todayISO()+'T12:00').toLocaleDateString('de-DE',{weekday:'long'})}, ${todayISO()}; in der App ist gerade ${view==='hub'?'die Startseite':view==='uni'?'das Uni-Board':view==='proj'?(projSel&&projects().find(x=>x.id===projSel)?'das Board des Projekts '+projects().find(x=>x.id===projSel).text:'die Projektübersicht'):view==='todo'?'die ToDo-Ansicht ('+todoDay+')':view==='workout'?'das Training ('+woSel+')':view==='settings'?'die Einstellungen':view==='year'?'das Jahr '+curYear:view==='day'?'der Tag '+curDay:'der Monat '+curMonth} geöffnet${filter.acc!=='*'?` (Konto-Filter: ${filter.acc||NO_ACC})`:''}.
 Es gibt ${S.tx.length} Buchungen${dates.length?` von ${dates[0]} bis ${dates[dates.length-1]}`:''}.
 Ausgaben-Kategorien: ${S.cats.filter(c=>catType(c)===EXP).map(c=>c.name).join(', ')}.
 Einnahmen-Kategorien: ${S.cats.filter(c=>catType(c)===INC).map(c=>c.name).join(', ')}.
@@ -3334,6 +3426,7 @@ Regeln für dich:
 - Soll etwas vorgelesen werden („lies vor“, „was steht da“, „lies mir die Buchungen vor“), nutze read_screen (ggf. nach navigate) und fasse in natürlicher Sprache zusammen; Beträge gerundet in Euro, keine Listen mit mehr als 6 Einträgen ohne Nachfrage.
 - Fragen zum Training beantwortest du mit list_workouts.
 - Termine im Google Kalender: list_events, create_event, update_event, delete_event${gcReady()?` (Kalender: ${(gcCfg().cals||[]).map(c=>c.name).join(', ')}; Standard: ${(gcCalByName()||{}).name||'Hauptkalender'})`:' – noch nicht verbunden, dann auf Sync & Daten → Google Kalender verweisen'}. Relative Angaben („morgen“, „Donnerstag“) selbst in Daten umrechnen. Vor dem Eintragen nicht nachfragen, wenn Titel und Zeit klar sind; danach kurz bestätigen (Tag, Uhrzeit, Kalender). Löschen nur nach ausdrücklichem Ja. Prüfe bei neuen Terminen mit Uhrzeit kurz mit list_events auf Überschneidungen und erwähne sie.
+- Projekte (jedes mit eigenem Kanban-Board: Offen, In Arbeit, Erledigt): list_projects, add_project, list_project_cards, add_project_card, update_project_card.
 - Das Uni-Kanban-Board (Spalten Offen, In Arbeit, Erledigt; Karten mit Fach und Fälligkeit) liest du mit list_uni und änderst es mit add_uni und update_uni.
 - Fragen zu ToDos, Aufgaben, Terminen oder „was steht an“ beantwortest du mit list_todos; abhaken mit set_todo_done, neue mit add_todo. Beim Vorlesen: Termine mit Uhrzeit zuerst, kurz und natürlich.
 - Will der Nutzer etwas sehen oder öffnen (Monat, Tag, Jahr, Overview, ToDos, Training, Einstellungen, eine Suche oder Kategorie), nutze navigate und bestätige danach in einem kurzen Satz, was jetzt zu sehen ist.
@@ -3356,7 +3449,7 @@ async function asstCall(){
   if(!res.ok)throw await aiError(res);
   const j=await res.json();aiCostAdd(model,j.usage);return j;
 }
-const TOOL_LABEL={list_events:'liest Kalender',create_event:'trägt Termin ein',update_event:'verschiebt Termin',delete_event:'löscht Termin',navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
+const TOOL_LABEL={list_projects:'liest Projekte',add_project:'neues Projekt',list_project_cards:'liest Projekt-Board',add_project_card:'neue Projektkarte',update_project_card:'ändert Projektkarte',list_events:'liest Kalender',create_event:'trägt Termin ein',update_event:'verschiebt Termin',delete_event:'löscht Termin',navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
 async function asstSend(text){
   if(asst.busy||!text.trim())return;
   if(!aiKey()){asstAdd('bot','Für den Assistenten brauche ich deinen Claude-API-Schlüssel – trag ihn unter **Sync & Daten → Claude** ein.');return}
@@ -4052,6 +4145,7 @@ async function checkUpdate(){
 /* ============ Start ============ */
 $('#btnSettings').onclick=()=>{view=view==='settings'?period:'settings';render();scrollTo(0,0)};
 $('#btnWorkout').onclick=()=>{if(view!=='workout')woSel=todayISO();view=view==='workout'?period:'workout';render();scrollTo(0,0)};
+$('#btnProj').onclick=()=>{if(view==='proj'&&projSel){projSel=null;render();return}view=view==='proj'?period:'proj';render();scrollTo(0,0)};
 $('#btnUni').onclick=()=>{view=view==='uni'?period:'uni';render();scrollTo(0,0)};
 $('#btnTodo').onclick=()=>{if(view!=='todo')todoDay=todayISO();view=view==='todo'?period:'todo';render();scrollTo(0,0)};
 $('#btnFinance').onclick=()=>{view=period;render();scrollTo(0,0)};
