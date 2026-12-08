@@ -631,7 +631,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-07.12';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1155,9 +1155,35 @@ async function convHandle(t){
    und „Neues ToDo …“ / „Notier …“. Alles andere geht als Frage an den Assistenten (falls ein Claude-Schlüssel da ist). */
 let vnRec=null;
 const VMONTHS=['januar','februar','märz','april','mai','juni','juli','august','september','oktober','november','dezember'];
+/* ToDos vorlesen: kurze, sprechbare Zusammenfassung eines Tages (Kalendertermine mit Uhrzeit zuerst) */
+function todoList(day,inclDone){const tk=x=>x.src==='gcal'?(x.time?'1'+x.time:'0'):'2';
+  return (S.todo||[]).filter(x=>!x.kind&&x.date===day&&(inclDone||!x.done)).sort((a,b)=>(tk(a)<tk(b)?-1:tk(a)>tk(b)?1:0)||(a.c||0)-(b.c||0))}
+function todoSpeech(day){
+  const t=todayISO(),all=(S.todo||[]).filter(x=>!x.kind&&x.date===day),open=todoList(day),done=all.filter(x=>x.done).length;
+  const when=day===t?'Heute':day===shiftDay(t,1)?'Morgen':day===shiftDay(t,2)?'Übermorgen':day===shiftDay(t,-1)?'Gestern':'Am '+new Date(day+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
+  const item=x=>(x.time?`um ${x.time.replace(/^0/,'').replace(':00','')} Uhr `:'')+x.text;
+  const join=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' und '+a[a.length-1];
+  let out;
+  if(!all.length)out=`${when} steht nichts an.`;
+  else if(!open.length)out=`${when} ist alles erledigt – ${done===1?'ein ToDo':done+' ToDos'} abgehakt.`;
+  else{const shown=open.slice(0,8).map(item),rest=open.length-shown.length;
+    const n=open.length,one=n===1;
+    out=`${when} ${day>t?(one?'steht eine Sache an':'stehen '+n+' Sachen an'):day<t?(one?'ist eine Sache offen geblieben':'sind '+n+' Sachen offen geblieben'):(one?'ist noch eine Sache offen':'sind noch '+n+' Sachen offen')}: ${join(shown)}${rest?` – und ${rest} weitere`:''}.`+(done?` ${done===1?'Eine ist':done+' sind'} schon erledigt.`:'')}
+  if(day===t){const old=(S.todo||[]).filter(x=>!x.kind&&x.src!=='gcal'&&!x.done&&x.date<t).length;if(old)out+=` Von früheren Tagen ${old===1?'ist noch eins':'sind noch '+old} offen.`}
+  return out;
+}
+function voiceDay(t,now){
+  if(/übermorgen/.test(t))return shiftDay(now,2);if(/\bmorgen\b/.test(t))return shiftDay(now,1);if(/gestern/.test(t))return shiftDay(now,-1);
+  const wd=['sonntag','montag','dienstag','mittwoch','donnerstag','freitag','samstag'],m=t.match(new RegExp('\\b('+wd.join('|')+')\\b'));
+  if(m){const cur=new Date(now+'T12:00').getDay();let d=(wd.indexOf(m[1])-cur+7)%7;if(d===0&&/nächste/.test(t))d=7;return shiftDay(now,d)}
+  return now;
+}
 function voiceCommand(raw,conversational){
   const t=raw.toLowerCase().replace(/[.!?,]/g,' ').replace(/\s+/g,' ').trim(),now=todayISO(),say=m=>{if(!conversational)toast('Cortana: '+m);return m};
   const go=v=>{view=v;render();scrollTo(0,0)};
+  /* ToDos vorlesen */
+  if(/^(was (steht|liegt|habe ich|hab ich|muss ich|ist)\b.*\b(an|vor|zu tun|erledigen|offen|geplant|termine?)\b|lies\b.*\b(todos?|to-dos?|aufgaben|termine)|(meine |die )?(todos?|to-dos?|aufgaben|termine)( für| von)? ?(heute|morgen|übermorgen|gestern|am \w+|\w+tag|mittwoch)?( vor(lesen)?)?$|was ist (heute |morgen )?noch offen|wie sieht (mein|der) tag aus|was gibt'?s heute)/.test(t)){
+    todoDay=voiceDay(t,now);go('todo');return todoSpeech(todoDay)}
   /* neues ToDo */
   const m=t.match(/^(?:neues |ein )?(?:todo|to-do|to do|aufgabe)(?: hinzufügen| anlegen| eintragen)? (.+)$/)||t.match(/^(?:notier(?:e)?|merk dir|erinnere mich(?: an| daran)?|schreib auf)(?: dass)? (.+)$/);
   if(m&&!/^(öffnen|anzeigen|zeigen|ansehen)$/.test(m[1])){
@@ -1196,7 +1222,7 @@ function voiceCommand(raw,conversational){
   if(/einstellung/.test(t)){go('settings');return say('Einstellungen')}
   if(/assistent|frage/.test(t)&&t.split(' ').length<=2){asstOpen();return say('Der Assistent ist offen.')}
   if(/training|workout|gym|fitness|muskel/.test(t)){woSel=/gestern/.test(t)?shiftDay(now,-1):now;go('workout');return say('Training')}
-  if(/todo|to-do|to do|aufgabe|erledig|termin/.test(t)){todoDay=/übermorgen/.test(t)?shiftDay(now,2):/morgen/.test(t)?shiftDay(now,1):/gestern/.test(t)?shiftDay(now,-1):now;go('todo');return say('ToDos · '+tdLabel(todoDay))}
+  if(/todo|to-do|to do|aufgabe|erledig|termin/.test(t)){todoDay=voiceDay(t,now);go('todo');return conversational?todoSpeech(todoDay):say('ToDos · '+tdLabel(todoDay))}
   const mi=VMONTHS.findIndex(x=>t.includes(x)),y=(t.match(/\b(20\d\d)\b/)||[])[1];
   if(mi>=0||/finanz|geld|konto|ausgab|einnahm|saldo|budget|buchung|übersicht|overview|diagramm|monat|jahr/.test(t)){
     if(/jahr/.test(t)&&mi<0){curMonth=(y||now.slice(0,4))+'-01';view='month';setPeriod('year');say('Finanzen · Jahr '+curYear)}
@@ -2938,6 +2964,10 @@ const ASST_TOOLS=[
    date:{type:'string'},description:{type:'string'},amount:{type:'number',description:'Ausgaben negativ, Einnahmen positiv'},category:{type:'string'},account:{type:'string'},note:{type:'string'}}}},
  {name:'summarize',description:'Summen gruppiert nach Kategorie, Monat oder Konto. Umbuchungen sind ausgeschlossen. Filter wie bei find_transactions.',
   input_schema:{type:'object',required:['group_by'],properties:{group_by:{type:'string',enum:['category','month','account']},from:{type:'string'},to:{type:'string'},account:{type:'string'},type:{type:'string',enum:['expense','income']},text:{type:'string'}}}},
+ {name:'list_todos',description:'Liest die ToDos und Kalendertermine des Nutzers (aus der ToDo-Ansicht) für einen Zeitraum. Termine aus Google Kalender haben src=gcal und ggf. eine Uhrzeit. Ohne Angabe: heute plus alles Überfällige.',
+  input_schema:{type:'object',properties:{from:{type:'string',description:'YYYY-MM-DD'},to:{type:'string',description:'YYYY-MM-DD, einschließlich'},include_done:{type:'boolean'},search:{type:'string'}}}},
+ {name:'add_todo',description:'Legt ein neues ToDo an.',input_schema:{type:'object',required:['text'],properties:{text:{type:'string'},date:{type:'string',description:'YYYY-MM-DD, Standard heute'}}}},
+ {name:'set_todo_done',description:'Hakt ein ToDo ab (oder öffnet es wieder). id aus list_todos.',input_schema:{type:'object',required:['id'],properties:{id:{type:'string'},done:{type:'boolean'}}}},
  {name:'navigate',description:'Öffnet eine Ansicht der App auf dem Bildschirm des Nutzers. Nutze es immer, wenn er etwas sehen, öffnen, anzeigen oder hingehen möchte. Kombinierbar mit Suche, Kategorie- und Konto-Filter und der Overview (Diagramme).',
   input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','finanzen_monat','finanzen_tag','finanzen_jahr','todos','training','einstellungen','sync_daten']},
    month:{type:'string',description:'YYYY-MM'},day:{type:'string',description:'YYYY-MM-DD'},year:{type:'integer'},search:{type:'string',description:'Suchtext für die Buchungsliste; leer = Suche zurücksetzen'},
@@ -2964,6 +2994,13 @@ function asstCatErr(cat,amount){if(cat===''||cat==null)return '';return S.cats.s
 function asstRun(name,a){
   a=a||{};
   if(name==='navigate')return navRun(a);
+  if(name==='list_todos'){const t=todayISO(),f=a.from||t,to=a.to||f,q=(a.search||'').toLowerCase();
+    const l=(S.todo||[]).filter(x=>!x.kind&&((x.date>=f&&x.date<=to)||(!a.from&&!a.to&&x.src!=='gcal'&&!x.done&&x.date<t))&&(a.include_done||!x.done)&&(!q||x.text.toLowerCase().includes(q)))
+      .sort((x,y)=>x.date.localeCompare(y.date)||String(x.time||'99').localeCompare(String(y.time||'99'))||(x.c||0)-(y.c||0));
+    return {heute:t,anzahl:l.length,todos:l.slice(0,80).map(x=>({id:x.id,datum:x.date,text:x.text,uhrzeit:x.time||undefined,kalender:x.src==='gcal'?(x.cal||'Kalender'):undefined,erledigt:!!x.done,ueberfaellig:!x.done&&x.date<t||undefined}))}}
+  if(name==='add_todo'){const d=/^\d{4}-\d\d-\d\d$/.test(a.date||'')?a.date:todayISO(),txt=String(a.text||'').trim();if(!txt)return {error:'Text fehlt'};
+    const x={id:uid(),date:d,text:txt.charAt(0).toUpperCase()+txt.slice(1),done:0,c:Date.now()};S.todo.push(x);save();if(view==='todo'||view==='hub')render();return {ok:true,id:x.id,datum:d}}
+  if(name==='set_todo_done'){const x=(S.todo||[]).find(v=>v.id===a.id);if(!x)return {error:'ToDo nicht gefunden'};x.done=a.done===false?0:Date.now();save();if(view==='todo'||view==='hub')render();return {ok:true,text:x.text,erledigt:!!x.done}}
   if(name==='find_transactions'){const l=asstFilter(a),lim=Math.min(80,a.limit||25);return {count:l.length,sum:round2(l.reduce((x,t)=>x+t.amount,0)),transactions:l.slice(0,lim).map(compactTx),...(l.length>lim?{note:`nur die ersten ${lim} von ${l.length}`}:{})}}
   if(name==='summarize'){
     const l=asstFilter(a).filter(t=>!isXfer(t)),g={};
@@ -3025,7 +3062,7 @@ function navRun(a){
 function asstSystem(){
   const dates=S.tx.map(t=>t.date).sort();
   const voiceRule=asst.voice?'\n\nWICHTIG – Sprachgespräch: Deine Antwort wird vorgelesen. Antworte natürlich gesprochen in 1–3 kurzen Sätzen, ohne Markdown, Listen, Tabellen, Emojis oder Links.':'';
-  return `Du bist Cortana, der persönliche Assistent des Nutzers (zuerst für seine Finanzen) (Deutsch, Euro). Du verwaltest seine Buchungen mit den Werkzeugen. Heute ist ${new Date().toISOString().slice(0,10)}; in der App ist gerade ${view==='hub'?'die Startseite':view==='todo'?'die ToDo-Ansicht ('+todoDay+')':view==='workout'?'das Training ('+woSel+')':view==='settings'?'die Einstellungen':view==='year'?'das Jahr '+curYear:view==='day'?'der Tag '+curDay:'der Monat '+curMonth} geöffnet${filter.acc!=='*'?` (Konto-Filter: ${filter.acc||NO_ACC})`:''}.
+  return `Du bist Cortana, der persönliche Assistent des Nutzers (Finanzen, ToDos und Termine; Deutsch, Euro). Du verwaltest seine Buchungen und ToDos mit den Werkzeugen. Heute ist ${new Date(todayISO()+'T12:00').toLocaleDateString('de-DE',{weekday:'long'})}, ${todayISO()}; in der App ist gerade ${view==='hub'?'die Startseite':view==='todo'?'die ToDo-Ansicht ('+todoDay+')':view==='workout'?'das Training ('+woSel+')':view==='settings'?'die Einstellungen':view==='year'?'das Jahr '+curYear:view==='day'?'der Tag '+curDay:'der Monat '+curMonth} geöffnet${filter.acc!=='*'?` (Konto-Filter: ${filter.acc||NO_ACC})`:''}.
 Es gibt ${S.tx.length} Buchungen${dates.length?` von ${dates[0]} bis ${dates[dates.length-1]}`:''}.
 Ausgaben-Kategorien: ${S.cats.filter(c=>catType(c)===EXP).map(c=>c.name).join(', ')}.
 Einnahmen-Kategorien: ${S.cats.filter(c=>catType(c)===INC).map(c=>c.name).join(', ')}.
@@ -3036,6 +3073,7 @@ Regeln für dich:
 - Ausgaben haben negative, Einnahmen positive Beträge. Ausgaben bekommen nur Ausgaben-, Einnahmen nur Einnahmen-Kategorien.
 - Ist unklar, welche Buchungen gemeint sind, oder träfe eine Änderung/Löschung unerwartet viele (mehr als 15), frage kurz nach, statt zu raten – außer der Nutzer hat es eindeutig so verlangt.
 - Für Fragen zu Summen nutze summarize.
+- Fragen zu ToDos, Aufgaben, Terminen oder „was steht an“ beantwortest du mit list_todos; abhaken mit set_todo_done, neue mit add_todo. Beim Vorlesen: Termine mit Uhrzeit zuerst, kurz und natürlich.
 - Will der Nutzer etwas sehen oder öffnen (Monat, Tag, Jahr, Overview, ToDos, Training, Einstellungen, eine Suche oder Kategorie), nutze navigate und bestätige danach in einem kurzen Satz, was jetzt zu sehen ist.
 - Antworte kurz auf Deutsch: was du gefunden bzw. geändert hast (Anzahl, wichtigste Beispiele mit Datum und Betrag). Kein Markdown außer **fett** und Listen mit „- “.${voiceRule}`;
 }
@@ -3056,7 +3094,7 @@ async function asstCall(){
   if(!res.ok)throw await aiError(res);
   const j=await res.json();aiCostAdd(model,j.usage);return j;
 }
-const TOOL_LABEL={navigate:'öffnet',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
+const TOOL_LABEL={navigate:'öffnet',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
 async function asstSend(text){
   if(asst.busy||!text.trim())return;
   if(!aiKey()){asstAdd('bot','Für den Assistenten brauche ich deinen Claude-API-Schlüssel – trag ihn unter **Sync & Daten → Claude** ein.');return}
