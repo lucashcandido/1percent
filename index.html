@@ -640,6 +640,7 @@ body.wake-on .hubhint{color:#7fb0ff}
   header .icon-btn{width:35px!important;height:38px!important;min-width:0!important;padding:0!important;margin:0!important}
   header .icon-btn svg{width:20px!important;height:20px!important}header .icon-btn .dollar{font-size:19px!important}
   header #syncBtn{flex:0 0 auto;margin:0 4px 0 6px!important}header h1{flex:1 1 auto!important;min-width:0}}
+.gcsteps{padding-left:20px;line-height:1.55}.gcsteps li{margin:6px 0}.gcsteps button{width:auto;display:inline-block;margin-right:6px}
 </style>
 
 </head>
@@ -660,7 +661,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.5';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.6';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -902,6 +903,74 @@ let sharedSig='';
 function sharedCatchUp(){const k=JSON.stringify(S.shared||[])+'|'+S.tx.length+'|'+S.su;if(k===sharedSig)return;sharedSig=k;if(applyShared())save()}
 let lastToday=todayISO();
 function followToday(){const t=todayISO();if(t===lastToday)return;if(woSel===lastToday)woSel=t;if(todoDay===lastToday)todoDay=t;if(view==='day'&&curDay===lastToday)curDay=t;lastToday=t}
+/* ============ Google Kalender: Termine eintragen, ändern, löschen – über ein kleines Google-Apps-Script
+   unter Lucas' eigenem Google-Konto (Vorlage: tools/cortana-kalender.gs). Kein Google-Cloud-Projekt nötig. ============ */
+const GC_SCRIPT="/* Cortana ↔ Google Kalender (Google Apps Script, läuft unter deinem Google-Konto).\n   Einrichten: script.google.com → Neues Projekt → diesen Code einfügen → Speichern →\n   Bereitstellen → Neue Bereitstellung → Typ „Web-App“ → Ausführen als „Ich“, Zugriff „Jeder“ → Bereitstellen →\n   Zugriff autorisieren → die Web-App-URL in Cortana eintragen.\n   Nur Anfragen mit dem richtigen Schlüssel werden ausgeführt. */\nconst KEY = '%KEY%';\n\nfunction doPost(e) {\n  let r;\n  try {\n    const q = JSON.parse((e && e.postData && e.postData.contents) || '{}');\n    if (!KEY || KEY.indexOf('%') === 0 || q.key !== KEY) throw new Error('Falscher Schlüssel');\n    r = handle_(q);\n  } catch (err) { r = { error: String((err && err.message) || err) }; }\n  return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);\n}\nfunction doGet() { return ContentService.createTextOutput('Cortana-Kalender läuft.'); }\n\nfunction cal_(id) {\n  const c = id ? CalendarApp.getCalendarById(id) : CalendarApp.getDefaultCalendar();\n  if (!c) throw new Error('Kalender nicht gefunden');\n  return c;\n}\nfunction when_(s, tz) { // 'YYYY-MM-DD' oder 'YYYY-MM-DDTHH:MM' in der Zeitzone des Nutzers\n  return s.length > 10 ? Utilities.parseDate(s.slice(0, 16), tz, \"yyyy-MM-dd'T'HH:mm\") : Utilities.parseDate(s, tz, 'yyyy-MM-dd');\n}\nfunction fmt_(d, tz, allDay) { return Utilities.formatDate(d, tz, allDay ? 'yyyy-MM-dd' : \"yyyy-MM-dd'T'HH:mm\"); }\nfunction ev_(e, c, tz) {\n  const ad = e.isAllDayEvent();\n  return { id: e.getId(), cal: c.getId(), calName: c.getName(), title: e.getTitle(), allDay: ad,\n    start: fmt_(e.getStartTime(), tz, ad), end: fmt_(e.getEndTime(), tz, ad),\n    location: e.getLocation() || undefined, description: (e.getDescription() || '').slice(0, 300) || undefined };\n}\nfunction handle_(q) {\n  const tz = q.tz || Session.getScriptTimeZone();\n  const def = CalendarApp.getDefaultCalendar().getId();\n  switch (q.action) {\n    case 'ping': return { ok: true, tz: tz, konto: def };\n    case 'calendars':\n      return { calendars: CalendarApp.getAllCalendars().map(c => ({ id: c.getId(), name: c.getName(), own: c.isOwnedByMe(), primary: c.getId() === def })) };\n    case 'list': {\n      const from = when_(q.from, tz), to = when_(q.to, tz);\n      const cals = q.cals && q.cals.length ? q.cals.map(cal_) : CalendarApp.getAllCalendars().filter(c => !c.isHidden());\n      const out = [];\n      cals.forEach(c => c.getEvents(from, to).forEach(e => out.push(ev_(e, c, tz))));\n      out.sort((a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0);\n      return { events: out.slice(0, 250) };\n    }\n    case 'create': {\n      const c = cal_(q.cal), o = {};\n      if (q.location) o.location = q.location;\n      if (q.description) o.description = q.description;\n      let e;\n      if (q.allDay) {\n        const s = when_(q.start.slice(0, 10), tz);\n        e = q.end && q.end.slice(0, 10) > q.start.slice(0, 10) ? c.createAllDayEvent(q.title, s, when_(q.end.slice(0, 10), tz), o) : c.createAllDayEvent(q.title, s, o);\n      } else e = c.createEvent(q.title, when_(q.start, tz), when_(q.end, tz), o);\n      return { ok: true, event: ev_(e, c, tz) };\n    }\n    case 'update': {\n      const c = cal_(q.cal), e = c.getEventById(q.id);\n      if (!e) throw new Error('Termin nicht gefunden');\n      if (q.title) e.setTitle(q.title);\n      if (q.location !== undefined) e.setLocation(q.location);\n      if (q.description !== undefined) e.setDescription(q.description);\n      if (q.start) {\n        if (q.allDay) e.setAllDayDates(when_(q.start.slice(0, 10), tz), when_((q.end || q.start).slice(0, 10), tz));\n        else e.setTime(when_(q.start, tz), when_(q.end, tz));\n      }\n      return { ok: true, event: ev_(e, c, tz) };\n    }\n    case 'delete': {\n      const c = cal_(q.cal), e = c.getEventById(q.id);\n      if (!e) throw new Error('Termin nicht gefunden');\n      const info = ev_(e, c, tz); e.deleteEvent();\n      return { ok: true, deleted: info };\n    }\n  }\n  throw new Error('Unbekannte Aktion');\n}\n";
+const gcCfg=()=>(S.ai&&S.ai.gc)||{};
+const setGc=o=>{S.ai={...(S.ai||{}),gc:{...gcCfg(),...o}};save()};
+const gcReady=()=>!!(gcCfg().url&&gcCfg().key);
+const TZ=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Berlin'}catch(e){return 'Europe/Berlin'}})();
+async function gcCall(action,q,cfg){
+  const g=cfg||gcCfg();if(!g.url||!g.key)throw new Error('Google Kalender ist noch nicht verbunden');
+  let r;try{r=await fetch(g.url,{method:'POST',body:JSON.stringify({...q,action,key:g.key,tz:TZ})})}catch(e){throw new Error('Kalender-Skript nicht erreichbar – stimmt die Web-App-URL und ist „Zugriff: Jeder“ eingestellt?')}
+  const txt=await r.text();let j;try{j=JSON.parse(txt)}catch(e){throw new Error(/<html|<!DOCTYPE/i.test(txt)?'Das Skript antwortet nicht als Web-App – bitte „Zugriff: Jeder“ und „Ausführen als: Ich“ prüfen':'Unerwartete Antwort vom Kalender')}
+  if(j.error)throw new Error(j.error);return j;
+}
+const gcCalByName=n=>{const cs=gcCfg().cals||[];if(!n)return cs.find(c=>c.id===gcCfg().cal)||cs.find(c=>c.primary)||null;
+  const l=String(n).toLowerCase();return cs.find(c=>c.id===n)||cs.find(c=>c.name.toLowerCase()===l)||cs.find(c=>c.name.toLowerCase().includes(l))||null};
+async function gcTid(uid,day){const h=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(uid+'|'+day));return 'g'+[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,12)}
+/* gleich in den ToDos zeigen (gleiche ID wie der Kalender-Abgleich, daher keine Doppelten) */
+async function gcMirror(ev,remove){try{const day=ev.start.slice(0,10),id=await gcTid(ev.id,day);
+  if(remove){S.todo=S.todo.filter(x=>x.id!==id)}
+  else{const time=ev.allDay?'':ev.start.slice(11,16),x=S.todo.find(v=>v.id===id),o={date:day,text:ev.title,src:'gcal',time,cal:ev.calName};
+    if(x)Object.assign(x,o);else S.todo.push({id,done:0,c:Date.now(),...o})}
+  save();if(view==='todo'||view==='hub')render()}catch(e){console.warn(e)}}
+function gcEvOut(e){const d=new Date(e.start.slice(0,10)+'T12:00');return {id:e.id,kalender:e.calName,kalender_id:e.cal,titel:e.title,tag:d.toLocaleDateString('de-DE',{weekday:'short'})+' '+e.start.slice(0,10),
+  von:e.allDay?'ganztägig':e.start.slice(11,16),bis:e.allDay?(e.end>e.start.slice(0,10)?'bis '+e.end:undefined):e.end.slice(11,16),ort:e.location,notiz:e.description}}
+async function gcTool(name,a){
+  if(!gcReady())return {error:'Google Kalender ist nicht verbunden. Einrichten unter Sync & Daten → Google Kalender.'};
+  const addMin=(t,m)=>{const d=new Date(t+':00');d.setMinutes(d.getMinutes()+m);return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+'T'+pad2(d.getHours())+':'+pad2(d.getMinutes())};
+  if(name==='list_events'){const t=todayISO(),f=a.from||t,to=shiftDay(a.to||f,1);const c=a.calendar?gcCalByName(a.calendar):null;
+    const j=await gcCall('list',{from:f,to,cals:c?[c.id]:undefined});return {anzahl:j.events.length,termine:j.events.map(gcEvOut)}}
+  if(name==='create_event'){if(!a.title||!a.date)return {error:'Titel und Datum nötig'};const c=gcCalByName(a.calendar);if(a.calendar&&!c)return {error:'Kalender „'+a.calendar+'“ nicht gefunden',kalender:(gcCfg().cals||[]).map(c=>c.name)};
+    const allDay=a.all_day||!a.start_time;let q;
+    if(allDay)q={allDay:true,start:a.date,end:a.end_date?shiftDay(a.end_date,1):''};
+    else{const st=a.date+'T'+a.start_time.slice(0,5);q={start:st,end:a.end_time?(a.end_date||a.date)+'T'+a.end_time.slice(0,5):addMin(st,+a.duration_min||60)}}
+    const j=await gcCall('create',{...q,title:a.title,cal:c?c.id:undefined,location:a.location||'',description:a.note||''});gcMirror(j.event);return {ok:true,termin:gcEvOut(j.event)}}
+  if(name==='update_event'){if(!a.id)return {error:'id fehlt'};const q={id:a.id,cal:a.calendar_id,title:a.title,location:a.location,description:a.note};
+    if(a.date){const allDay=a.all_day||!a.start_time;if(allDay){q.allDay=true;q.start=a.date;q.end=shiftDay(a.end_date||a.date,1)}else{q.start=a.date+'T'+a.start_time.slice(0,5);q.end=a.end_time?(a.end_date||a.date)+'T'+a.end_time.slice(0,5):addMin(q.start,+a.duration_min||60)}}
+    const old=a.date?await gcCall('list',{from:shiftDay(todayISO(),-60),to:shiftDay(todayISO(),400),cals:a.calendar_id?[a.calendar_id]:undefined}).then(j=>j.events.find(e=>e.id===a.id)).catch(()=>null):null;
+    const j=await gcCall('update',q);if(old&&old.start.slice(0,10)!==j.event.start.slice(0,10))gcMirror(old,true);gcMirror(j.event);return {ok:true,termin:gcEvOut(j.event)}}
+  if(name==='delete_event'){if(!a.id)return {error:'id fehlt'};const j=await gcCall('delete',{id:a.id,cal:a.calendar_id});gcMirror(j.deleted,true);return {ok:true,geloescht:gcEvOut(j.deleted)}}
+}
+function gcSection(){const g=gcCfg();return `<h4>Google Kalender – Termine eintragen</h4>
+  <p class="muted">Damit Cortana Termine in deinen Google Kalender eintragen, verschieben und löschen kann, legst du einmalig ein kleines Skript unter deinem Google-Konto an (ca. 3 Minuten). Es läuft bei Google unter deinem Konto und führt nur Anfragen mit deinem persönlichen Schlüssel aus.</p>
+  ${gcReady()?`<p>✓ Verbunden${(g.cals||[]).length?` · ${(g.cals||[]).length} Kalender`:''}</p>
+    <div class="row"><div class="field grow"><label for="gc_cal">Standard-Kalender für neue Termine</label><select id="gc_cal">${(g.cals||[]).map(c=>`<option value="${esc(c.id)}" ${c.id===(g.cal||(g.cals.find(x=>x.primary)||{}).id)?'selected':''}>${esc(c.name)}${c.primary?' (Hauptkalender)':''}</option>`).join('')}</select></div></div>
+    <div class="row" style="margin-top:8px"><button id="gc_reload" type="button">Kalender neu laden</button><button id="gc_del" type="button">Trennen</button></div>`
+  :`<ol class="muted gcsteps">
+    <li><button id="gc_copy" type="button" class="primary">Skript-Code kopieren</button> (enthält deinen persönlichen Schlüssel)</li>
+    <li>Öffne <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com → Neues Projekt</a> mit deinem Konto <b>lucashcandido23@gmail.com</b>, lösche den Beispielcode und füge den kopierten Code ein. Speichern (⌘ + S).</li>
+    <li>Oben rechts <b>Bereitstellen → Neue Bereitstellung</b> → Zahnrad → <b>Web-App</b>. „Ausführen als“: <b>Ich</b>, „Zugriff“: <b>Jeder</b> → Bereitstellen.</li>
+    <li><b>Zugriff autorisieren</b> → dein Konto wählen. Google warnt „App nicht überprüft“, weil es dein eigenes Skript ist: <b>Erweitert → Zu … (unsicher) wechseln → Zulassen</b>.</li>
+    <li>Die <b>Web-App-URL</b> (endet auf <code>/exec</code>) kopieren und hier einfügen:</li></ol>
+    <div class="row"><input id="gc_url" class="grow" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(g.url||'')}"><button id="gc_save" class="primary" type="button">Verbinden</button></div>`}
+  <div id="gc_msg" class="muted" style="margin:8px 0"></div>`}
+function bindGcal(){const m=$('#gc_msg');if(!m)return;
+  const loadCals=async(cfg)=>{const j=await gcCall('calendars',{},cfg);const cals=j.calendars.sort((a,b)=>(b.primary-a.primary)||(b.own-a.own)||a.name.localeCompare(b.name,'de'));return cals};
+  if($('#gc_copy'))$('#gc_copy').onclick=async()=>{let k=gcCfg().key;if(!k){const b=new Uint8Array(24);crypto.getRandomValues(b);k=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');setGc({key:k})}
+    const code=GC_SCRIPT.replace('%KEY%',k);try{await navigator.clipboard.writeText(code);m.textContent='✓ Code kopiert – jetzt bei script.google.com einfügen.'}
+    catch(e){modal(`<h3>Skript-Code</h3><p class="muted">Alles markieren und kopieren:</p><textarea style="width:100%;height:50vh;font:12px ui-monospace,monospace" readonly>${esc(code)}</textarea><div class="row" style="margin-top:10px"><button id="gc_ok" class="primary">Fertig</button></div>`);$('#gc_ok').onclick=closeModal}};
+  if($('#gc_save'))$('#gc_save').onclick=async()=>{const url=$('#gc_url').value.trim();
+    if(!/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(url)){m.textContent='⚠ Das sieht nicht nach einer Web-App-URL aus (muss mit /exec enden).';return}
+    if(!gcCfg().key){m.textContent='⚠ Bitte zuerst den Skript-Code kopieren und einfügen.';return}
+    m.textContent='Verbinde …';try{const cfg={...gcCfg(),url};await gcCall('ping',{},cfg);const cals=await loadCals(cfg);setGc({url,cals,cal:(cals.find(c=>c.primary)||cals[0]||{}).id});openData();
+      setTimeout(()=>{const x=$('#gc_msg');if(x)x.textContent=`✓ Verbunden – ${cals.length} Kalender gefunden. Sag z. B. „Trag mir morgen um 14 Uhr Lerngruppe ein“.`},60)}
+    catch(e){m.textContent='⚠ '+e.message}};
+  if($('#gc_cal'))$('#gc_cal').onchange=e=>setGc({cal:e.target.value});
+  if($('#gc_reload'))$('#gc_reload').onclick=async()=>{m.textContent='Lade …';try{const cals=await loadCals();setGc({cals});openData()}catch(e){m.textContent='⚠ '+e.message}};
+  if($('#gc_del'))$('#gc_del').onclick=()=>{if(!confirm('Verbindung zum Google Kalender trennen? (Das Skript bei Google kannst du danach löschen.)'))return;const a={...(S.ai||{})};delete a.gc;S.ai=a;save();openData()};
+}
 /* ============ Lampe (Govee): leuchtet, solange ein Gespräch mit Cortana läuft ============
    Govee-Cloud-API (openapi.api.govee.com). Falls Govee direkte Anfragen aus dem Browser blockiert,
    kann eine kleine Weiterleitung (tools/govee-proxy.js als Cloudflare Worker) eingetragen werden. */
@@ -1257,6 +1326,8 @@ function screenText(){const root=$('#modalBg')||$('#app');if(!root)return '';con
 function voiceCommand(raw,conversational){
   const t=raw.toLowerCase().replace(/[.!?,]/g,' ').replace(/\s+/g,' ').trim(),now=todayISO(),say=m=>{if(!conversational)toast('Cortana: '+m);return m};
   const go=v=>{view=v;render();scrollTo(0,0)};
+  /* Termine eintragen/verschieben/absagen versteht Claude */
+  if(conversational&&aiKey()&&/(\btrag\b.*\bein\b|eintragen|\btermin\b.*\b(an|erstell|mach|leg|eintrag|verschieb|lösch|absag)|\bverschieb|\bsag\b.*\bab\b|absagen|\bplan\b.*\bein\b|\bblock\b.*\b(kalender|zeit)|in (den|meinen) kalender|wann (habe|hab) ich (zeit|frei)|bin ich .* frei)/.test(t))return null;
   /* Bildschirm vorlesen */
   if(/^(lies|lese|lies mir)( (das|es|alles|den bildschirm|die seite))?( (mal|bitte))? ?(vor)?$|^vorlesen$|^was (sehe ich|steht (hier|da)|ist hier|siehst du)|^(fass|fasse)( (das|es|alles))? zusammen$|^zusammenfassung$|^überblick$|^wie (sieht es|siehts) aus$/.test(t))return screenSpeech();
   if(/^(was|wann) (habe|hab) ich (heute |gestern |zuletzt |diese woche )?trainiert|^(mein |das )?(letztes |heutiges )?training vorlesen|^welche muskeln/.test(t)){woSel=/gestern/.test(t)?shiftDay(now,-1):now;
@@ -3138,6 +3209,10 @@ const ASST_TOOLS=[
  {name:'list_uni',description:'Karten des Uni-Kanban-Boards (Spalten offen, arbeit, fertig) mit Fach, Fälligkeit und Notiz.',input_schema:{type:'object',properties:{fach:{type:'string'},include_done:{type:'boolean'}}}},
  {name:'add_uni',description:'Legt eine Karte im Uni-Board an.',input_schema:{type:'object',required:['text'],properties:{text:{type:'string'},fach:{type:'string'},due:{type:'string',description:'YYYY-MM-DD'},col:{type:'string',enum:['offen','arbeit','fertig']},note:{type:'string'}}}},
  {name:'update_uni',description:'Ändert eine Uni-Karte (z. B. verschieben mit col, Fach, Fälligkeit, Text) oder löscht sie mit delete:true. id aus list_uni.',input_schema:{type:'object',required:['id'],properties:{id:{type:'string'},text:{type:'string'},fach:{type:'string'},due:{type:'string'},col:{type:'string',enum:['offen','arbeit','fertig']},note:{type:'string'},delete:{type:'boolean'}}}},
+ {name:'list_events',description:'Termine aus Google Kalender (alle sichtbaren Kalender oder einer) im Zeitraum. Für Fragen nach Terminen, freien Zeiten oder bevor du etwas verschiebst/löschst.',input_schema:{type:'object',properties:{from:{type:'string',description:'YYYY-MM-DD'},to:{type:'string',description:'YYYY-MM-DD, einschließlich'},calendar:{type:'string',description:'Name des Kalenders, optional'}}}},
+ {name:'create_event',description:'Trägt einen Termin in Google Kalender ein. Ohne start_time ganztägig. Ohne Endzeit 60 Minuten.',input_schema:{type:'object',required:['title','date'],properties:{title:{type:'string'},date:{type:'string',description:'YYYY-MM-DD'},start_time:{type:'string',description:'HH:MM'},end_time:{type:'string',description:'HH:MM'},duration_min:{type:'integer'},end_date:{type:'string',description:'YYYY-MM-DD für mehrtägige Termine'},all_day:{type:'boolean'},calendar:{type:'string',description:'Kalendername, z. B. „Uni Übungen“; leer = Standard-Kalender'},location:{type:'string'},note:{type:'string'}}}},
+ {name:'update_event',description:'Ändert/verschiebt einen Termin. id und calendar_id aus list_events. Bei neuem Datum/Uhrzeit date + start_time (+ end_time oder duration_min) angeben.',input_schema:{type:'object',required:['id','calendar_id'],properties:{id:{type:'string'},calendar_id:{type:'string'},title:{type:'string'},date:{type:'string'},start_time:{type:'string'},end_time:{type:'string'},duration_min:{type:'integer'},end_date:{type:'string'},all_day:{type:'boolean'},location:{type:'string'},note:{type:'string'}}}},
+ {name:'delete_event',description:'Löscht einen Termin. Nur nach ausdrücklicher Bestätigung durch den Nutzer.',input_schema:{type:'object',required:['id','calendar_id'],properties:{id:{type:'string'},calendar_id:{type:'string'}}}},
  {name:'navigate',description:'Öffnet eine Ansicht der App auf dem Bildschirm des Nutzers. Nutze es immer, wenn er etwas sehen, öffnen, anzeigen oder hingehen möchte. Kombinierbar mit Suche, Kategorie- und Konto-Filter und der Overview (Diagramme).',
   input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','finanzen_monat','finanzen_tag','finanzen_jahr','todos','uni','training','einstellungen','sync_daten']},
    month:{type:'string',description:'YYYY-MM'},day:{type:'string',description:'YYYY-MM-DD'},year:{type:'integer'},search:{type:'string',description:'Suchtext für die Buchungsliste; leer = Suche zurücksetzen'},
@@ -3163,6 +3238,7 @@ function asstSnapshot(){if(!asst.turnSnap)asst.turnSnap={tx:JSON.parse(JSON.stri
 function asstCatErr(cat,amount){if(cat===''||cat==null)return '';return S.cats.some(c=>c.name===cat&&catType(c)===typeOf(amount))?'':`Kategorie „${cat}“ gibt es für ${typeOf(amount)===INC?'Einnahmen':'Ausgaben'} nicht`}
 function asstRun(name,a){
   a=a||{};
+  if(/^(list|create|update|delete)_event$/.test(name))return gcTool(name,a);
   if(name==='navigate')return navRun(a);
   if(name==='list_uni'){const l=uniCards().filter(x=>(!a.fach||String(x.fach||'').toLowerCase()===a.fach.toLowerCase())&&(a.include_done||x.col!=='fertig')).sort(uniSort);
     return {heute:todayISO(),faecher:uniFaecher(),karten:l.map(x=>({id:x.id,text:x.text,fach:x.fach||undefined,spalte:x.col||'offen',faellig:x.due||undefined,notiz:x.note||undefined}))}}
@@ -3257,6 +3333,7 @@ Regeln für dich:
 - Für Fragen zu Summen nutze summarize.
 - Soll etwas vorgelesen werden („lies vor“, „was steht da“, „lies mir die Buchungen vor“), nutze read_screen (ggf. nach navigate) und fasse in natürlicher Sprache zusammen; Beträge gerundet in Euro, keine Listen mit mehr als 6 Einträgen ohne Nachfrage.
 - Fragen zum Training beantwortest du mit list_workouts.
+- Termine im Google Kalender: list_events, create_event, update_event, delete_event${gcReady()?` (Kalender: ${(gcCfg().cals||[]).map(c=>c.name).join(', ')}; Standard: ${(gcCalByName()||{}).name||'Hauptkalender'})`:' – noch nicht verbunden, dann auf Sync & Daten → Google Kalender verweisen'}. Relative Angaben („morgen“, „Donnerstag“) selbst in Daten umrechnen. Vor dem Eintragen nicht nachfragen, wenn Titel und Zeit klar sind; danach kurz bestätigen (Tag, Uhrzeit, Kalender). Löschen nur nach ausdrücklichem Ja. Prüfe bei neuen Terminen mit Uhrzeit kurz mit list_events auf Überschneidungen und erwähne sie.
 - Das Uni-Kanban-Board (Spalten Offen, In Arbeit, Erledigt; Karten mit Fach und Fälligkeit) liest du mit list_uni und änderst es mit add_uni und update_uni.
 - Fragen zu ToDos, Aufgaben, Terminen oder „was steht an“ beantwortest du mit list_todos; abhaken mit set_todo_done, neue mit add_todo. Beim Vorlesen: Termine mit Uhrzeit zuerst, kurz und natürlich.
 - Will der Nutzer etwas sehen oder öffnen (Monat, Tag, Jahr, Overview, ToDos, Training, Einstellungen, eine Suche oder Kategorie), nutze navigate und bestätige danach in einem kurzen Satz, was jetzt zu sehen ist.
@@ -3279,7 +3356,7 @@ async function asstCall(){
   if(!res.ok)throw await aiError(res);
   const j=await res.json();aiCostAdd(model,j.usage);return j;
 }
-const TOOL_LABEL={navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
+const TOOL_LABEL={list_events:'liest Kalender',create_event:'trägt Termin ein',update_event:'verschiebt Termin',delete_event:'löscht Termin',navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
 async function asstSend(text){
   if(asst.busy||!text.trim())return;
   if(!aiKey()){asstAdd('bot','Für den Assistenten brauche ich deinen Claude-API-Schlüssel – trag ihn unter **Sync & Daten → Claude** ein.');return}
@@ -3297,7 +3374,8 @@ async function asstSend(text){
       const results=[];
       for(const u of uses){
         status.textContent=TOOL_LABEL[u.name]||'arbeitet';
-        let out;try{out=asstRun(u.name,u.input)}catch(e){out={error:String(e.message||e)}}
+        let out;try{out=await asstRun(u.name,u.input)}catch(e){out={error:String(e.message||e)}}
+        if(!out)out={error:'kein Ergebnis'};
         if(out.changed||out.deleted||out.created||(u.name==='add_rule'&&out.ok))changes+=(out.changed||out.deleted||1);
         results.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(out)});
       }
@@ -3869,6 +3947,7 @@ function openData(){
   <div id="ai_msg" class="muted" style="margin:8px 0">${aiKey()?'✓ Claude ist eingerichtet.':''}</div>
   ${aiKey()?`<div class="field" style="margin:10px 0 4px"><label for="ai_mode">Modell</label><select id="ai_mode"><option value="spar" ${aiMode()==='spar'?'selected':''}>Sparsam – Claude Haiku (Standard, ca. 0,1–0,5 US-Cent pro Auszug)</option><option value="genau" ${aiMode()==='genau'?'selected':''}>Genauer – Claude Sonnet (ca. 20× teurer)</option></select></div>
   <p class="muted" style="margin:4px 0 0">Claude-Kosten diesen Monat auf diesem Gerät: <b>${fmtUsd(aiCostMonth().usd)}</b> (${aiCostMonth().n} Anfrage${aiCostMonth().n===1?'':'n'}, geschätzt aus den gemeldeten Tokens).</p>`:''}
+  ${gcSection()}
   <h4>Stimme – ElevenLabs</h4>
   <p class="muted">Damit Cortana dir mit einer echten Stimme antwortet. Tippe auf der Startseite (HUD-Design) auf die Mitte und sprich – Cortana antwortet und hört danach wieder zu. „Danke“ oder „Stopp“ beendet das Gespräch. Ohne Schlüssel spricht die eingebaute Stimme deines Geräts. Den Schlüssel bekommst du bei <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">ElevenLabs → API Keys</a> (Berechtigungen „Text to Speech“, „Speech to Text“ und „Voices: Read“).</p>
   <div class="row"><input id="el_key" type="password" class="grow" autocomplete="off" placeholder="${elCfg().key?'gespeichert – zum Ändern neuen Schlüssel eingeben':'sk_…'}"><button id="el_save" class="primary">Speichern</button>${elCfg().key?'<button id="el_del" type="button">Entfernen</button>':''}</div>
@@ -3934,7 +4013,7 @@ function openData(){
   };
   if($('#ai_mode'))$('#ai_mode').onchange=e=>{S.ai={...S.ai,mode:e.target.value};aiModel=null;save();toast(e.target.value==='genau'?'Claude Sonnet: genauer, aber teurer':'Claude Haiku: sparsam')};
   if($('#ai_del'))$('#ai_del').onclick=()=>{if(confirm('Claude-Schlüssel entfernen? Er wird auch auf deinen anderen Geräten entfernt.')){S.ai=S.ai&&S.ai.el?{el:S.ai.el}:null;save();openData()}};
-  bindVoiceSettings();bindGovee();if($('#wk_on')){$('#wk_on').onchange=e=>{unlockAudio();micPrepare();wakeSet(e.target.checked)};wakeUI()}
+  bindVoiceSettings();bindGovee();bindGcal();if($('#wk_on')){$('#wk_on').onchange=e=>{unlockAudio();micPrepare();wakeSet(e.target.checked)};wakeUI()}
   $('#d_exp').onclick=()=>download('1percent-daten.json',JSON.stringify({tx:S.tx.map(normTx),cats:S.cats,rules:S.rules},null,2),'application/json');
   $('#d_csv').onclick=()=>download('1percent.csv','Datum;Beschreibung;Betrag;Kategorie;Konto;Notiz\n'+[...S.tx].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[dateDE(t.date),`"${t.desc.replace(/"/g,'""')}"`,t.amount.toFixed(2).replace('.',','),t.category,t.account||'',`"${(t.note||'').replace(/"/g,'""')}"`].join(';')).join('\n'),'text/csv;charset=utf-8');
   $('#d_imp').onclick=()=>$('#d_file').click();
