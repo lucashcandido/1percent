@@ -669,7 +669,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.11';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.12';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -979,6 +979,112 @@ function bindGcal(){const m=$('#gc_msg');if(!m)return;
   if($('#gc_reload'))$('#gc_reload').onclick=async()=>{m.textContent='Lade …';try{const cals=await loadCals();setGc({cals});openData()}catch(e){m.textContent='⚠ '+e.message}};
   if($('#gc_del'))$('#gc_del').onclick=()=>{if(!confirm('Verbindung zum Google Kalender trennen? (Das Skript bei Google kannst du danach löschen.)'))return;const a={...(S.ai||{})};delete a.gc;S.ai=a;save();openData()};
 }
+/* ============ Spotify: Wiedergabe steuern (Spotify Connect über die Web-API, Anmeldung per PKCE – ohne geheimen Schlüssel).
+   Client-ID und Anmeldung liegen in den synchronisierten Einstellungen (S.ai.sp), damit es auf allen Geräten geht,
+   auch wenn Safari die Anmeldung in einem anderen Fenster öffnet. ============ */
+const SP_SCOPES='user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative';
+const SP_REDIRECT=location.origin+location.pathname.replace(/index\.html$/,'');
+const spCfg=()=>(S.ai&&S.ai.sp)||{};
+const setSp=o=>{S.ai={...(S.ai||{}),sp:{...spCfg(),...o}};save()};
+const spReady=()=>!!(spCfg().id&&spCfg().rt);
+const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function spLogin(){const id=spCfg().id;if(!id)throw new Error('Bitte zuerst die Client-ID eintragen');
+  const v=b64u(crypto.getRandomValues(new Uint8Array(48))),ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))),st='sp_'+b64u(crypto.getRandomValues(new Uint8Array(12)));
+  try{localStorage.setItem('1percent-sp-pkce',JSON.stringify({v,st,t:Date.now()}))}catch(e){}
+  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:id,scope:SP_SCOPES,redirect_uri:SP_REDIRECT,code_challenge_method:'S256',code_challenge:ch,state:st})}
+async function spToken(body){const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:spCfg().id,...body})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error_description||j.error||('Spotify '+r.status)),{code:j.error});
+  setSp({at:j.access_token,exp:Date.now()+(j.expires_in||3600)*1000-60000,...(j.refresh_token?{rt:j.refresh_token}:{})});return j.access_token}
+async function spReturn(){let q=null;try{q=JSON.parse(sessionStorage.getItem('1percent-sp-q'))}catch(e){}if(!q)return;try{sessionStorage.removeItem('1percent-sp-q')}catch(e){}
+  let pk={};try{pk=JSON.parse(localStorage.getItem('1percent-sp-pkce'))||{}}catch(e){}
+  if(q.error||!q.code||pk.st!==q.state){toast(q.error?'Spotify-Anmeldung abgebrochen':'Spotify-Anmeldung passt nicht zusammen – bitte nochmal verbinden');return}
+  try{await spToken({grant_type:'authorization_code',code:q.code,redirect_uri:SP_REDIRECT,code_verifier:pk.v});localStorage.removeItem('1percent-sp-pkce');
+    const me=await spApi('GET','/me');setSp({user:me.display_name||me.id,premium:me.product==='premium'});view='settings';render();openData();toast('✓ Spotify verbunden'+(me.product!=='premium'?' – Achtung: Steuerung braucht Premium':''))}
+  catch(e){toast('Spotify: '+e.message)}}
+let spRefreshing=null;
+async function spAccess(force){const c=spCfg();if(!c.rt)throw new Error('Spotify ist nicht verbunden (Sync & Daten → Spotify)');
+  if(!force&&c.at&&c.exp>Date.now())return c.at;
+  if(!spRefreshing)spRefreshing=spToken({grant_type:'refresh_token',refresh_token:c.rt}).catch(async e=>{
+    /* evtl. hat ein anderes Gerät die Anmeldung gerade erneuert – Einstellungen neu laden und nochmal versuchen */
+    if(e.code==='invalid_grant'){try{await syncNow()}catch(x){}const n=spCfg();if(n.rt&&n.rt!==c.rt)return spToken({grant_type:'refresh_token',refresh_token:n.rt});
+      setSp({rt:'',at:''});throw new Error('Spotify-Anmeldung abgelaufen – bitte unter Sync & Daten neu verbinden')}throw e}).finally(()=>{spRefreshing=null});
+  return spRefreshing}
+async function spApi(method,path,body,qs){let tok=await spAccess();
+  const url='https://api.spotify.com/v1'+path+(qs?'?'+new URLSearchParams(qs):'');
+  const go=t=>fetch(url,{method,headers:{Authorization:'Bearer '+t,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+  let r=await go(tok);if(r.status===401){tok=await spAccess(true);r=await go(tok)}
+  if(r.status===204||r.status===202)return {};const txt=await r.text();let j={};try{j=txt?JSON.parse(txt):{}}catch(e){}
+  if(!r.ok){const m=(j.error&&(j.error.message||j.error.reason))||r.status,reason=j.error&&j.error.reason;
+    throw Object.assign(new Error(reason==='NO_ACTIVE_DEVICE'||r.status===404&&/device/i.test(m)?'Kein aktives Spotify-Gerät – öffne Spotify auf dem Mac oder iPhone':reason==='PREMIUM_REQUIRED'?'Dafür braucht Spotify Premium':r.status===403?'Spotify erlaubt das gerade nicht ('+m+')':'Spotify: '+m),{status:r.status,reason})}
+  return j}
+async function spDevices(){return (await spApi('GET','/me/player/devices')).devices||[]}
+/* Gerät wählen: aktives, sonst gewünschtes, sonst Mac/Computer, sonst erstes */
+async function spDevice(want){const ds=await spDevices();if(!ds.length)throw new Error('Kein Spotify-Gerät gefunden – öffne Spotify auf dem Mac oder iPhone');
+  if(want){const l=want.toLowerCase(),d=ds.find(d=>d.name.toLowerCase().includes(l)||d.type.toLowerCase()===l||(/mac|computer|laptop/.test(l)&&d.type==='Computer')||(/handy|iphone|telefon|smartphone/.test(l)&&d.type==='Smartphone'));if(d)return d}
+  return ds.find(d=>d.is_active)||ds.find(d=>d.type==='Computer')||ds[0]}
+async function spWithDevice(fn,want){try{return await fn(want?(await spDevice(want)).id:undefined)}catch(e){if(e.status!==404)throw e;const d=await spDevice(want);return await fn(d.id)}}
+const spArtists=t=>(t&&t.artists||[]).map(a=>a.name).join(', ');
+async function spNow(){const p=await spApi('GET','/me/player');if(!p||!p.item)return {laeuft:false};
+  return {laeuft:!!p.is_playing,titel:p.item.name,kuenstler:spArtists(p.item)||(p.item.show&&p.item.show.name),album:p.item.album&&p.item.album.name,geraet:p.device&&p.device.name,lautstaerke:p.device&&p.device.volume_percent,shuffle:p.shuffle_state}}
+async function spPlayQuery(q,type,want){
+  const ql=String(q||'').trim();if(!ql)return spWithDevice(d=>spApi('PUT','/me/player/play',null,d?{device_id:d}:null),want).then(()=>({ok:true,aktion:'weiter'}));
+  /* eigene Playlists zuerst („meine Lernplaylist“) */
+  if(!type||type==='playlist'){const pl=(await spApi('GET','/me/playlists',null,{limit:50})).items||[],l=ql.toLowerCase().replace(/^(meine|meinen|die|der) /,'').replace(/ ?playlist$/,'');
+    const hit=pl.find(p=>p&&p.name.toLowerCase()===l)||pl.find(p=>p&&p.name.toLowerCase().includes(l));
+    if(hit){await spWithDevice(d=>spApi('PUT','/me/player/play',{context_uri:hit.uri},d?{device_id:d}:null),want);return {ok:true,spielt:'Playlist '+hit.name}}}
+  const ty=type||'track,artist,playlist,album',r=await spApi('GET','/search',null,{q:ql,type:ty,limit:5,market:'from_token'});
+  const tr=(r.tracks&&r.tracks.items||[]).filter(Boolean),ar=(r.artists&&r.artists.items||[]).filter(Boolean),pl=(r.playlists&&r.playlists.items||[]).filter(Boolean),al=(r.albums&&r.albums.items||[]).filter(Boolean);
+  const norm2=x=>x.toLowerCase().replace(/[^a-z0-9äöüß ]/g,'');
+  let ctx=null,uris=null,label='';
+  if(type==='artist'||(!type&&ar[0]&&norm2(ar[0].name)===norm2(ql))){const a=ar[0];if(a){ctx=a.uri;label='Musik von '+a.name}}
+  if(!ctx&&type==='album'&&al[0]){ctx=al[0].uri;label='Album '+al[0].name}
+  if(!ctx&&type==='playlist'&&pl[0]){ctx=pl[0].uri;label='Playlist '+pl[0].name}
+  if(!ctx&&tr[0]){uris=[tr[0].uri];label=tr[0].name+' von '+spArtists(tr[0])}
+  if(!ctx&&!uris&&ar[0]){ctx=ar[0].uri;label='Musik von '+ar[0].name}
+  if(!ctx&&!uris&&pl[0]){ctx=pl[0].uri;label='Playlist '+pl[0].name}
+  if(!ctx&&!uris)return {error:`Nichts gefunden für „${ql}“`};
+  await spWithDevice(d=>spApi('PUT','/me/player/play',ctx?{context_uri:ctx}:{uris},d?{device_id:d}:null),want);return {ok:true,spielt:label}}
+async function spVolume(delta,abs){const p=await spApi('GET','/me/player');if(!p||!p.device)throw new Error('Gerade läuft nichts');if(p.device.supports_volume===false)throw new Error(`Auf ${p.device.name} kann Spotify die Lautstärke nicht fernsteuern`);
+  const v=Math.max(0,Math.min(100,Math.round(abs!=null?abs:(p.device.volume_percent||50)+delta)));await spApi('PUT','/me/player/volume',null,{volume_percent:v});return v}
+async function spAction(a){
+  const act=a.action;
+  if(act==='status')return spNow();
+  if(act==='pause'){await spApi('PUT','/me/player/pause');return {ok:true}}
+  if(act==='resume')return spPlayQuery('',null,a.device);
+  if(act==='play')return spPlayQuery(a.query,a.type,a.device);
+  if(act==='next'){await spApi('POST','/me/player/next');await new Promise(r=>setTimeout(r,450));return {ok:true,jetzt:await spNow().catch(()=>({}))}}
+  if(act==='previous'){await spApi('POST','/me/player/previous');await new Promise(r=>setTimeout(r,450));return {ok:true,jetzt:await spNow().catch(()=>({}))}}
+  if(act==='volume')return {ok:true,lautstaerke:await spVolume(+a.delta||0,a.volume!=null?+a.volume:null)};
+  if(act==='shuffle'){await spApi('PUT','/me/player/shuffle',null,{state:a.on!==false});return {ok:true}}
+  if(act==='devices')return {geraete:(await spDevices()).map(d=>({name:d.name,typ:d.type,aktiv:d.is_active,lautstaerke:d.volume_percent}))};
+  if(act==='transfer'){const d=await spDevice(a.device);await spApi('PUT','/me/player',{device_ids:[d.id],play:true});return {ok:true,geraet:d.name}}
+  return {error:'Unbekannte Aktion'};
+}
+/* Musik leiser, solange Cortana zuhört oder spricht (wie bei Sprachassistenten) */
+const spDuckState={v:null};
+async function spDuck(on){if(!spReady())return;try{
+  if(on){if(spDuckState.v!=null)return;const p=await spApi('GET','/me/player');if(p&&p.is_playing&&p.device&&p.device.supports_volume!==false&&p.device.volume_percent>25){spDuckState.v=p.device.volume_percent;await spApi('PUT','/me/player/volume',null,{volume_percent:Math.round(p.device.volume_percent*.3)})}}
+  else if(spDuckState.v!=null){const v=spDuckState.v;spDuckState.v=null;await spApi('PUT','/me/player/volume',null,{volume_percent:v})}}catch(e){}}
+function spSection(){const c=spCfg();return `<h4>Spotify</h4>
+  <p class="muted">Cortana steuert die Spotify-App auf deinem Mac oder iPhone („Spiel meine Lernplaylist“, „Pause“, „Nächstes Lied“, „Lauter“, „Was läuft gerade?“). Braucht Spotify Premium. Solange Cortana zuhört, wird die Musik leiser.</p>
+  ${spReady()?`<p>✓ Verbunden${c.user?' als <b>'+esc(c.user)+'</b>':''}${c.premium===false?' – <span class="neg">kein Premium erkannt</span>':''}</p>
+    <div class="row"><button id="sp_test" type="button">Was läuft gerade?</button><button id="sp_re" type="button">Neu anmelden</button><button id="sp_del" type="button">Trennen</button></div>`
+  :`<ol class="muted gcsteps">
+    <li>Öffne <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a> (mit deinem Spotify-Konto anmelden) → <b>Create app</b>.</li>
+    <li>Name: <b>Cortana</b>, Beschreibung beliebig. Bei <b>Redirect URIs</b> genau diese Adresse eintragen und „Add“ drücken:<br><code style="user-select:all;word-break:break-all">${esc(SP_REDIRECT)}</code> <button type="button" id="sp_copy" style="width:auto;display:inline-block">Kopieren</button></li>
+    <li>Bei „Which API/SDKs are you planning to use?“ <b>Web API</b> ankreuzen, den Bedingungen zustimmen → <b>Save</b>.</li>
+    <li>In der App unter <b>Settings</b> die <b>Client ID</b> kopieren und hier einfügen:</li></ol>
+    <div class="row"><input id="sp_id" class="grow" placeholder="Client ID (32 Zeichen)" value="${esc(c.id||'')}" autocomplete="off" spellcheck="false"><button id="sp_go" class="primary" type="button">Mit Spotify verbinden</button></div>`}
+  <div id="sp_msg" class="muted" style="margin:8px 0"></div>`}
+function bindSpotify(){const m=$('#sp_msg');if(!m)return;
+  if($('#sp_copy'))$('#sp_copy').onclick=async()=>{try{await navigator.clipboard.writeText(SP_REDIRECT);m.textContent='✓ Adresse kopiert'}catch(e){m.textContent=SP_REDIRECT}};
+  if($('#sp_go'))$('#sp_go').onclick=async()=>{const id=$('#sp_id').value.trim();if(!/^[0-9a-f]{32}$/i.test(id)){m.textContent='⚠ Die Client ID hat 32 Zeichen (0–9, a–f).';return}
+    setSp({id});m.textContent='Weiter zu Spotify …';try{await syncNow()}catch(e){}spLogin().catch(e=>{m.textContent='⚠ '+e.message})};
+  if($('#sp_re'))$('#sp_re').onclick=()=>spLogin().catch(e=>{m.textContent='⚠ '+e.message});
+  if($('#sp_test'))$('#sp_test').onclick=async()=>{m.textContent='Frage Spotify …';try{const n=await spNow();m.textContent=n.titel?`${n.laeuft?'▶':'⏸'} ${n.titel} – ${n.kuenstler} (${n.geraet})`:'Gerade läuft nichts.'}catch(e){m.textContent='⚠ '+e.message}};
+  if($('#sp_del'))$('#sp_del').onclick=()=>{if(!confirm('Spotify trennen?'))return;const a={...(S.ai||{})};delete a.sp;S.ai=a;save();openData()};
+}
+async function spSpeak(fn){try{return await fn()}catch(e){return e.message}}
 /* ============ Lampe (Govee): leuchtet, solange ein Gespräch mit Cortana läuft ============
    Govee-Cloud-API (openapi.api.govee.com). Falls Govee direkte Anfragen aus dem Browser blockiert,
    kann eine kleine Weiterleitung (tools/govee-proxy.js als Cloudflare Worker) eingetragen werden. */
@@ -1092,11 +1198,11 @@ const conv={on:false};
 function voiceUI(){if($('#hubVoice'))return;const b=document.createElement('div');b.id='hubVoice';b.className='hubvoice';b.hidden=true;b.setAttribute('aria-live','polite');document.body.appendChild(b);
   const m=document.createElement('button');m.id='voiceBtn';m.className='voicebtn';m.setAttribute('aria-label','Mit Cortana sprechen');m.innerHTML='<span class="vcore"></span>';m.onclick=voiceNav;document.body.appendChild(m)}
 function hubBubble(text,mode){voiceUI();const b=$('#hubVoice');if(!b)return;b.hidden=!text;b.textContent=text||'';b.dataset.mode=mode||''}
-function convEnd(msg){setTimeout(()=>{if(!conv.on&&wake.want)wakeStart()},700);lampRestore();conv.on=false;asst.voice=false;mic.cancel=true;micRelease();if(vnRec)try{vnRec.abort()}catch(e){}vnRec=null;stopSpeaking();Orb.listen(false);hubBubble(msg||'',msg?'bot':'');if(msg)setTimeout(()=>{if(!conv.on)hubBubble('')},3500)}
+function convEnd(msg){setTimeout(()=>{if(!conv.on&&wake.want)wakeStart()},700);lampRestore();spDuck(false);conv.on=false;asst.voice=false;mic.cancel=true;micRelease();if(vnRec)try{vnRec.abort()}catch(e){}vnRec=null;stopSpeaking();Orb.listen(false);hubBubble(msg||'',msg?'bot':'');if(msg)setTimeout(()=>{if(!conv.on)hubBubble('')},3500)}
 function voiceNav(){
   if(conv.on){convEnd();return}
   unlockAudio();micPrepare();try{speechSynthesis.getVoices()}catch(e){}try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
-  wakeStop(true);conv.on=true;Orb.listen('listen');hubBubble('Ich höre zu …','listen');lampOn();convListen();
+  wakeStop(true);conv.on=true;Orb.listen('listen');hubBubble('Ich höre zu …','listen');lampOn();spDuck(true);convListen();
 }
 function convListenBrowser(){
   /* Fallback: Spracherkennung des Browsers – Zuhören bis zu einer echten Sprechpause: Der Browser beendet die Erkennung oft schon nach kurzer Stille (v. a. auf dem iPhone).
@@ -1238,7 +1344,7 @@ function wakeChime(){try{const ac=mic.ac||wake.ac;if(!ac)return;if(ac.state!=='r
 function wakeFire(){
   if(conv.on)return;wakeStop(true);
   micPrepare();try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}wakeChime();
-  conv.on=true;Orb.listen('listen');hubBubble('Ich höre zu …','listen');lampOn();
+  conv.on=true;Orb.listen('listen');hubBubble('Ich höre zu …','listen');lampOn();spDuck(true);
   setTimeout(()=>{if(conv.on)convListen()},280);   /* kurz warten, damit der Signalton nicht mit aufgenommen wird */
 }
 /* Der Browser erlaubt Mikrofon und Ton erst nach einer Berührung – darum startet das Zuhören beim ersten Tippen in die App */
@@ -1246,8 +1352,8 @@ function wakeGesture(){unlockAudio();micPrepare();if(wake.want&&!wake.run&&!conv
 document.addEventListener('pointerdown',wakeGesture,{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)wakeStop(true);else if(wake.want&&!conv.on)setTimeout(wakeStart,300)});
 async function convHandle(t){
-  if(/^(danke|dankeschön|stopp?|ende|tschüss|ciao|das wars|das war's|nichts)\b/i.test(t.trim())){hubBubble('Gerne.','bot');micRelease();Orb.listen('speak');await speak('Gerne.');convEnd();return}
-  const nav=voiceCommand(t,true);
+  if(/^(danke|dankeschön|stopp?|ende|tschüss|ciao|das wars|das war's|nichts)\b(?!.*\b(musik|lied|song)\b)/i.test(t.trim())){hubBubble('Gerne.','bot');micRelease();Orb.listen('speak');await speak('Gerne.');convEnd();return}
+  let nav=voiceCommand(t,true);if(nav&&typeof nav.then==='function'){hubBubble('…','think');Orb.listen('think');nav=await nav}
   if(nav!==null&&nav!==undefined){hubBubble(nav||'✓','bot');micRelease();if(nav){Orb.listen('speak');await speak(nav)}Orb.listen(false);if(conv.on)convListen();return}
   if(!aiKey()){const m='Für Fragen brauche ich deinen Claude-Schlüssel in den Einstellungen.';hubBubble(m,'bot');await speak(m);convEnd();return}
   hubBubble('Einen Moment …','think');Orb.listen('think');asst.voice=true;micRelease();
@@ -1338,6 +1444,19 @@ function voiceCommand(raw,conversational){
   const go=v=>{view=v;render();scrollTo(0,0)};
   /* Originalschreibweise eines Teilstücks (für Namen und Texte, t ist kleingeschrieben) */
   const R=clean(raw),O=x=>{const i=t.lastIndexOf(x);const o=i<0||R.length!==t.length?x:R.substr(i,x.length);return o.charAt(0).toUpperCase()+o.slice(1)};
+  /* Spotify: kurze Befehle direkt (asynchron – die Antwort kommt als Promise) */
+  if(spReady()){
+    const spm=t.match(/^(?:spiel|spiele|spiel mir|play|starte|hör|höre|ich will) (?:mal |bitte |mir )?(.+?)(?: (?:auf|am) (?:dem |meinem )?(mac|iphone|handy|computer|laptop))?(?: ab| an)?$/);
+    if(/^(pause|pausiere|pausier|musik (aus|stopp|stop|pausieren|anhalten)|halt die musik an|stopp die musik|stop die musik|mach die musik aus)$/.test(t)){conv.keepMusic=true;spDuckState.v=null;return spSpeak(()=>spAction({action:'pause'}).then(()=>conversational?'Pausiert.':say('Pausiert')))}
+    if(/^(musik (an|weiter|fortsetzen)|weiterspielen|spiel weiter|play|fortsetzen|mach (die )?musik (an|weiter))$/.test(t)){conv.keepMusic=true;return spSpeak(()=>spAction({action:'resume'}).then(()=>'Läuft wieder.'))}
+    if(/^(nächstes|nächster) (lied|song|titel|track)$|^(skip|überspringen|lied überspringen|weiter im text)$/.test(t)){conv.keepMusic=true;return spSpeak(()=>spAction({action:'next'}).then(r=>r.jetzt&&r.jetzt.titel?`${r.jetzt.titel} von ${r.jetzt.kuenstler}.`:'Nächstes Lied.'))}
+    if(/^(vorheriges|letztes|voriges) (lied|song|titel|track)$|^(lied|song) zurück$/.test(t)){conv.keepMusic=true;return spSpeak(()=>spAction({action:'previous'}).then(r=>r.jetzt&&r.jetzt.titel?`${r.jetzt.titel} von ${r.jetzt.kuenstler}.`:'Vorheriges Lied.'))}
+    const vol=t.match(/^(?:musik )?(lauter|leiser)(?: bitte)?$|^lautstärke (?:auf )?(\d{1,3})(?: ?%| prozent)?$/);
+    if(vol){spDuckState.v=null;return spSpeak(()=>spVolume(vol[1]==='lauter'?15:vol[1]==='leiser'?-15:0,vol[2]!=null?+vol[2]:null).then(v=>`Lautstärke ${v} Prozent.`))}
+    if(/^(was läuft|was läuft gerade|welches lied ist das|was ist das für ein lied|was höre ich( gerade)?|wer singt das)$/.test(t))return spSpeak(()=>spNow().then(n=>n.titel?`${n.laeuft?'Gerade läuft':'Pausiert ist'} ${n.titel} von ${n.kuenstler}.`:'Gerade läuft nichts.'));
+    if(spm&&!/\b(todo|termin|kalender|training|uni|projekt)\b/.test(t)){let q=spm[1].replace(/^(musik|lieder|songs) (von|mit) /,'');const ty=/^(musik|lieder|songs) (von|mit) /.test(spm[1])?'artist':/playlist/.test(q)?'playlist':/^album /.test(q)?'album':undefined;q=q.replace(/^album /,'');
+      conv.keepMusic=true;return spSpeak(()=>spPlayQuery(O(q),ty,spm[2]).then(r=>r.error||`Ich spiele ${r.spielt}.`))}
+  }
   /* Termine eintragen/verschieben/absagen versteht Claude */
   if(conversational&&aiKey()&&!/wasser|\bkg\b|kilo|gewicht|training|gegessen|geschlafen/.test(t)&&/(\btrag\b.*\bein\b|eintragen|\btermin\b.*\b(an|erstell|mach|leg|eintrag|verschieb|lösch|absag)|\bverschieb|\bsag\b.*\bab\b|absagen|\bplan\b.*\bein\b|\bblock\b.*\b(kalender|zeit)|in (den|meinen) kalender|wann (habe|hab) ich (zeit|frei)|bin ich .* frei)/.test(t))return null;
   /* Bildschirm vorlesen */
@@ -2601,6 +2720,10 @@ async function bankConnect(bank){
   }catch(e){const m=$('#bkMsg');if(m){m.textContent='Fehler: '+e.message;m.classList.add('neg')}else toast('Fehler: '+e.message)}
 }
 /* Rückkehr von der Bank: ?code=…&state=… gleich beim Laden aus der Adresse nehmen und merken */
+/* Rückkehr von der Spotify-Anmeldung (state beginnt mit sp_) – vor der Bank-Erkennung abfangen */
+(()=>{const q=new URLSearchParams(location.search);if(!/^sp_/.test(q.get('state')||''))return;
+  try{sessionStorage.setItem('1percent-sp-q',JSON.stringify({code:q.get('code')||'',state:q.get('state')||'',error:q.get('error')||''}))}catch(e){}
+  history.replaceState(null,'',location.pathname)})();
 (()=>{const q=new URLSearchParams(location.search);if(!q.has('code')&&!q.has('error'))return;
   try{sessionStorage.setItem(BANK_PEND+'-q',JSON.stringify({code:q.get('code')||'',state:q.get('state')||'',error:q.get('error')||q.get('error_description')||''}))}catch(e){}
   history.replaceState(null,'',location.pathname+location.hash)})();
@@ -3371,6 +3494,8 @@ const ASST_TOOLS=[
  {name:'list_body_fat',description:'Bisherige Körperfettmessungen (Datum, Prozent, Falten, Gewicht).',input_schema:{type:'object',properties:{}}},
  {name:'health_day',description:'Liest Wasser, Gewicht, Schlaf, Mahlzeiten (mit kcal) und Trainings eines Tages.',input_schema:{type:'object',properties:{date:{type:'string'}}}},
  {name:'delete_health_entry',description:'Löscht einen Wasser-, Gewichts-, Schlaf- oder Mahlzeit-Eintrag (id aus health_day). Nur auf ausdrücklichen Wunsch.',input_schema:{type:'object',required:['id'],properties:{id:{type:'string'}}}},
+ {name:'spotify',description:'Steuert Spotify auf den Geräten des Nutzers (Spotify Connect). Aktionen: play (query = Lied, Künstler, Album oder Playlist; eigene Playlists werden zuerst gesucht; type optional), resume, pause, next, previous, volume (delta in Prozentpunkten oder volume absolut), shuffle (on), status, devices, transfer (device).',
+  input_schema:{type:'object',required:['action'],properties:{action:{type:'string',enum:['play','resume','pause','next','previous','volume','shuffle','status','devices','transfer']},query:{type:'string'},type:{type:'string',enum:['track','artist','album','playlist']},delta:{type:'integer'},volume:{type:'integer'},on:{type:'boolean'},device:{type:'string',description:'Gerätename oder Mac/iPhone'}}}},
  {name:'navigate',description:'Öffnet eine Ansicht der App auf dem Bildschirm des Nutzers. Nutze es immer, wenn er etwas sehen, öffnen, anzeigen oder hingehen möchte. Kombinierbar mit Suche, Kategorie- und Konto-Filter und der Overview (Diagramme).',
   input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','finanzen_monat','finanzen_tag','finanzen_jahr','todos','uni','projekte','training','einstellungen','sync_daten']},
    month:{type:'string',description:'YYYY-MM'},day:{type:'string',description:'YYYY-MM-DD'},year:{type:'integer'},search:{type:'string',description:'Suchtext für die Buchungsliste; leer = Suche zurücksetzen'},
@@ -3400,6 +3525,7 @@ function asstRun(name,a){
   if(name==='log_body_fat')return kfaLog(a);
   if(name==='list_body_fat'){const pr=kfaProfile();return {profil:{geschlecht:pr.sex,geburtsjahr:pr.by},messungen:kfaList().map(w=>({id:w.id,datum:w.ts.slice(0,10),prozent:w.m.bf,falten_mm:w.m.s&&Object.keys(w.m.s).length?w.m.s:undefined,quelle:w.m.src,kg:w.m.kg}))}}
   if(/^(log_workout|update_workout|log_water|log_weight|log_sleep|log_meal|health_day|delete_health_entry)$/.test(name))return woToolRun(name,a);
+  if(name==='spotify'){if(!spReady())return {error:'Spotify ist nicht verbunden – Sync & Daten → Spotify'};if(/^(play|resume|next|previous|transfer)$/.test(a.action))conv.keepMusic=true;return spAction(a).catch(e=>({error:e.message}))}
   if(name==='navigate')return navRun(a);
   if(name==='list_projects')return {projekte:projects().filter(p=>a.include_archived||!p.done).map(p=>{const {open,done,late}=kbStat(projCtx(p));return {id:p.id,name:p.text,beschreibung:p.note||undefined,offen:open.length,erledigt:done,ueberfaellig:late||undefined,archiviert:!!p.done||undefined}})};
   if(name==='add_project'){const nm=String(a.name||'').trim();if(!nm)return {error:'Name fehlt'};const n={id:uid(),kind:'proj',date:todayISO(),text:nm,note:a.description||'',done:0,c:Date.now(),ord:Date.now()};S.todo.push(n);save();if(view==='proj'||view==='hub')render();return {ok:true,id:n.id}}
@@ -3542,6 +3668,7 @@ Regeln für dich:
 - Training & Gesundheit: Einheiten mit log_workout eintragen (Übungen mit Sätzen/Wdh./kg), ändern/löschen mit update_workout; Wasser log_water, Gewicht log_weight, Schlaf log_sleep, Essen log_meal (Nährwerte schätzen); lesen mit list_workouts und health_day. Körperfett: log_body_fat (Caliper-Falten in mm oder direkter Prozentwert), Verlauf mit list_body_fat. Danach kurz bestätigen (z. B. „Push eingetragen: Brust, Trizeps, Schultern“).
 - Termine im Google Kalender: list_events, create_event, update_event, delete_event${gcReady()?` (Kalender: ${(gcCfg().cals||[]).map(c=>c.name).join(', ')}; Standard: ${(gcCalByName()||{}).name||'Hauptkalender'})`:' – noch nicht verbunden, dann auf Sync & Daten → Google Kalender verweisen'}. Relative Angaben („morgen“, „Donnerstag“) selbst in Daten umrechnen. Vor dem Eintragen nicht nachfragen, wenn Titel und Zeit klar sind; danach kurz bestätigen (Tag, Uhrzeit, Kalender). Löschen nur nach ausdrücklichem Ja. Prüfe bei neuen Terminen mit Uhrzeit kurz mit list_events auf Überschneidungen und erwähne sie.
 - Projekte (jedes mit eigenem Kanban-Board: Offen, In Arbeit, Erledigt): list_projects, add_project, list_project_cards, add_project_card, update_project_card.
+- Musik: Tool spotify${spReady()?'':' (noch nicht verbunden – auf Sync & Daten → Spotify verweisen)'}. Bestätige kurz, was jetzt läuft.
 - Das Uni-Kanban-Board (Spalten Offen, In Arbeit, Erledigt; Karten mit Fach und Fälligkeit) liest du mit list_uni und änderst es mit add_uni und update_uni.
 - Fragen zu ToDos, Aufgaben, Terminen oder „was steht an“ beantwortest du mit list_todos; abhaken mit set_todo_done, neue mit add_todo. Beim Vorlesen: Termine mit Uhrzeit zuerst, kurz und natürlich.
 - Will der Nutzer etwas sehen oder öffnen (Monat, Tag, Jahr, Overview, ToDos, Training, Einstellungen, eine Suche oder Kategorie), nutze navigate und bestätige danach in einem kurzen Satz, was jetzt zu sehen ist.
@@ -3564,7 +3691,7 @@ async function asstCall(){
   if(!res.ok)throw await aiError(res);
   const j=await res.json();aiCostAdd(model,j.usage);return j;
 }
-const TOOL_LABEL={log_body_fat:'notiert Körperfett',list_body_fat:'liest Körperfett',log_workout:'trägt Training ein',update_workout:'ändert Training',log_water:'trägt Wasser ein',log_weight:'trägt Gewicht ein',log_sleep:'trägt Schlaf ein',log_meal:'trägt Mahlzeit ein',health_day:'liest Gesundheit',delete_health_entry:'löscht Eintrag',list_projects:'liest Projekte',add_project:'neues Projekt',list_project_cards:'liest Projekt-Board',add_project_card:'neue Projektkarte',update_project_card:'ändert Projektkarte',list_events:'liest Kalender',create_event:'trägt Termin ein',update_event:'verschiebt Termin',delete_event:'löscht Termin',navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
+const TOOL_LABEL={spotify:'steuert Spotify',log_body_fat:'notiert Körperfett',list_body_fat:'liest Körperfett',log_workout:'trägt Training ein',update_workout:'ändert Training',log_water:'trägt Wasser ein',log_weight:'trägt Gewicht ein',log_sleep:'trägt Schlaf ein',log_meal:'trägt Mahlzeit ein',health_day:'liest Gesundheit',delete_health_entry:'löscht Eintrag',list_projects:'liest Projekte',add_project:'neues Projekt',list_project_cards:'liest Projekt-Board',add_project_card:'neue Projektkarte',update_project_card:'ändert Projektkarte',list_events:'liest Kalender',create_event:'trägt Termin ein',update_event:'verschiebt Termin',delete_event:'löscht Termin',navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
 async function asstSend(text){
   if(asst.busy||!text.trim())return;
   if(!aiKey()){asstAdd('bot','Für den Assistenten brauche ich deinen Claude-API-Schlüssel – trag ihn unter **Sync & Daten → Claude** ein.');return}
@@ -4156,6 +4283,7 @@ function openData(){
   ${aiKey()?`<div class="field" style="margin:10px 0 4px"><label for="ai_mode">Modell</label><select id="ai_mode"><option value="spar" ${aiMode()==='spar'?'selected':''}>Sparsam – Claude Haiku (Standard, ca. 0,1–0,5 US-Cent pro Auszug)</option><option value="genau" ${aiMode()==='genau'?'selected':''}>Genauer – Claude Sonnet (ca. 20× teurer)</option></select></div>
   <p class="muted" style="margin:4px 0 0">Claude-Kosten diesen Monat auf diesem Gerät: <b>${fmtUsd(aiCostMonth().usd)}</b> (${aiCostMonth().n} Anfrage${aiCostMonth().n===1?'':'n'}, geschätzt aus den gemeldeten Tokens).</p>`:''}
   ${gcSection()}
+  ${spSection()}
   <h4>Stimme – ElevenLabs</h4>
   <p class="muted">Damit Cortana dir mit einer echten Stimme antwortet. Tippe auf der Startseite (HUD-Design) auf die Mitte und sprich – Cortana antwortet und hört danach wieder zu. „Danke“ oder „Stopp“ beendet das Gespräch. Ohne Schlüssel spricht die eingebaute Stimme deines Geräts. Den Schlüssel bekommst du bei <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">ElevenLabs → API Keys</a> (Berechtigungen „Text to Speech“, „Speech to Text“ und „Voices: Read“).</p>
   <div class="row"><input id="el_key" type="password" class="grow" autocomplete="off" placeholder="${elCfg().key?'gespeichert – zum Ändern neuen Schlüssel eingeben':'sk_…'}"><button id="el_save" class="primary">Speichern</button>${elCfg().key?'<button id="el_del" type="button">Entfernen</button>':''}</div>
@@ -4221,7 +4349,7 @@ function openData(){
   };
   if($('#ai_mode'))$('#ai_mode').onchange=e=>{S.ai={...S.ai,mode:e.target.value};aiModel=null;save();toast(e.target.value==='genau'?'Claude Sonnet: genauer, aber teurer':'Claude Haiku: sparsam')};
   if($('#ai_del'))$('#ai_del').onclick=()=>{if(confirm('Claude-Schlüssel entfernen? Er wird auch auf deinen anderen Geräten entfernt.')){S.ai=S.ai&&S.ai.el?{el:S.ai.el}:null;save();openData()}};
-  bindVoiceSettings();bindGovee();bindGcal();if($('#wk_on')){$('#wk_on').onchange=e=>{unlockAudio();micPrepare();wakeSet(e.target.checked)};wakeUI()}
+  bindVoiceSettings();bindGovee();bindGcal();bindSpotify();if($('#wk_on')){$('#wk_on').onchange=e=>{unlockAudio();micPrepare();wakeSet(e.target.checked)};wakeUI()}
   $('#d_exp').onclick=()=>download('1percent-daten.json',JSON.stringify({tx:S.tx.map(normTx),cats:S.cats,rules:S.rules},null,2),'application/json');
   $('#d_csv').onclick=()=>download('1percent.csv','Datum;Beschreibung;Betrag;Kategorie;Konto;Notiz\n'+[...S.tx].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[dateDE(t.date),`"${t.desc.replace(/"/g,'""')}"`,t.amount.toFixed(2).replace('.',','),t.category,t.account||'',`"${(t.note||'').replace(/"/g,'""')}"`].join(';')).join('\n'),'text/csv;charset=utf-8');
   $('#d_imp').onclick=()=>$('#d_file').click();
@@ -4276,6 +4404,7 @@ render();
 startAccess();
 if(cfg())syncNow().then(()=>publishAccess()).catch(()=>{});
 if(cfg()){bankReturn();loadBank()}
+spReturn();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncNow();checkUpdate();if(!$('#modalBg')&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))){const y=scrollY;render();scrollTo(0,y)}}});
 checkUpdate();setInterval(checkUpdate,10*60000);
 addEventListener('online',syncNow);
