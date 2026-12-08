@@ -670,7 +670,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.17';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.18';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1520,6 +1520,8 @@ function voiceCommand(raw,conversational){
     if(spm&&!/\b(todo|termin|kalender|training|uni|projekt)\b/.test(t)){let q=spm[1].replace(/^(musik|lieder|songs) (von|mit) /,'');const ty=/^(musik|lieder|songs) (von|mit) /.test(spm[1])?'artist':/playlist/.test(q)?'playlist':/^album /.test(q)?'album':undefined;q=q.replace(/^album /,'');
       conv.keepMusic=true;return spSpeak(()=>spPlayQuery(O(q),ty,spm[2]).then(r=>r.error||`Ich spiele ${r.spielt}.`))}
   }
+  /* Recherche im Internet versteht Claude */
+  if(conversational&&aiKey()&&/(recherchier|im internet|online nach|google|such(e)? (mir )?(im netz|online|im web)|nachrichten|news|wetter|wie spät ist es in|wer ist|wer war|was ist ein|wann ist|wann hat|wo ist|öffnungszeiten|wie viel kostet)/.test(t))return null;
   /* Termine eintragen/verschieben/absagen versteht Claude */
   if(conversational&&aiKey()&&!/wasser|\bkg\b|kilo|gewicht|training|gegessen|geschlafen/.test(t)&&/(\btrag\b.*\bein\b|eintragen|\btermin\b.*\b(an|erstell|mach|leg|eintrag|verschieb|lösch|absag)|\bverschieb|\bsag\b.*\bab\b|absagen|\bplan\b.*\bein\b|\bblock\b.*\b(kalender|zeit)|in (den|meinen) kalender|wann (habe|hab) ich (zeit|frei)|bin ich .* frei)/.test(t))return null;
   /* Bildschirm vorlesen */
@@ -1590,7 +1592,7 @@ function voiceCommand(raw,conversational){
   }
   if(/^(tagesansicht|ansicht tag|heute in finanzen|finanzen heute)$/.test(t)){curDay=now;view='day';setPeriod('day');return say('Heute')}
   if(/^(suche|filter|filtern) (zurücksetzen|löschen|aufheben|weg)|^alle buchungen$/.test(t)){filter.q='';filter.cat='*';render();return say('Filter zurückgesetzt')}
-  const sq=t.match(/^(?:such(?:e)?|finde?|filter(?:e)?)(?: nach)? (.+)$/);
+  const sq=t.match(/^(?:such(?:e)?|finde?|filter(?:e)?)(?: nach)? (.+)$/);if(sq&&conversational&&aiKey()&&sq[1].split(' ').length>3)return null;
   if(sq){filter.q=sq[1].replace(/^(buchungen?|ausgaben?) (von|bei|mit) /,'');closeModal();if(!fin()){view=period==='year'?'month':period;}render();
     setTimeout(()=>{const f=$('#fq');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})},80);return say(`Ich suche nach „${filter.q}“`)}
   if(/^(neue|neuer|neues) (buchung|ausgabe|einnahme)$/.test(t)){if(!fin()){view=period;render()}editTx(null);return say('Neue Buchung')}
@@ -3731,6 +3733,7 @@ Regeln für dich:
 - Training & Gesundheit: Einheiten mit log_workout eintragen (Übungen mit Sätzen/Wdh./kg), ändern/löschen mit update_workout; Wasser log_water, Gewicht log_weight, Schlaf log_sleep, Essen log_meal (Nährwerte schätzen); lesen mit list_workouts und health_day. Körperfett: log_body_fat (Caliper-Falten in mm oder direkter Prozentwert), Verlauf mit list_body_fat. Danach kurz bestätigen (z. B. „Push eingetragen: Brust, Trizeps, Schultern“).
 - Termine im Google Kalender: list_events, create_event, update_event, delete_event${gcReady()?` (Kalender: ${(gcCfg().cals||[]).map(c=>c.name).join(', ')}; Standard: ${(gcCalByName()||{}).name||'Hauptkalender'})`:' – noch nicht verbunden, dann auf Sync & Daten → Google Kalender verweisen'}. Relative Angaben („morgen“, „Donnerstag“) selbst in Daten umrechnen. Vor dem Eintragen nicht nachfragen, wenn Titel und Zeit klar sind; danach kurz bestätigen (Tag, Uhrzeit, Kalender). Löschen nur nach ausdrücklichem Ja. Prüfe bei neuen Terminen mit Uhrzeit kurz mit list_events auf Überschneidungen und erwähne sie.
 - Projekte (jedes mit eigenem Kanban-Board: Offen, In Arbeit, Erledigt): list_projects, add_project, list_project_cards, add_project_card, update_project_card.
+- Recherche im Internet: Für aktuelle Informationen, Fakten, die du nicht sicher weißt, Wetter, Nachrichten, Öffnungszeiten, Preise, Sportergebnisse oder wenn der Nutzer „recherchier“, „such im Internet“, „google“ sagt, nutze web_search. Fasse das Ergebnis klar zusammen${asst.voice?' (gesprochen: 2–3 Sätze, keine Links, keine Aufzählungen)':' und nenne die wichtigsten Punkte'}.
 - Musik: Tool spotify${spReady()?'':' (noch nicht verbunden – auf Sync & Daten → Spotify verweisen)'}. Bestätige kurz, was jetzt läuft.
 - Das Uni-Kanban-Board (Spalten Offen, In Arbeit, Erledigt; Karten mit Fach und Fälligkeit) liest du mit list_uni und änderst es mit add_uni und update_uni.
 - Fragen zu ToDos, Aufgaben, Terminen oder „was steht an“ beantwortest du mit list_todos; abhaken mit set_todo_done, neue mit add_todo. Beim Vorlesen: Termine mit Uhrzeit zuerst, kurz und natürlich.
@@ -3742,7 +3745,7 @@ function asstHistory(){
   const m=asst.messages;let starts=[];m.forEach((x,i)=>{if(x.role==='user'&&typeof x.content==='string')starts.push(i)});
   const from=starts.length>3?starts[starts.length-3]:0,msgs=m.slice(from).map(x=>({...x}));
   const last=msgs[msgs.length-1];
-  if(last){const c=typeof last.content==='string'?[{type:'text',text:last.content}]:last.content.map(b=>({...b}));c[c.length-1]={...c[c.length-1],cache_control:{type:'ephemeral'}};last.content=c}
+  if(last){const c=typeof last.content==='string'?[{type:'text',text:last.content}]:last.content.map(b=>({...b}));const k=c.length-1;if(k>=0&&/^(text|tool_result|tool_use|image|document)$/.test(c[k].type))c[k]={...c[k],cache_control:{type:'ephemeral'}};last.content=c}
   return msgs;
 }
 let voiceModelId=null;
@@ -3751,11 +3754,12 @@ async function voiceModel(){if(voiceModelId)return voiceModelId;if(aiMode()!=='g
   return voiceModelId=voiceModelId||AI_FALLBACK.spar}
 async function asstCall(){
   const model=asst.voice?await voiceModel():await pickModel();   /* im Gespräch immer das schnelle Modell */
-  const tools=ASST_TOOLS.map((t,i)=>i===ASST_TOOLS.length-1?{...t,cache_control:{type:'ephemeral'}}:t);
+  const tools=[...ASST_TOOLS.map((t,i)=>i===ASST_TOOLS.length-1?{...t,cache_control:{type:'ephemeral'}}:t),
+    ...(S.ai&&S.ai.noWeb?[]:[{type:'web_search_20250305',name:'web_search',max_uses:asst.voice?3:5,user_location:{type:'approximate',city:'Berlin',country:'DE',timezone:TZ}}])];
   let res;
   try{res=await fetch(AI_URL+'/messages',{method:'POST',headers:{'content-type':'application/json',...aiHeaders()},body:JSON.stringify({model,max_tokens:asst.voice?700:2048,system:[{type:'text',text:asstSystem(),cache_control:{type:'ephemeral'}}],tools,messages:asstHistory()})})}
   catch(e){throw new AiError('Keine Verbindung zu Claude.')}
-  if(!res.ok)throw await aiError(res);
+  if(!res.ok){const e=await aiError(res);if(/web.?search/i.test(e.message||'')&&!(S.ai&&S.ai.noWeb)){toast('Web-Suche ist in deiner Claude Console noch nicht freigeschaltet – ich frage ohne Internet');S.ai={...S.ai,noWeb:Date.now()};save();return asstCall()}throw e}
   const j=await res.json();aiCostAdd(model,j.usage);return j;
 }
 const TOOL_LABEL={spotify:'steuert Spotify',log_body_fat:'notiert Körperfett',list_body_fat:'liest Körperfett',log_workout:'trägt Training ein',update_workout:'ändert Training',log_water:'trägt Wasser ein',log_weight:'trägt Gewicht ein',log_sleep:'trägt Schlaf ein',log_meal:'trägt Mahlzeit ein',health_day:'liest Gesundheit',delete_health_entry:'löscht Eintrag',list_projects:'liest Projekte',add_project:'neues Projekt',list_project_cards:'liest Projekt-Board',add_project_card:'neue Projektkarte',update_project_card:'ändert Projektkarte',list_events:'liest Kalender',create_event:'trägt Termin ein',update_event:'verschiebt Termin',delete_event:'löscht Termin',navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
@@ -3771,8 +3775,13 @@ async function asstSend(text){
       const r=await asstCall();
       asst.messages.push({role:'assistant',content:r.content});
       const uses=(r.content||[]).filter(b=>b.type==='tool_use');
-      const txt=(r.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
-      if(!uses.length||r.stop_reason!=='tool_use'){if(txt)asstAdd('bot',txt);finalTxt=txt;break}
+      if((r.content||[]).some(b=>b.type==='server_tool_use'))status.textContent='recherchiert im Internet';
+      if(r.stop_reason==='pause_turn'&&step<5){status.textContent='recherchiert';continue}   /* lange Web-Recherche: einfach weitermachen */
+      const txt=(r.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('').replace(/\n{3,}/g,'\n\n').trim();
+      if(!uses.length||r.stop_reason!=='tool_use'){
+        const src=[];for(const b of r.content||[])if(b.type==='text')for(const c of b.citations||[])if(c.url&&!src.some(x=>x.url===c.url))src.push({url:c.url,title:c.title||c.url});
+        const shown=txt+(src.length&&!asst.voice?'\n\n**Quellen:** '+src.slice(0,5).map(x=>`[${x.title.replace(/[\[\]]/g,'').slice(0,60)}](${x.url})`).join(' · '):'');
+        if(shown)asstAdd('bot',shown);finalTxt=txt;break}
       const results=[];
       for(const u of uses){
         status.textContent=TOOL_LABEL[u.name]||'arbeitet';
@@ -3811,7 +3820,7 @@ function asstUndo(){
   save();render();toast('Änderungen des Assistenten rückgängig gemacht');
   asst.messages.push({role:'user',content:'(Hinweis: Der Nutzer hat deine letzten Änderungen in der App rückgängig gemacht.)'},{role:'assistant',content:[{type:'text',text:'Verstanden, die letzten Änderungen sind zurückgenommen.'}]});
 }
-const mdLite=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^- (.*)$/gm,'• $1').replace(/\n/g,'<br>');
+const mdLite=t=>esc(t).replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g,(m,l,u)=>`<a href="${u.replace(/&amp;/g,'&').replace(/"/g,'%22')}" target="_blank" rel="noopener">${l}</a>`).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^- (.*)$/gm,'• $1').replace(/\n/g,'<br>');
 function asstAdd(kind,text){
   const log=$('#asstLog');const d=document.createElement('div');d.className='msg '+kind;
   if(kind==='bot')d.innerHTML=mdLite(text);else d.textContent=text;
