@@ -672,7 +672,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.22';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.23';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1100,20 +1100,20 @@ async function gvReq(path,body,key){
   let r;try{r=await fetch(gvBase()+path,{method:body?'POST':'GET',headers:{'Govee-API-Key':key||gvCfg().key,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})}
   catch(e){throw new Error(gvCfg().proxy?'Weiterleitung nicht erreichbar':'Govee lässt keine direkten Anfragen aus dem Browser zu – trag unten die Weiterleitung ein')}
   let j={};try{j=await r.json()}catch(e){}
-  if(!r.ok||(j.code&&j.code!==200))throw new Error(r.status===401||j.code===401?'Govee-Schlüssel ungültig':'Govee: '+(j.message||j.msg||r.status));
+  if(!r.ok||(j.code&&j.code!==200))throw new Error(r.status===401||j.code===401?'Govee-Schlüssel ungültig (falls du mehrmals einen beantragt hast: nur der neueste gilt)':r.status===429||j.code===429?'Govee: zu viele Anfragen, kurz warten':'Govee: '+(j.message||j.msg||r.status));
   return j;
 }
 const gvRid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random());
 const gvCmd=(type,instance,value)=>{const g=gvCfg();return gvReq('/router/api/v1/device/control',{requestId:gvRid(),payload:{sku:g.sku,device:g.device,capability:{type,instance,value}}})};
 const hexInt=h=>parseInt(String(h||'#3b82f6').replace('#',''),16);
-let gvPrev=null,gvBusy=Promise.resolve();
+let gvPrev=null,gvBusy=Promise.resolve(),gvErr='';
 function lampOn(){const g=gvCfg();if(!g.key||!g.device||gvPrev)return;gvPrev={pending:true};
   gvBusy=gvBusy.then(async()=>{
     try{const st=await gvReq('/router/api/v1/device/state',{requestId:gvRid(),payload:{sku:g.sku,device:g.device}});
       const caps=(st.payload&&st.payload.capabilities)||[],get=i=>{const c=caps.find(c=>c.instance===i);return c&&c.state?c.state.value:undefined};
       gvPrev={on:get('powerSwitch'),color:get('colorRgb'),bright:get('brightness')}}catch(e){gvPrev={on:undefined}}
     try{await gvCmd('devices.capabilities.on_off','powerSwitch',1);await gvCmd('devices.capabilities.color_setting','colorRgb',hexInt(g.color));
-      if(g.bright)await gvCmd('devices.capabilities.range','brightness',+g.bright)}catch(e){console.warn(e);toast(String(e.message||e).slice(0,140))}
+      if(g.bright)await gvCmd('devices.capabilities.range','brightness',+g.bright);gvErr=''}catch(e){console.warn(e);gvErr=String(e.message||e);toast(gvErr.slice(0,140))}
   })}
 function lampRestore(){const g=gvCfg();if(!gvPrev)return;
   gvBusy=gvBusy.then(async()=>{const p=gvPrev;gvPrev=null;if(!p||!g.key)return;
@@ -1129,14 +1129,15 @@ function bindGovee(){
   $('#gv_save').onclick=async()=>{const k=$('#gv_key').value.trim()||gvCfg().key,px=$('#gv_proxy')?$('#gv_proxy').value.trim():'';
     if(!k){m.textContent='Bitte einen Govee-API-Schlüssel eingeben.';return}
     setGv({proxy:px});m.textContent='Suche Lampen …';
-    try{const ds=await gvLoadDevices(k);if(!ds.length)throw new Error('Keine steuerbaren Geräte gefunden');
+    try{const ds=await gvLoadDevices(k);if(!ds.length)throw new Error('Govee findet keine steuerbaren Geräte – die Lampe muss in der Govee-App per WLAN verbunden sein (reine Bluetooth-Lampen gehen nicht über die Govee-Cloud)');
       const cur=ds.find(d=>d.device===gvCfg().device)||ds[0];setGv({key:k,devices:ds,device:cur.device,sku:cur.sku,name:cur.name,color:gvCfg().color||'#3b82f6'});
       openData();setTimeout(()=>{const x=$('#gv_msg');if(x)x.textContent=`✓ ${ds.length} Gerät${ds.length===1?'':'e'} gefunden – wähle deine Lampe und teste sie.`},50)}
     catch(e){m.textContent='⚠ '+e.message}};
   if($('#gv_dev'))$('#gv_dev').onchange=e=>{const d=(gvCfg().devices||[]).find(x=>x.device===e.target.value);if(d)setGv({device:d.device,sku:d.sku,name:d.name})};
   if($('#gv_color'))$('#gv_color').onchange=e=>setGv({color:e.target.value});
   if($('#gv_bright'))$('#gv_bright').onchange=e=>setGv({bright:e.target.value?Math.max(1,Math.min(100,+e.target.value)):''});
-  if($('#gv_test'))$('#gv_test').onclick=()=>{m.textContent='Lampe an … (5 Sekunden)';lampOn();setTimeout(()=>{lampRestore();gvBusy.then(()=>{const x=$('#gv_msg');if(x)x.textContent='✓ Test fertig – zurück im vorherigen Zustand.'})},5000)};
+  if($('#gv_test'))$('#gv_test').onclick=()=>{m.textContent='Lampe an … (5 Sekunden)';gvErr='';lampOn();gvBusy.then(()=>{if(gvErr){const x=$('#gv_msg');if(x)x.textContent='⚠ '+gvErr}});
+    setTimeout(()=>{const e=gvErr;lampRestore();gvBusy.then(()=>{const x=$('#gv_msg');if(x)x.textContent=e?'⚠ Govee meldet: '+e:'✓ Test fertig – zurück im vorherigen Zustand. Hat die Lampe geleuchtet? Wenn nicht: ist sie in der Govee-App per WLAN (nicht nur Bluetooth) verbunden?'})},5000)};
   if($('#gv_del'))$('#gv_del').onclick=()=>{if(confirm('Govee-Verbindung entfernen?')){const a={...(S.ai||{})};delete a.gv;S.ai=Object.keys(a).length?a:null;save();openData()}};
 }
 /* ============ Stimme (ElevenLabs) und Gesprächsmodus ============
