@@ -670,7 +670,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.16';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.17';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1311,8 +1311,8 @@ async function micRecord(){
   const t0=performance.now();let floor=0,nf=0,spoke=0,first=0,lastLoud=0,lv=0;
   await new Promise(res=>{const iv=setInterval(()=>{
     an.getFloatTimeDomainData(buf);let s=0;for(const x of buf)s+=x*x;const rms=Math.sqrt(s/buf.length),now=performance.now();
-    if(now-t0<350){floor+=rms;nf++;return}               /* Grundrauschen messen */
-    const thr=Math.max(.012,(floor/Math.max(1,nf))*2.6);
+    if(now-t0<350){floor=nf?Math.min(floor,rms):rms;nf++;return}   /* Grundrauschen: leisester Wert am Anfang */
+    const thr=Math.min(.05,Math.max(.01,floor*2.6));
     lv=lv*.6+Math.min(1,rms/(thr*4))*.4;Orb.level(lv);
     if(rms>thr){if(!first)first=now;lastLoud=now;if(now-first>180)spoke=1}
     if(mic.cancel||(spoke&&now-lastLoud>900)||(!spoke&&now-t0>(mic.byWake?5500:8000))||now-t0>30000){clearInterval(iv);res()}
@@ -1377,11 +1377,11 @@ async function wakeStart(){
     try{rec.setWords(true)}catch(e){}
     /* Auslösen nur beim fertigen Ergebnis, mit sicherer Erkennung, am Anfang einer kurzen Äußerung –
        und solange Musik läuft nur mit „Hey Cortana“ (Songtexte lösen sonst leicht aus) */
-    const check=res=>{if(!wake.run||performance.now()<wake.cool||!res)return;const w=(res.result||[]).filter(x=>x.word!=='[unk]'||true);
+    const check=res=>{if(res){(wake.log=wake.log||[]).push(res);if(wake.log.length>20)wake.log.shift();if(res.text){wake.heard=res.text;const hm=$('#wk_heard');if(hm)hm.textContent='Zuletzt gehört: „'+res.text.replace(/\[unk\]/g,'…')+'“'+(WAKE_RE.test(res.text)?' ✓':'')}}if(!wake.run||performance.now()<wake.cool||!res)return;const w=(res.result||[]).filter(x=>x.word!=='[unk]'||true);
       if(!WAKE_RE.test(String(res.text||'')))return;
       for(let i=0;i<w.length-1;i++){if(!/^(kort|kurt|korte)$/.test(w[i].word)||w[i+1].word!=='anna')continue;
         const c1=w[i].conf==null?1:w[i].conf,c2=w[i+1].conf==null?1:w[i+1].conf,hey=i>0&&/^(hey|hallo)$/.test(w[i-1].word);
-        if(c1<.6||c2<.85||i>2||w.length>6)continue;
+        if(c1<.55||c2<.7||i>2||w.length>6)continue;
         if(wake.music&&!hey)continue;
         wakeFire();return}};
     rec.on('result',m=>check(m.result));
@@ -4362,7 +4362,7 @@ function openData(){
   <h4>„Hey Cortana“</h4>
   <p class="muted">Sag „Hey Cortana“ und Cortana hört zu – ohne Tippen. Die Erkennung läuft komplett auf diesem Gerät; erst nach dem Aktivierungswort wird etwas verarbeitet. Beim ersten Einschalten lädt Cortana einmalig ein Sprachmodell (ca. 45 MB). Funktioniert, solange die App offen ist – auf dem iPhone nur bei eingeschaltetem Bildschirm. Gilt nur für dieses Gerät. Während Spotify spielt, reagiert Cortana nur auf das vollständige „Hey Cortana“.</p>
   <label class="row" style="gap:10px;align-items:center;cursor:pointer"><input type="checkbox" id="wk_on" ${wakeWanted()?'checked':''} style="width:22px;height:22px"> <span>Auf „Hey Cortana“ hören</span></label>
-  <div id="wk_msg" class="muted" style="margin:8px 0"></div>
+  <div id="wk_msg" class="muted" style="margin:8px 0"></div><div id="wk_heard" class="muted" style="margin:-4px 0 8px;font-size:13px"></div>
   <h4>Lampe – Govee</h4>
   <p class="muted">Deine Govee-Lampe leuchtet, solange du mit Cortana sprichst (ab dem Tippen auf die Mitte bis zum Ende des Gesprächs), danach kehrt sie in ihren vorherigen Zustand zurück. Den Schlüssel bekommst du in der Govee-Home-App: Profil → Über uns → API-Key beantragen.</p>
   <div class="row"><input id="gv_key" type="password" class="grow" autocomplete="off" placeholder="${gvCfg().key?'gespeichert – zum Ändern neuen Schlüssel eingeben':'Govee-API-Key'}"><button id="gv_save" class="primary">${gvCfg().key?'Geräte neu laden':'Speichern'}</button>${gvCfg().key?'<button id="gv_del" type="button">Entfernen</button>':''}</div>
