@@ -1,0 +1,13 @@
+# Einmaliger Test: schickt die Govee-API CORS-Header für Browser-Anfragen?
+name: Govee-CORS-Test
+on:
+  push:
+    paths: [".github/workflows/govee-cors.yml"]
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s -i -X OPTIONS https://openapi.api.govee.com/router/api/v1/user/devices -H "Origin: https://lucashcandido.github.io" -H "Access-Control-Request-Method: GET" -H "Access-Control-Request-Headers: govee-api-key,content-type" | head -20
+          echo ----
+          curl -s -i https://openapi.api.govee.com/router/api/v1/user/devices -H "Origin: https://lucashcandido.github.io" -H "Govee-API-Key: test" | head -20
