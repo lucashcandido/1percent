@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   push:
     paths: [".github/workflows/wake-audio.yml"]
+permissions:
+  contents: write
 jobs:
   audio:
     runs-on: ubuntu-latest
@@ -15,5 +17,6 @@ jobs:
             sox s.wav a.wav s.wav a.wav s.wav out_${v/+/_}.wav
           done
           ls -la
-      - uses: actions/upload-artifact@v4
-        with: {name: wake-audio, path: "out_*.wav"}
+      - run: |
+          git init -q t && mv out_*.wav t/ && cd t && git checkout -q -b test-audio && git add . && git -c user.name=bot -c user.email=bot@x commit -qm audio
+          git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} test-audio
