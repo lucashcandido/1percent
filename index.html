@@ -660,7 +660,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.4';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.5';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -3961,7 +3961,7 @@ async function checkUpdate(){
   if(updShown||location.protocol==='file:'||Date.now()-updLast<60000)return;updLast=Date.now();
   try{
     const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;
-    const m=/const APP_VERSION='2026-12-08.4']+)'/.exec(await r.text());
+    const m=/const APP_VERSION='([^']+)'/.exec(await r.text());
     if(m&&m[1]!==APP_VERSION){
       const busy=$('#modalBg')||woRec||mealBusy||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))||(stage&&stage.rows&&stage.rows.length);
       if(!busy){persist();location.replace(location.pathname+'?v='+encodeURIComponent(m[1])+location.hash);return}
