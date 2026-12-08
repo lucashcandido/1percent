@@ -4368,7 +4368,7 @@ function openData(){
     <div class="field" style="margin-top:8px"><label for="el_vid">Stimmen-ID (z. B. aus der Voice Library)</label><input id="el_vid" type="text" autocomplete="off" spellcheck="false" value="${esc(elCfg().voice||'')}" placeholder="${EL_VOICE}"></div>
     <div class="row" style="margin-top:8px"><button id="el_test" type="button">Stimme testen</button></div>`:''}
   <div id="el_msg" class="muted" style="margin:8px 0"></div>
-  <h4>„Cortana“</h4>
+  <h4>Aktivierungswort „Cortana“</h4>
   <p class="muted">Sag „Cortana“ und sie hört zu – ohne Tippen. Die Erkennung läuft komplett auf diesem Gerät; erst nach dem Aktivierungswort wird etwas verarbeitet. Beim ersten Einschalten lädt Cortana einmalig ein Sprachmodell (ca. 45 MB). Funktioniert, solange die App offen ist – auf dem iPhone nur bei eingeschaltetem Bildschirm. Gilt nur für dieses Gerät. </p>
   <label class="row" style="gap:10px;align-items:center;cursor:pointer"><input type="checkbox" id="wk_on" ${wakeWanted()?'checked':''} style="width:22px;height:22px"> <span>Auf „Cortana“ hören</span></label>
   <div id="wk_msg" class="muted" style="margin:8px 0"></div><div id="wk_heard" class="muted" style="margin:-4px 0 8px;font-size:13px"></div>
