@@ -631,7 +631,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1178,9 +1178,59 @@ function voiceDay(t,now){
   if(m){const cur=new Date(now+'T12:00').getDay();let d=(wd.indexOf(m[1])-cur+7)%7;if(d===0&&/nächste/.test(t))d=7;return shiftDay(now,d)}
   return now;
 }
+/* ============ Vorlesen: Cortana fasst zusammen, was gerade auf dem Bildschirm ist ============ */
+const euro=n=>{const v=Math.abs(n),r=v>=100?Math.round(v):Math.round(v*100)/100;return r.toLocaleString('de-DE',r%1?{minimumFractionDigits:2,maximumFractionDigits:2}:{maximumFractionDigits:0})+' Euro'};
+const sayList=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' und '+a[a.length-1];
+function finSpeech(){
+  const yr=view==='year',key=yr?String(curYear):view==='day'?curDay:curMonth;
+  const all=S.tx.filter(t=>t.date.startsWith(key)&&accOk(t)),sm=sums(all);
+  const name=yr?'Im Jahr '+curYear:view==='day'?(curDay===todayISO()?'Heute':'Am '+dayLabel(curDay)):'Im '+monthLabel(curMonth).replace(/ \d{4}$/,curMonth.slice(0,4)===todayISO().slice(0,4)?'':' $&');
+  if(!all.length)return `${name} gibt es noch keine Buchungen${filter.acc!=='*'?' auf diesem Konto':''}.`;
+  let out=`${name}: `+[sm.inc?`Einnahmen ${euro(sm.inc)}`:'',sm.exp?`Ausgaben ${euro(sm.exp)}`:''].filter(Boolean).join(', ');
+  if(view==='month'){const f=fixSpent([curMonth]);if(f)out+=`, davon ${euro(f)} Fixkosten`}
+  out+=`. ${sm.net>=0?'Du bist mit '+euro(sm.net)+' im Plus':'Du bist mit '+euro(sm.net)+' im Minus'}.`;
+  const g={};for(const t of all)if(t.amount<0&&!isXfer(t)){const k=catLabel(t.category);g[k]=(g[k]||0)+t.amount}
+  const top=Object.entries(g).sort((a,b)=>a[1]-b[1]).slice(0,3);
+  if(top.length)out+=` Am meisten ging für ${sayList(top.map(([k,v])=>`${k} mit ${euro(v)}`))} raus.`;
+  if(yr){const ms=[...new Set(all.map(t=>t.date.slice(0,7)))].filter(m=>!(S.yoff||[]).includes(m));if(ms.length>1){const avg=ms.reduce((a,m)=>a+sums(all.filter(t=>t.date.startsWith(m))).net,0)/ms.length;out+=` Im Schnitt ${avg>=0?'bleiben':'fehlen'} dir ${euro(avg)} pro Monat.`}}
+  if(view==='day'){const l=all.slice(0,6).map(t=>`${t.desc||catLabel(t.category)} ${euro(t.amount)}`);out+=` Buchungen: ${sayList(l)}${all.length>6?' und weitere':''}.`}
+  if(filter.q||filter.cat!=='*'){const l=all.filter(t=>(filter.cat==='*'||(t.category||'')===filter.cat)&&(!filter.q||norm(t.desc+' '+(t.note||'')).includes(norm(filter.q))));
+    out+=` Gefiltert nach ${[filter.q&&'„'+filter.q+'“',filter.cat!=='*'&&filter.cat].filter(Boolean).join(' und ')}: ${l.length} Buchung${l.length===1?'':'en'}, zusammen ${euro(l.reduce((a,t)=>a+t.amount,0))}.`}
+  return out;
+}
+function woSpeech(){
+  const day=woSel,l=S.wo.filter(w=>isWorkout(w)&&w.ts&&w.ts.slice(0,10)===day).sort((a,b)=>a.ts.localeCompare(b.ts));
+  const when=day===todayISO()?'Heute':tdLabel(day)==='Gestern'?'Gestern':'Am '+tdLabel(day);
+  let out=l.length?`${when} ${l.length===1?'hast du ein Training':'hast du '+l.length+' Trainings'}: ${sayList(l.map(w=>(w.title||'Training')+((w.ex||[]).length?' mit '+sayList(w.ex.slice(0,4).map(e=>e.name).filter(Boolean)):'')))}.`:`${when} hast du nicht trainiert.`;
+  if(!l.length){const lw=S.wo.filter(w=>isWorkout(w)&&w.ts&&w.ts.slice(0,10)<=day).sort((a,b)=>b.ts.localeCompare(a.ts))[0];if(lw)out+=` Dein letztes Training war ${lw.title||'ein Training'}, ${woDay(lw.ts).replace(/, \d\d:\d\d$/,'')}.`}
+  const st=day===todayISO()?muscleState():muscleState(undefined,new Date(day+'T23:59:59').getTime()),act=MKEYS.filter(m=>st[m]&&st[m].lvl);
+  out+=act.length?` Noch in der Erholung: ${sayList(act.map(m=>MUSCLES[m]))}.`:' Alle Muskelgruppen sind erholt.';
+  return out;
+}
+function hubSpeech(){
+  const h=new Date().getHours(),greet=h<5?'Gute Nacht':h<11?'Guten Morgen':h<18?'Guten Tag':'Guten Abend';
+  const m=todayISO().slice(0,7),sm=sums(S.tx.filter(t=>t.date.startsWith(m)));
+  return `${greet}. ${todoSpeech(todayISO())} Diesen Monat bist du bisher mit ${euro(sm.net)} im ${sm.net>=0?'Plus':'Minus'}.`;
+}
+function screenSpeech(){
+  if($('#modalBg')){const h=$('#modalBg h3');return (h?h.textContent+'. ':'')+'Ein Fenster ist geöffnet. Sag „schließen“, um zurückzugehen.'}
+  if(view==='todo')return todoSpeech(todoDay);
+  if(view==='workout')return woSpeech();
+  if(view==='month'||view==='day'||view==='year')return finSpeech();
+  if(view==='hub')return hubSpeech();
+  if(view==='settings')return 'Das sind die Einstellungen – Kategorien, Regeln, Konten und Fixkosten.';
+  return 'Ich sehe hier nichts zum Vorlesen.';
+}
+/* Für Claude: der sichtbare Inhalt als Text (für Detailfragen wie „lies mir die Buchungen vor“) */
+function screenText(){const root=$('#modalBg')||$('#app');if(!root)return '';const c=root.cloneNode(true);c.querySelectorAll('svg,script,style,select,input,textarea,.navarrow').forEach(e=>e.remove());
+  return c.innerText.replace(/[ \t]+/g,' ').replace(/\n{2,}/g,'\n').trim().slice(0,9000)}
 function voiceCommand(raw,conversational){
   const t=raw.toLowerCase().replace(/[.!?,]/g,' ').replace(/\s+/g,' ').trim(),now=todayISO(),say=m=>{if(!conversational)toast('Cortana: '+m);return m};
   const go=v=>{view=v;render();scrollTo(0,0)};
+  /* Bildschirm vorlesen */
+  if(/^(lies|lese|lies mir)( (das|es|alles|den bildschirm|die seite))?( (mal|bitte))? ?(vor)?$|^vorlesen$|^was (sehe ich|steht (hier|da)|ist hier|siehst du)|^(fass|fasse)( (das|es|alles))? zusammen$|^zusammenfassung$|^überblick$|^wie (sieht es|siehts) aus$/.test(t))return screenSpeech();
+  if(/^(was|wann) (habe|hab) ich (heute |gestern |zuletzt |diese woche )?trainiert|^(mein |das )?(letztes |heutiges )?training vorlesen|^welche muskeln/.test(t)){woSel=/gestern/.test(t)?shiftDay(now,-1):now;
+    if(/zuletzt/.test(t)){const lw=S.wo.filter(w=>isWorkout(w)&&w.ts).sort((a,b)=>b.ts.localeCompare(a.ts))[0];if(lw)woSel=lw.ts.slice(0,10)}go('workout');return woSpeech()}
   /* ToDos vorlesen */
   if(/^(was (steht|liegt|habe ich|hab ich|muss ich|ist)\b.*\b(an|vor|zu tun|erledigen|offen|geplant|termine?)\b|lies\b.*\b(todos?|to-dos?|aufgaben|termine)|(meine |die )?(todos?|to-dos?|aufgaben|termine)( für| von)? ?(heute|morgen|übermorgen|gestern|am \w+|\w+tag|mittwoch)?( vor(lesen)?)?$|was ist (heute |morgen )?noch offen|wie sieht (mein|der) tag aus|was gibt'?s heute)/.test(t)){
     todoDay=voiceDay(t,now);go('todo');return todoSpeech(todoDay)}
@@ -2968,6 +3018,8 @@ const ASST_TOOLS=[
   input_schema:{type:'object',properties:{from:{type:'string',description:'YYYY-MM-DD'},to:{type:'string',description:'YYYY-MM-DD, einschließlich'},include_done:{type:'boolean'},search:{type:'string'}}}},
  {name:'add_todo',description:'Legt ein neues ToDo an.',input_schema:{type:'object',required:['text'],properties:{text:{type:'string'},date:{type:'string',description:'YYYY-MM-DD, Standard heute'}}}},
  {name:'set_todo_done',description:'Hakt ein ToDo ab (oder öffnet es wieder). id aus list_todos.',input_schema:{type:'object',required:['id'],properties:{id:{type:'string'},done:{type:'boolean'}}}},
+ {name:'read_screen',description:'Liefert den Text, der gerade auf dem Bildschirm der App zu sehen ist (z. B. Buchungsliste, Kategorien, Training). Nutze es, wenn der Nutzer etwas vorgelesen haben möchte oder nach dem fragt, was er gerade sieht – auch direkt nach navigate.',input_schema:{type:'object',properties:{}}},
+ {name:'list_workouts',description:'Trainingseinheiten des Nutzers im Zeitraum (Titel, Zeitpunkt, Übungen, Muskelgruppen).',input_schema:{type:'object',properties:{from:{type:'string',description:'YYYY-MM-DD'},to:{type:'string',description:'YYYY-MM-DD'}}}},
  {name:'navigate',description:'Öffnet eine Ansicht der App auf dem Bildschirm des Nutzers. Nutze es immer, wenn er etwas sehen, öffnen, anzeigen oder hingehen möchte. Kombinierbar mit Suche, Kategorie- und Konto-Filter und der Overview (Diagramme).',
   input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','finanzen_monat','finanzen_tag','finanzen_jahr','todos','training','einstellungen','sync_daten']},
    month:{type:'string',description:'YYYY-MM'},day:{type:'string',description:'YYYY-MM-DD'},year:{type:'integer'},search:{type:'string',description:'Suchtext für die Buchungsliste; leer = Suche zurücksetzen'},
@@ -2994,6 +3046,10 @@ function asstCatErr(cat,amount){if(cat===''||cat==null)return '';return S.cats.s
 function asstRun(name,a){
   a=a||{};
   if(name==='navigate')return navRun(a);
+  if(name==='read_screen')return {ansicht:view,zusammenfassung:screenSpeech(),text:screenText()};
+  if(name==='list_workouts'){const t=todayISO(),f=a.from||shiftDay(t,-14),to=a.to||t;
+    const l=S.wo.filter(w=>isWorkout(w)&&w.ts&&w.ts.slice(0,10)>=f&&w.ts.slice(0,10)<=to).sort((x,y)=>x.ts.localeCompare(y.ts));
+    return {anzahl:l.length,trainings:l.slice(-60).map(w=>({zeit:w.ts,titel:w.title||'Training',uebungen:(w.ex||[]).map(exText),muskeln:(w.muscles||[]).map(m=>MUSCLES[m]||m),notiz:w.note||undefined}))}}
   if(name==='list_todos'){const t=todayISO(),f=a.from||t,to=a.to||f,q=(a.search||'').toLowerCase();
     const l=(S.todo||[]).filter(x=>!x.kind&&((x.date>=f&&x.date<=to)||(!a.from&&!a.to&&x.src!=='gcal'&&!x.done&&x.date<t))&&(a.include_done||!x.done)&&(!q||x.text.toLowerCase().includes(q)))
       .sort((x,y)=>x.date.localeCompare(y.date)||String(x.time||'99').localeCompare(String(y.time||'99'))||(x.c||0)-(y.c||0));
@@ -3073,6 +3129,8 @@ Regeln für dich:
 - Ausgaben haben negative, Einnahmen positive Beträge. Ausgaben bekommen nur Ausgaben-, Einnahmen nur Einnahmen-Kategorien.
 - Ist unklar, welche Buchungen gemeint sind, oder träfe eine Änderung/Löschung unerwartet viele (mehr als 15), frage kurz nach, statt zu raten – außer der Nutzer hat es eindeutig so verlangt.
 - Für Fragen zu Summen nutze summarize.
+- Soll etwas vorgelesen werden („lies vor“, „was steht da“, „lies mir die Buchungen vor“), nutze read_screen (ggf. nach navigate) und fasse in natürlicher Sprache zusammen; Beträge gerundet in Euro, keine Listen mit mehr als 6 Einträgen ohne Nachfrage.
+- Fragen zum Training beantwortest du mit list_workouts.
 - Fragen zu ToDos, Aufgaben, Terminen oder „was steht an“ beantwortest du mit list_todos; abhaken mit set_todo_done, neue mit add_todo. Beim Vorlesen: Termine mit Uhrzeit zuerst, kurz und natürlich.
 - Will der Nutzer etwas sehen oder öffnen (Monat, Tag, Jahr, Overview, ToDos, Training, Einstellungen, eine Suche oder Kategorie), nutze navigate und bestätige danach in einem kurzen Satz, was jetzt zu sehen ist.
 - Antworte kurz auf Deutsch: was du gefunden bzw. geändert hast (Anzahl, wichtigste Beispiele mit Datum und Betrag). Kein Markdown außer **fett** und Listen mit „- “.${voiceRule}`;
@@ -3094,7 +3152,7 @@ async function asstCall(){
   if(!res.ok)throw await aiError(res);
   const j=await res.json();aiCostAdd(model,j.usage);return j;
 }
-const TOOL_LABEL={navigate:'öffnet',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
+const TOOL_LABEL={navigate:'öffnet',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
 async function asstSend(text){
   if(asst.busy||!text.trim())return;
   if(!aiKey()){asstAdd('bot','Für den Assistenten brauche ich deinen Claude-API-Schlüssel – trag ihn unter **Sync & Daten → Claude** ein.');return}
