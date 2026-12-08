@@ -669,7 +669,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.13';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.14';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1204,7 +1204,7 @@ function convEnd(msg){setTimeout(()=>{if(!conv.on&&wake.want)wakeStart()},700);l
 function voiceNav(){
   if(conv.on){convEnd();return}
   unlockAudio();micPrepare();try{speechSynthesis.getVoices()}catch(e){}try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
-  wakeStop(true);conv.on=true;Orb.listen('listen');hubBubble('Ich höre zu …','listen');lampOn();spDuck(true);convListen();
+  wakeStop(true);conv.on=true;mic.byWake=false;Orb.listen('listen');hubBubble('Ich höre zu …','listen');lampOn();spDuck(true);convListen();
 }
 function convListenBrowser(){
   /* Fallback: Spracherkennung des Browsers – Zuhören bis zu einer echten Sprechpause: Der Browser beendet die Erkennung oft schon nach kurzer Stille (v. a. auf dem iPhone).
@@ -1262,7 +1262,7 @@ async function micRecord(){
     const thr=Math.max(.012,(floor/Math.max(1,nf))*2.6);
     lv=lv*.6+Math.min(1,rms/(thr*4))*.4;Orb.level(lv);
     if(rms>thr){if(!first)first=now;lastLoud=now;if(now-first>180)spoke=1}
-    if(mic.cancel||(spoke&&now-lastLoud>1300)||(!spoke&&now-t0>8000)||now-t0>30000){clearInterval(iv);res()}
+    if(mic.cancel||(spoke&&now-lastLoud>1300)||(!spoke&&now-t0>(mic.byWake?5500:8000))||now-t0>30000){clearInterval(iv);res()}
   },50)});
   try{rec.stop()}catch(e){}await stopped;mic.rec=null;try{src.disconnect()}catch(e){}Orb.level(0);
   return mic.cancel||!spoke?null:new Blob(chunks,{type:rec.mimeType||mime||'audio/webm'});
@@ -1319,22 +1319,30 @@ async function wakeStart(){
     const AC=window.AudioContext||window.webkitAudioContext;if(!wake.ac)wake.ac=new AC();
     if(wake.ac.state!=='running')await Promise.race([wake.ac.resume(),new Promise(r=>setTimeout(r,800))]);
     if(wake.ac.state!=='running')throw Object.assign(new Error('gesture'),{gesture:true});
-    wake.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}});
+    wake.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});  /* ohne Sprachverarbeitung – sonst dämpft macOS andere Apps */
     const rec=new wake.model.KaldiRecognizer(wake.ac.sampleRate,JSON.stringify(WAKE_GRAMMAR));wake.rec=rec;wake.hits=0;
-    const check=(t,partial)=>{if(!wake.run||performance.now()<wake.cool)return;t=String(t||'');
-      if(WAKE_RE.test(t)){if(!partial||++wake.hits>=2)wakeFire()}else if(partial)wake.hits=0};
-    rec.on('result',m=>check(m.result&&m.result.text,false));
-    rec.on('partialresult',m=>check(m.result&&m.result.partial,true));
+    try{rec.setWords(true)}catch(e){}
+    /* Auslösen nur beim fertigen Ergebnis, mit sicherer Erkennung, am Anfang einer kurzen Äußerung –
+       und solange Musik läuft nur mit „Hey Cortana“ (Songtexte lösen sonst leicht aus) */
+    const check=res=>{if(!wake.run||performance.now()<wake.cool||!res)return;const w=(res.result||[]).filter(x=>x.word!=='[unk]'||true);
+      if(!WAKE_RE.test(String(res.text||'')))return;
+      for(let i=0;i<w.length-1;i++){if(!/^(kort|kurt|korte)$/.test(w[i].word)||w[i+1].word!=='anna')continue;
+        const c1=w[i].conf==null?1:w[i].conf,c2=w[i+1].conf==null?1:w[i+1].conf,hey=i>0&&/^(hey|hallo)$/.test(w[i-1].word);
+        if(c1<.6||c2<.85||i>2||w.length>6)continue;
+        if(wake.music&&!hey)continue;
+        wakeFire();return}};
+    rec.on('result',m=>check(m.result));
     const src=wake.ac.createMediaStreamSource(wake.stream),node=wake.ac.createScriptProcessor(4096,1,1),mute=wake.ac.createGain();mute.gain.value=0;
     node.onaudioprocess=e=>{if(wake.run)try{rec.acceptWaveform(e.inputBuffer)}catch(err){}};
     src.connect(node);node.connect(mute);mute.connect(wake.ac.destination);wake.node={src,node,mute};
     wake.run=true;wake.cool=performance.now()+800;
+    clearInterval(wake.mt);const chkMusic=()=>{if(!wake.run||!spReady())return;spApi('GET','/me/player').then(p=>{wake.music=!!(p&&p.is_playing)}).catch(()=>{})};chkMusic();wake.mt=setInterval(chkMusic,30000);
   }catch(e){console.warn(e);wakeStop(true);
     if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))toast('Mikrofon nicht erlaubt – „Hey Cortana“ braucht das Mikrofon');
     else if(!(e&&e.gesture))toast('„Hey Cortana“: '+String(e.message||e).slice(0,100))}
   wake.loading=false;wakeUI();
 }
-function wakeStop(keepWant){wake.run=false;
+function wakeStop(keepWant){wake.run=false;clearInterval(wake.mt);
   if(wake.node){try{wake.node.src.disconnect();wake.node.node.disconnect();wake.node.mute.disconnect()}catch(e){}wake.node.node.onaudioprocess=null;wake.node=null}
   if(wake.rec){try{wake.rec.remove()}catch(e){}wake.rec=null}
   if(wake.stream){wake.stream.getTracks().forEach(t=>t.stop());wake.stream=null}
@@ -1346,7 +1354,7 @@ function wakeChime(){try{const ac=mic.ac||wake.ac;if(!ac)return;if(ac.state!=='r
 function wakeFire(){
   if(conv.on)return;wakeStop(true);
   micPrepare();try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}wakeChime();
-  conv.on=true;Orb.listen('listen');hubBubble('Ich höre zu …','listen');lampOn();spDuck(true);
+  conv.on=true;mic.byWake=true;Orb.listen('listen');hubBubble('Ich höre zu …','listen');lampOn();spDuck(true);
   setTimeout(()=>{if(conv.on)convListen()},280);   /* kurz warten, damit der Signalton nicht mit aufgenommen wird */
 }
 /* Der Browser erlaubt Mikrofon und Ton erst nach einer Berührung – darum startet das Zuhören beim ersten Tippen in die App */
@@ -4295,7 +4303,7 @@ function openData(){
     <div class="row" style="margin-top:8px"><button id="el_test" type="button">Stimme testen</button></div>`:''}
   <div id="el_msg" class="muted" style="margin:8px 0"></div>
   <h4>„Hey Cortana“</h4>
-  <p class="muted">Sag „Hey Cortana“ und Cortana hört zu – ohne Tippen. Die Erkennung läuft komplett auf diesem Gerät; erst nach dem Aktivierungswort wird etwas verarbeitet. Beim ersten Einschalten lädt Cortana einmalig ein Sprachmodell (ca. 45 MB). Funktioniert, solange die App offen ist – auf dem iPhone nur bei eingeschaltetem Bildschirm. Gilt nur für dieses Gerät.</p>
+  <p class="muted">Sag „Hey Cortana“ und Cortana hört zu – ohne Tippen. Die Erkennung läuft komplett auf diesem Gerät; erst nach dem Aktivierungswort wird etwas verarbeitet. Beim ersten Einschalten lädt Cortana einmalig ein Sprachmodell (ca. 45 MB). Funktioniert, solange die App offen ist – auf dem iPhone nur bei eingeschaltetem Bildschirm. Gilt nur für dieses Gerät. Während Spotify spielt, reagiert Cortana nur auf das vollständige „Hey Cortana“.</p>
   <label class="row" style="gap:10px;align-items:center;cursor:pointer"><input type="checkbox" id="wk_on" ${wakeWanted()?'checked':''} style="width:22px;height:22px"> <span>Auf „Hey Cortana“ hören</span></label>
   <div id="wk_msg" class="muted" style="margin:8px 0"></div>
   <h4>Lampe – Govee</h4>
