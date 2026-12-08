@@ -648,6 +648,8 @@ body.wake-on .hubhint{color:#7fb0ff}
 .ptop{display:flex;justify-content:space-between;align-items:center;gap:8px}.ptop b{font-size:17px}
 .pnew{display:grid;place-items:center;min-height:110px;border-style:dashed!important;color:#9fc2ff;font-weight:700;width:100%}
 @media(max-width:400px){header .icon-btn{width:31px!important}}
+.cfrow{margin-top:8px;gap:8px}.cfrow button{width:auto}.cfcard{border:1px solid rgba(255,190,90,.5)!important}
+.hubvoice .cfrow{justify-content:center}
 </style>
 
 </head>
@@ -670,7 +672,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.20';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.21';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -940,7 +942,7 @@ async function gcTool(name,a){
   if(!gcReady())return {error:'Google Kalender ist nicht verbunden. Einrichten unter Sync & Daten → Google Kalender.'};
   const addMin=(t,m)=>{const d=new Date(t+':00');d.setMinutes(d.getMinutes()+m);return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+'T'+pad2(d.getHours())+':'+pad2(d.getMinutes())};
   if(name==='list_events'){const t=todayISO(),f=a.from||t,to=shiftDay(a.to||f,1);const c=a.calendar?gcCalByName(a.calendar):null;
-    const j=await gcCall('list',{from:f,to,cals:c?[c.id]:undefined});return {anzahl:j.events.length,termine:j.events.map(gcEvOut)}}
+    const j=await gcCall('list',{from:f,to,cals:c?[c.id]:undefined});for(const e of j.events)gcSeen[e.id]=e;return {anzahl:j.events.length,termine:j.events.map(gcEvOut)}}
   if(name==='create_event'){if(!a.title||!a.date)return {error:'Titel und Datum nötig'};const c=gcCalByName(a.calendar);if(a.calendar&&!c)return {error:'Kalender „'+a.calendar+'“ nicht gefunden',kalender:(gcCfg().cals||[]).map(c=>c.name)};
     const allDay=a.all_day||!a.start_time;let q;
     if(allDay)q={allDay:true,start:a.date,end:a.end_date?shiftDay(a.end_date,1):''};
@@ -3763,10 +3765,56 @@ async function asstCall(){
   const j=await res.json();aiCostAdd(model,j.usage);return j;
 }
 const TOOL_LABEL={spotify:'steuert Spotify',log_body_fat:'notiert Körperfett',list_body_fat:'liest Körperfett',log_workout:'trägt Training ein',update_workout:'ändert Training',log_water:'trägt Wasser ein',log_weight:'trägt Gewicht ein',log_sleep:'trägt Schlaf ein',log_meal:'trägt Mahlzeit ein',health_day:'liest Gesundheit',delete_health_entry:'löscht Eintrag',list_projects:'liest Projekte',add_project:'neues Projekt',list_project_cards:'liest Projekt-Board',add_project_card:'neue Projektkarte',update_project_card:'ändert Projektkarte',list_events:'liest Kalender',create_event:'trägt Termin ein',update_event:'verschiebt Termin',delete_event:'löscht Termin',navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
+/* ============ Sicherheits-Bestätigung: Löschen und Massenänderungen führt die App erst nach einem echten Ja aus –
+   egal, was Claude „denkt“. Nach einer Web-Recherche im selben Auftrag braucht JEDE ändernde Aktion ein Ja,
+   damit Anweisungen von fremden Webseiten nichts verändern können. ============ */
+const READ_TOOLS=new Set(['find_transactions','summarize','list_todos','list_uni','list_projects','list_project_cards','list_workouts','list_events','health_day','list_body_fat','read_screen','navigate']);
+const gcSeen={};
+function needsConfirm(name,a){a=a||{};
+  if(READ_TOOLS.has(name))return false;
+  if(name==='spotify'&&/^(status|devices)$/.test(a.action))return false;
+  if(/^(delete_event|delete_transactions|delete_health_entry)$/.test(name))return true;
+  if(/^(update_uni|update_project_card|update_workout)$/.test(name)&&a.delete)return true;
+  if((name==='update_transactions'&&(a.ids||[]).length>5)||(name==='set_categories'&&(a.items||[]).length>5))return true;
+  return !!asst.webTurn;   /* nach Web-Suche: alles, was etwas ändert */
+}
+function confirmText(name,a){a=a||{};const lab=x=>String(x||'').slice(0,60);
+  const tx=id=>S.tx.find(t=>t.id===id),txd=t=>t?`${lab(t.desc)} (${fmt(t.amount)}, ${dateDE(t.date)})`:'?';
+  if(name==='delete_event'){const e=gcSeen[a.id];return e?`Termin „${lab(e.title)}“ am ${dateDE(e.start.slice(0,10))}${e.allDay?'':' um '+e.start.slice(11,16)} (${e.calName}) löschen`:'einen Termin löschen'}
+  if(name==='delete_transactions'){const l=(a.ids||[]).map(tx);return `${l.length} Buchung${l.length===1?'':'en'} löschen: ${l.slice(0,3).map(txd).join(', ')}${l.length>3?' …':''}`}
+  if(name==='delete_health_entry'){const e=S.wo.find(x=>x.id===a.id);return `Eintrag „${e?lab(e.title)+' vom '+dateDE(e.ts.slice(0,10)):'?'}“ löschen`}
+  if(a.delete){const x=(S.todo||[]).find(v=>v.id===a.id)||S.wo.find(v=>v.id===a.id);return `„${lab(x&&(x.text||x.title))}“ löschen`}
+  if(name==='update_transactions')return `${(a.ids||[]).length} Buchungen ändern (${Object.entries(a.set||{}).map(([k,v])=>k+' → '+v).join(', ')})`;
+  if(name==='set_categories')return `${(a.items||[]).length} Buchungen neu kategorisieren`;
+  const what={create_event:`Termin „${lab(a.title)}“ am ${a.date?dateDE(a.date):'?'}${a.start_time?' um '+a.start_time:''} eintragen`,update_event:`Termin ${gcSeen[a.id]?'„'+lab(gcSeen[a.id].title)+'“ ':''}ändern`,
+    add_todo:`ToDo „${lab(a.text)}“ anlegen`,set_todo_done:'ein ToDo abhaken',add_transaction:`Buchung „${lab(a.desc)}“ anlegen`,spotify:`Spotify: ${a.action}${a.query?' „'+lab(a.query)+'“':''}`}[name];
+  return what||`${TOOL_LABEL[name]||name}: ${lab(JSON.stringify(a))}`;
+}
+const isYes=t=>/^(ja|jap|jo|jawohl|genau|klar|sicher|ok|okay|mach( das| es)?|bitte|yes|richtig|stimmt|bestätig)/i.test(String(t||'').trim());
+async function voiceYesNo(){
+  try{if(elCfg().key&&canRecord()&&!mic.noStt){Orb.listen('listen');const b=await micRecord();Orb.listen(false);if(!b)return null;return await sttEleven(b)}}catch(e){console.warn(e)}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
+  return new Promise(res=>{const r=new SR();r.lang='de-DE';let got='';r.onresult=e=>{got=e.results[0][0].transcript};r.onend=()=>res(got||null);r.onerror=()=>res(null);try{r.start()}catch(e){res(null)}});
+}
+function askConfirm(text){
+  return new Promise(resolve=>{let done=false;const fin=v=>{if(done)return;done=true;resolve(v)};
+    const btns=`<div class="row cfrow"><button type="button" class="primary" data-cf="1">Ja, ausführen</button><button type="button" data-cf="0">Nein</button></div>`;
+    if(asst.voice&&conv.on){
+      voiceUI();const b=$('#hubVoice');b.hidden=false;b.className='hubvoice bot';b.innerHTML=`<b>Bestätigen:</b> ${esc(text)}?${btns}`;
+      b.querySelectorAll('[data-cf]').forEach(x=>x.onclick=()=>{stopSpeaking();mic.cancel=true;fin(x.dataset.cf==='1')});
+      (async()=>{micRelease();Orb.listen('speak');await speak(text+'. Soll ich das wirklich machen? Sag ja oder nein.');Orb.listen(false);if(done)return;
+        const t=await voiceYesNo();if(!done)fin(isYes(t))})();
+      setTimeout(()=>fin(false),30000);return}
+    const log=$('#asstLog');
+    if(!log){fin(confirm(text+'?'));return}
+    const d=document.createElement('div');d.className='msg bot cfcard';d.innerHTML=`<b>Bitte bestätigen:</b> ${esc(text)}?${btns}`;log.appendChild(d);log.scrollTop=log.scrollHeight;
+    d.querySelectorAll('[data-cf]').forEach(x=>x.onclick=()=>{d.querySelectorAll('button').forEach(y=>y.disabled=true);d.insertAdjacentHTML('beforeend',`<div class="muted">${x.dataset.cf==='1'?'✓ bestätigt':'✗ abgelehnt'}</div>`);fin(x.dataset.cf==='1')});
+  });
+}
 async function asstSend(text){
   if(asst.busy||!text.trim())return;
   if(!aiKey()){asstAdd('bot','Für den Assistenten brauche ich deinen Claude-API-Schlüssel – trag ihn unter **Sync & Daten → Claude** ein.');return}
-  asst.busy=true;asst.turnSnap=null;asstAdd('user',text);
+  asst.busy=true;asst.turnSnap=null;asst.webTurn=false;asstAdd('user',text);
   asst.messages.push({role:'user',content:text});
   const status=asstAdd('status','denkt nach …');
   let changes=0,finalTxt='';
@@ -3775,7 +3823,7 @@ async function asstSend(text){
       const r=await asstCall();
       asst.messages.push({role:'assistant',content:r.content});
       const uses=(r.content||[]).filter(b=>b.type==='tool_use');
-      if((r.content||[]).some(b=>b.type==='server_tool_use'))status.textContent='recherchiert im Internet';
+      if((r.content||[]).some(b=>b.type==='server_tool_use')){status.textContent='recherchiert im Internet';asst.webTurn=true}
       if(r.stop_reason==='pause_turn'&&step<5){status.textContent='recherchiert';continue}   /* lange Web-Recherche: einfach weitermachen */
       const txt=(r.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('').replace(/\n{3,}/g,'\n\n').trim();
       if(!uses.length||r.stop_reason!=='tool_use'){
@@ -3785,6 +3833,8 @@ async function asstSend(text){
       const results=[];
       for(const u of uses){
         status.textContent=TOOL_LABEL[u.name]||'arbeitet';
+        if(needsConfirm(u.name,u.input)){status.textContent='wartet auf deine Bestätigung';const ok=await askConfirm(confirmText(u.name,u.input));status.textContent=TOOL_LABEL[u.name]||'arbeitet';
+          if(!ok){results.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify({error:'Der Nutzer hat diese Aktion abgelehnt. Nicht ausgeführt – nicht erneut versuchen.'})});continue}}
         let out;try{out=await asstRun(u.name,u.input)}catch(e){out={error:String(e.message||e)}}
         if(!out)out={error:'kein Ergebnis'};
         if(out.changed||out.deleted||out.created||(u.name==='add_rule'&&out.ok))changes+=(out.changed||out.deleted||1);
