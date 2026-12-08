@@ -670,7 +670,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.19';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.20';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -963,14 +963,14 @@ function gcSection(){const g=gcCfg();return `<h4>Google Kalender – Termine ein
     <li>Oben rechts <b>Bereitstellen → Neue Bereitstellung</b> → Zahnrad → <b>Web-App</b>. „Ausführen als“: <b>Ich</b>, „Zugriff“: <b>Jeder</b> → Bereitstellen.</li>
     <li><b>Zugriff autorisieren</b> → dein Konto wählen. Google warnt „App nicht überprüft“, weil es dein eigenes Skript ist: <b>Erweitert → Zu … (unsicher) wechseln → Zulassen</b>.</li>
     <li>Die <b>Web-App-URL</b> (endet auf <code>/exec</code>) kopieren und hier einfügen:</li></ol>
-    <div class="row"><input id="gc_url" class="grow" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(g.url||'')}"><button id="gc_save" class="primary" type="button">Verbinden</button></div>`}
+    <div class="row"><input id="gc_url" class="grow" type="url" placeholder="Web-App-URL (…/exec) oder Bereitstellungs-ID" value="${esc(g.url||'')}"><button id="gc_save" class="primary" type="button">Verbinden</button></div>`}
   <div id="gc_msg" class="muted" style="margin:8px 0"></div>`}
 function bindGcal(){const m=$('#gc_msg');if(!m)return;
   const loadCals=async(cfg)=>{const j=await gcCall('calendars',{},cfg);const cals=j.calendars.sort((a,b)=>(b.primary-a.primary)||(b.own-a.own)||a.name.localeCompare(b.name,'de'));return cals};
   if($('#gc_copy'))$('#gc_copy').onclick=async()=>{let k=gcCfg().key;if(!k){const b=new Uint8Array(24);crypto.getRandomValues(b);k=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');setGc({key:k})}
     const code=GC_SCRIPT.replace('%KEY%',k);try{await navigator.clipboard.writeText(code);m.textContent='✓ Code kopiert – jetzt bei script.google.com einfügen.'}
     catch(e){modal(`<h3>Skript-Code</h3><p class="muted">Alles markieren und kopieren:</p><textarea style="width:100%;height:50vh;font:12px ui-monospace,monospace" readonly>${esc(code)}</textarea><div class="row" style="margin-top:10px"><button id="gc_ok" class="primary">Fertig</button></div>`);$('#gc_ok').onclick=closeModal}};
-  if($('#gc_save'))$('#gc_save').onclick=async()=>{const url=$('#gc_url').value.trim();
+  if($('#gc_save'))$('#gc_save').onclick=async()=>{let url=$('#gc_url').value.trim();if(/^AKfy[\w-]{20,}$/.test(url))url='https://script.google.com/macros/s/'+url+'/exec';  /* nur die Bereitstellungs-ID eingefügt */
     if(!/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(url)){m.textContent='⚠ Das sieht nicht nach einer Web-App-URL aus (muss mit /exec enden).';return}
     if(!gcCfg().key){m.textContent='⚠ Bitte zuerst den Skript-Code kopieren und einfügen.';return}
     m.textContent='Verbinde …';try{const cfg={...gcCfg(),url};await gcCall('ping',{},cfg);const cals=await loadCals(cfg);setGc({url,cals,cal:(cals.find(c=>c.primary)||cals[0]||{}).id});openData();
