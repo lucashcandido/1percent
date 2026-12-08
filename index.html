@@ -613,7 +613,35 @@ body:not(.hub) .hubvoice{bottom:calc(88px + env(safe-area-inset-bottom))}
 .voicebtn::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#5fe0c0;box-shadow:0 0 8px #5fe0c0;opacity:0;transition:opacity .3s}
 body.wake-on .voicebtn::after{opacity:1}
 body.wake-on .hubhint{color:#7fb0ff}
+/* ===== Uni-Kanban ===== */
+.ufilter{justify-content:center;margin:12px 0 4px}
+.uboard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px;align-items:start}
+.ucol{background:var(--glass,rgba(255,255,255,.03));border:1px solid var(--line);border-radius:16px;padding:10px;min-height:120px;transition:border-color .15s,background .15s}
+.ucol.over{border-color:rgba(120,170,255,.7);background:rgba(60,110,220,.12)}
+.uhead{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 8px}
+.uhead b{font-family:var(--disp,var(--serif));letter-spacing:.12em;text-transform:uppercase;font-size:12.5px}
+.ucount{font-size:12px;min-width:22px;text-align:center;padding:1px 7px;border-radius:999px;background:rgba(120,170,255,.14);color:#9fc2ff}
+.ulist{display:flex;flex-direction:column;gap:8px;min-height:30px}
+.ucard{background:rgba(10,20,44,.75);border:1px solid rgba(120,160,255,.18);border-radius:12px;padding:9px 10px;cursor:grab;user-select:none;-webkit-user-select:none}
+.ucard:hover{border-color:rgba(120,170,255,.45)}.ucard.dragging{opacity:.4}
+.ucard.done .utext{text-decoration:line-through;opacity:.6}
+.utext{font-weight:600;line-height:1.3;cursor:pointer;word-break:break-word}
+.unote{font-size:12.5px;margin-top:3px}
+.umeta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px}
+.ufach{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;color:hsl(var(--h) 85% 78%);background:hsl(var(--h) 60% 40% / .22);border:1px solid hsl(var(--h) 70% 60% / .35)}
+.udue{font-size:12px;color:var(--muted,#8a94a8)}.udue.soon{color:#ffcf6e}.udue.late{color:#ff7a7a}
+.umove{margin-left:auto;display:flex;gap:4px}
+.umove button{width:30px;height:28px;padding:0!important;border-radius:8px!important;font-size:18px!important;line-height:1}
+.uadd{margin-top:8px}.uadd input{width:100%;background:transparent;border:1px dashed var(--line);border-radius:10px;padding:8px 10px}
+.uempty{font-size:13px;text-align:center;margin:10px 0}
+@media(max-width:760px){.uboard{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;margin:12px -16px 0;padding:0 16px 8px;-webkit-overflow-scrolling:touch}
+  .ucol{flex:0 0 82%;scroll-snap-align:center}}
+@media(max-width:480px){header{gap:0!important;padding-left:12px!important;padding-right:8px!important}
+  header .icon-btn{width:35px!important;height:38px!important;min-width:0!important;padding:0!important;margin:0!important}
+  header .icon-btn svg{width:20px!important;height:20px!important}header .icon-btn .dollar{font-size:19px!important}
+  header #syncBtn{flex:0 0 auto;margin:0 4px 0 6px!important}header h1{flex:1 1 auto!important;min-width:0}}
 </style>
+
 </head>
 <body>
 <div class="liquid" aria-hidden="true"><i></i><i></i><i></i></div><canvas id="orb" aria-hidden="true"></canvas>
@@ -624,6 +652,7 @@ body.wake-on .hubhint{color:#7fb0ff}
   <button id="btnImport" class="icon-btn" type="button" aria-label="Dateien hochladen" title="Dateien hochladen (PDF, Screenshots, CSV)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
   <button id="btnFinance" class="icon-btn" type="button" aria-label="Finanzen" title="Finanzen"><span class="dollar" aria-hidden="true">$</span></button>
   <button id="btnWorkout" class="icon-btn" type="button" aria-label="Training" title="Training"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg></button>
+  <button id="btnUni" class="icon-btn" type="button" aria-label="Uni" title="Uni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/></svg></button>
   <button id="btnTodo" class="icon-btn" type="button" aria-label="ToDos" title="ToDos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.4l2.8 2.8L16.2 9.8"/></svg></button>
   <button id="btnSettings" class="icon-btn" type="button" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
@@ -631,7 +660,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.4';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -731,7 +760,7 @@ function migrateCats(){
    So lassen sich Änderungen von mehreren Geräten sauber zusammenführen. */
 function sig(t){return JSON.stringify([t.date,t.desc,t.amount,t.category,t.note||'',t.account||'',t.pend?1:0,t.rb||''])}
 function wsig(w){return JSON.stringify([w.ts,w.title||'',w.muscles||[],w.ex||[],w.note||'',w.kind||'',w.m||null])}
-function tsig(t){return JSON.stringify([t.date,t.text,!!t.done,t.c||0,t.kind||'',t.rep||'',t.time||''])}
+function tsig(t){return JSON.stringify([t.date,t.text,!!t.done,t.c||0,t.kind||'',t.rep||'',t.time||'',t.col||'',t.fach||'',t.due||'',t.note||'',t.ord||0])}
 function initSigs(){sigs={};S.tx.forEach(t=>sigs[t.id]=sig(t));tsigs={};(S.todo||[]).forEach(t=>tsigs[t.id]=tsig(t));wsigs={};(S.wo||[]).forEach(w=>wsigs[w.id]=wsig(w));ssig=JSON.stringify([S.cats,S.rules,S.access,S.ai,S.accounts,S.owner,S.fixed,S.fixDone,S.recv,S.pay,S.learn,S.savings,S.shared,S.bal,S.yoff])}
 function stamp(){
   const now=Date.now(),ids=new Set();
@@ -1215,6 +1244,7 @@ function hubSpeech(){
 function screenSpeech(){
   if($('#modalBg')){const h=$('#modalBg h3');return (h?h.textContent+'. ':'')+'Ein Fenster ist geöffnet. Sag „schließen“, um zurückzugehen.'}
   if(view==='todo')return todoSpeech(todoDay);
+  if(view==='uni')return uniSpeech();
   if(view==='workout')return woSpeech();
   if(view==='month'||view==='day'||view==='year')return finSpeech();
   if(view==='hub')return hubSpeech();
@@ -1231,6 +1261,13 @@ function voiceCommand(raw,conversational){
   if(/^(lies|lese|lies mir)( (das|es|alles|den bildschirm|die seite))?( (mal|bitte))? ?(vor)?$|^vorlesen$|^was (sehe ich|steht (hier|da)|ist hier|siehst du)|^(fass|fasse)( (das|es|alles))? zusammen$|^zusammenfassung$|^überblick$|^wie (sieht es|siehts) aus$/.test(t))return screenSpeech();
   if(/^(was|wann) (habe|hab) ich (heute |gestern |zuletzt |diese woche )?trainiert|^(mein |das )?(letztes |heutiges )?training vorlesen|^welche muskeln/.test(t)){woSel=/gestern/.test(t)?shiftDay(now,-1):now;
     if(/zuletzt/.test(t)){const lw=S.wo.filter(w=>isWorkout(w)&&w.ts).sort((a,b)=>b.ts.localeCompare(a.ts))[0];if(lw)woSel=lw.ts.slice(0,10)}go('workout');return woSpeech()}
+  /* Uni-Board */
+  const um=t.match(/^(?:neue |eine )?(?:uni[- ]?(?:aufgabe|karte|todo)|karte)(?: für| in)? ?(.*)$/);
+  if(um&&um[1]&&!/^(öffnen|anzeigen|zeigen)$/.test(um[1])){let txt=um[1],fach='';const fm=txt.match(/^([a-zäöüß]+)[:,]? (.+)$/);
+    if(fm&&uniFaecher().some(f=>f.toLowerCase()===fm[1])){fach=uniFaecher().find(f=>f.toLowerCase()===fm[1]);txt=fm[2]}
+    txt=txt.charAt(0).toUpperCase()+txt.slice(1);S.todo.push({id:uid(),kind:'uni',date:now,text:txt,fach,col:'offen',done:0,c:Date.now(),ord:Date.now()});save();go('uni');return say(`Karte „${txt}“${fach?' für '+fach:''} angelegt`)}
+  if(/^(uni|universität|studium|kanban|board|uni[- ]?board)( öffnen| anzeigen| zeigen)?$|^(zeig|öffne|geh)\w* (mir )?(zur |die |das |mein(e|en)? )?(uni|universität|studium|kanban|board)/.test(t)){go('uni');return conversational?uniSpeech():say('Uni')}
+  if(/^was (steht|ist|muss ich).*\b(uni|studium)\b/.test(t)){go('uni');return uniSpeech()}
   /* ToDos vorlesen */
   if(/^(was (steht|liegt|habe ich|hab ich|muss ich|ist)\b.*\b(an|vor|zu tun|erledigen|offen|geplant|termine?)\b|lies\b.*\b(todos?|to-dos?|aufgaben|termine)|(meine |die )?(todos?|to-dos?|aufgaben|termine)( für| von)? ?(heute|morgen|übermorgen|gestern|am \w+|\w+tag|mittwoch)?( vor(lesen)?)?$|was ist (heute |morgen )?noch offen|wie sieht (mein|der) tag aus|was gibt'?s heute)/.test(t)){
     todoDay=voiceDay(t,now);go('todo');return todoSpeech(todoDay)}
@@ -1299,6 +1336,7 @@ function hubNodes(){
     {label:'Finanzen',sub:'Saldo '+fmt(sm.net),go:go(period)},
     {label:'ToDos',sub:open?`${open} offen heute`+(late?` · ${late} älter`:''):(late?`${late} offen von früher`:'Heute alles erledigt'),go:go('todo')},
     {label:'Training',sub:ago===null?'Noch kein Training':ago===0?'Heute trainiert':ago===1?'Zuletzt gestern':`Zuletzt vor ${ago} Tagen`,go:go('workout')},
+    {label:'Uni',sub:(()=>{const u=uniCards().filter(x=>x.col!=='fertig'),l=u.filter(x=>x.due&&x.due<t).length;return u.length?`${u.length} Karte${u.length===1?'':'n'} offen`+(l?` · ${l} überfällig`:''):'Board ist leer'})(),go:go('uni')},
     {label:'Assistent',sub:'Fragen & eintragen',go:()=>{asstOpen()}},
     {label:'Einstellungen',sub:'',go:go('settings')}
   ];
@@ -1324,8 +1362,10 @@ function render(){
   document.body.classList.toggle('td',view==='todo');{const gt=$('#btnTodo');if(gt)gt.classList.toggle('active',view==='todo')}
   if(view==='hub'&&!isHud())view=period;
   document.body.classList.toggle('hub',view==='hub');document.body.classList.remove('hubzoom');
-  if(view==='hub'){app.innerHTML=hubView();bindHub();document.body.classList.remove('wo','td');['#btnWorkout','#btnTodo','#btnFinance','#btnSettings'].forEach(q=>{const b=$(q);if(b)b.classList.remove('active')});updateSyncStatus();return}
+  if(view==='hub'){app.innerHTML=hubView();bindHub();document.body.classList.remove('wo','td');['#btnWorkout','#btnTodo','#btnUni','#btnFinance','#btnSettings'].forEach(q=>{const b=$(q);if(b)b.classList.remove('active')});updateSyncStatus();return}
   try{Orb.hub(null)}catch(e){}
+  {const gu=$('#btnUni');if(gu)gu.classList.toggle('active',view==='uni')}document.body.classList.toggle('uni',view==='uni');
+  if(view==='uni'){app.innerHTML=banner+uniView();bindView();bindUni();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs4=$('#bannerSync');if(bs4)bs4.onclick=openData;return}
   if(view==='todo'){app.innerHTML=banner+todoView();bindView();bindTodo();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs3=$('#bannerSync');if(bs3)bs3.onclick=openData;return}
   if(view==='workout'){app.innerHTML=banner+workoutView();bindView();bindWorkout();document.body.classList.add('wo');updateSyncStatus();const gw=$('#btnWorkout');if(gw)gw.classList.add('active');const gs2=$('#btnSettings');if(gs2)gs2.classList.remove('active');const bs2=$('#bannerSync');if(bs2)bs2.onclick=openData;return}
   document.body.classList.remove('wo');{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}
@@ -1871,6 +1911,81 @@ function bindWorkout(){
 /* ============ ToDos: tägliche Liste ============ */
 let todoDay=todayISO();
 const tdLabel=d=>{const t=todayISO();return d===t?'Heute':d===shiftDay(t,1)?'Morgen':d===shiftDay(t,-1)?'Gestern':new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short'})};
+/* ============ Uni: eigenes Kanban-Board (Offen → In Arbeit → Erledigt), Karten mit Fach und Fälligkeit.
+   Gespeichert in S.todo mit kind:'uni' (gleicher Sync über todos.json, taucht nicht in den normalen ToDos auf). ============ */
+const UNI_COLS=[['offen','Offen'],['arbeit','In Arbeit'],['fertig','Erledigt']];
+let uniFach='*',uniDone=false;
+const uniCards=()=>(S.todo||[]).filter(x=>x.kind==='uni');
+const uniFaecher=()=>[...new Set(uniCards().map(x=>x.fach).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
+const fachHue=f=>{let h=0;for(const ch of String(f))h=(h*31+ch.charCodeAt(0))%360;return h};
+const fachChip=f=>f?`<span class="ufach" style="--h:${fachHue(f)}">${esc(f)}</span>`:'';
+function uniDue(d){if(!d)return '';const t=todayISO(),n=Math.round((Date.parse(d)-Date.parse(t))/864e5);
+  const txt=n===0?'heute':n===1?'morgen':n===-1?'gestern':n<0?`vor ${-n} Tagen`:n<7?new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'short'}):new Date(d+'T12:00').toLocaleDateString('de-DE',{day:'numeric',month:'short'});
+  return `<span class="udue${n<0?' late':n<=2?' soon':''}">⏱ ${txt}</span>`}
+const uniSort=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.ord||a.c||0)-(b.ord||b.c||0);
+function uniView(){
+  const all=uniCards(),cards=all.filter(x=>uniFach==='*'||x.fach===uniFach),fs=uniFaecher();
+  const open=all.filter(x=>x.col!=='fertig'),late=open.filter(x=>x.due&&x.due<todayISO()).length;
+  const card=x=>{const ci=UNI_COLS.findIndex(c=>c[0]===(x.col||'offen'));return `<div class="ucard${x.col==='fertig'?' done':''}" draggable="true" data-uc="${x.id}">
+    <div class="utext" data-ue="${x.id}" role="button" tabindex="0">${esc(x.text)}</div>
+    ${x.note?`<div class="muted unote">${esc(x.note).slice(0,90)}</div>`:''}
+    <div class="umeta">${fachChip(x.fach)}${x.col!=='fertig'?uniDue(x.due):''}<span class="umove">${ci>0?`<button type="button" data-um="${x.id}" data-d="-1" aria-label="Zurück schieben">‹</button>`:''}${ci<2?`<button type="button" data-um="${x.id}" data-d="1" aria-label="Weiter schieben">›</button>`:''}</span></div></div>`};
+  const col=([k,l])=>{let l2=cards.filter(x=>(x.col||'offen')===k).sort(k==='fertig'?(a,b)=>(b.done||0)-(a.done||0):uniSort);const n=l2.length,more=k==='fertig'&&!uniDone&&n>8;if(more)l2=l2.slice(0,8);
+    return `<section class="ucol" data-col="${k}"><div class="uhead"><b>${l}</b><span class="ucount">${n}</span></div>
+      <div class="ulist" data-drop="${k}">${l2.map(card).join('')||`<p class="muted uempty">${k==='offen'?'Noch nichts geplant':k==='arbeit'?'Hierher ziehen, woran du gerade sitzt':'Noch nichts erledigt'}</p>`}
+      ${more?`<button type="button" class="linkbtn" id="uMore">Alle ${n} anzeigen</button>`:''}</div>
+      ${k!=='fertig'?`<form class="uadd" data-add="${k}" autocomplete="off"><input placeholder="+ Karte hinzufügen" aria-label="Neue Karte in ${l}" enterkeyhint="done"></form>`:''}</section>`};
+  return `<div class="period"><span class="ptitle">Uni</span></div>
+  <p class="muted" style="text-align:center;margin:2px 0 0">${open.length?`${open.length} offen`+(late?` · <span class="neg">${late} überfällig</span>`:''):'Alles erledigt ✓'}</p>
+  <div class="mchips pick ufilter">${['*',...fs].map(f=>`<span class="mchip${uniFach===f?' on':''}" data-uf="${esc(f)}" role="button" tabindex="0">${f==='*'?'Alle Fächer':esc(f)}</span>`).join('')}<span class="mchip" id="uNewCard" role="button" tabindex="0">＋ Karte</span></div>
+  <div class="uboard">${UNI_COLS.map(col).join('')}</div>`;
+}
+function uniEdit(id,col){
+  const x=id?uniCards().find(v=>v.id===id):null;if(id&&!x)return;
+  const fs=uniFaecher();
+  modal(`<h3>${x?'Karte bearbeiten':'Neue Karte'}</h3>
+    <div class="field"><label for="u_t">Aufgabe</label><input id="u_t" value="${esc(x?x.text:'')}" placeholder="z. B. Übungsblatt 7 Stochastik"></div>
+    <div class="row"><div class="field grow"><label for="u_f">Fach</label><input id="u_f" list="u_fl" value="${esc(x?x.fach||'':uniFach!=='*'?uniFach:'')}" placeholder="z. B. Stochastik"><datalist id="u_fl">${fs.map(f=>`<option value="${esc(f)}">`).join('')}</datalist></div>
+      <div class="field"><label for="u_d">Fällig</label><input id="u_d" type="date" value="${esc(x?x.due||'':'')}"></div></div>
+    <div class="field"><label for="u_c">Spalte</label><select id="u_c">${UNI_COLS.map(([k,l])=>`<option value="${k}" ${(x?x.col||'offen':col||'offen')===k?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="field"><label for="u_n">Notiz</label><textarea id="u_n" rows="3" placeholder="Links, Seiten, Abgabe …">${esc(x?x.note||'':'')}</textarea></div>
+    <div class="row" style="margin-top:12px"><button class="primary" id="u_s">Speichern</button>${x?'<button id="u_x" type="button">Löschen</button>':''}<button id="u_cl" type="button">Abbrechen</button></div>`);
+  setTimeout(()=>{const i=$('#u_t');if(i&&!x)i.focus()},50);
+  $('#u_cl').onclick=closeModal;
+  $('#u_s').onclick=()=>{const text=$('#u_t').value.trim();if(!text){$('#u_t').focus();return}
+    const o={text,fach:$('#u_f').value.trim(),due:$('#u_d').value,note:$('#u_n').value.trim(),col:$('#u_c').value};
+    if(x){if(o.col!==x.col){x.ord=Date.now();x.done=o.col==='fertig'?Date.now():0}Object.assign(x,o)}
+    else S.todo.push({id:uid(),kind:'uni',date:todayISO(),done:o.col==='fertig'?Date.now():0,c:Date.now(),ord:Date.now(),...o});
+    save();closeModal();render()};
+  if(x)$('#u_x').onclick=()=>{if(!confirm('Karte löschen?'))return;S.todo=S.todo.filter(v=>v.id!==x.id);save();closeModal();render()};
+}
+function uniMove(id,col){const x=uniCards().find(v=>v.id===id);if(!x||!UNI_COLS.some(c=>c[0]===col))return null;if((x.col||'offen')!==col){x.col=col;x.ord=Date.now();x.done=col==='fertig'?Date.now():0;save()}return x}
+function bindUni(){
+  const on=(id,fn)=>{const e=$(id);if(e)e.onclick=fn};
+  const keep=f=>{const y=scrollY,bx=($('.uboard')||{}).scrollLeft||0;f();render();scrollTo(0,y);const b=$('.uboard');if(b)b.scrollLeft=bx};
+  document.querySelectorAll('[data-uf]').forEach(e=>e.onclick=()=>{uniFach=e.dataset.uf;render()});
+  on('#uNewCard',()=>uniEdit(null,'offen'));on('#uMore',()=>{uniDone=true;render()});
+  document.querySelectorAll('[data-ue]').forEach(e=>{e.onclick=()=>uniEdit(e.dataset.ue);e.onkeydown=ev=>{if(ev.key==='Enter')uniEdit(e.dataset.ue)}});
+  document.querySelectorAll('[data-um]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const x=uniCards().find(v=>v.id===b.dataset.um);if(!x)return;
+    const i=UNI_COLS.findIndex(c=>c[0]===(x.col||'offen'))+(+b.dataset.d);if(UNI_COLS[i])keep(()=>uniMove(x.id,UNI_COLS[i][0]))});
+  document.querySelectorAll('form[data-add]').forEach(f=>f.onsubmit=e=>{e.preventDefault();const i=f.querySelector('input'),v=i.value.trim();if(!v)return;
+    let fach=uniFach!=='*'?uniFach:'',text=v;const m=v.match(/^([^:]{2,30}):\s*(.+)$/);if(m){fach=m[1].trim();text=m[2].trim()}  /* „Stochastik: Blatt 7“ setzt das Fach */
+    const col=f.dataset.add;keep(()=>S.todo.push({id:uid(),kind:'uni',date:todayISO(),text,fach,col,done:0,c:Date.now(),ord:Date.now()}));save();
+    const ni=document.querySelector(`form[data-add="${col}"] input`);if(ni)ni.focus()});
+  /* Ziehen & Ablegen (Maus/Trackpad) */
+  let drag=null;
+  document.querySelectorAll('.ucard').forEach(c=>{c.ondragstart=e=>{drag=c.dataset.uc;c.classList.add('dragging');try{e.dataTransfer.setData('text/plain',drag);e.dataTransfer.effectAllowed='move'}catch(err){}};c.ondragend=()=>{c.classList.remove('dragging');drag=null}});
+  document.querySelectorAll('.ucol').forEach(z=>{z.ondragover=e=>{if(!drag)return;e.preventDefault();z.classList.add('over')};z.ondragleave=e=>{if(!z.contains(e.relatedTarget))z.classList.remove('over')};
+    z.ondrop=e=>{e.preventDefault();z.classList.remove('over');const id=drag||e.dataTransfer.getData('text/plain');if(id)keep(()=>uniMove(id,z.dataset.col))}});
+}
+function uniSpeech(){
+  const all=uniCards().filter(x=>uniFach==='*'||x.fach===uniFach),t=todayISO(),a=all.filter(x=>x.col==='arbeit').sort(uniSort),o=all.filter(x=>(x.col||'offen')==='offen').sort(uniSort);
+  if(!a.length&&!o.length)return `Im Uni-Board ist ${uniFach!=='*'?'für '+uniFach+' ':''}gerade alles erledigt.`;
+  const it=x=>x.text+(x.fach&&uniFach==='*'?` in ${x.fach}`:'')+(x.due?(x.due<t?', überfällig':x.due===t?', fällig heute':x.due===shiftDay(t,1)?', fällig morgen':''):'');
+  let s='';if(a.length)s+=`In Arbeit: ${sayList(a.slice(0,5).map(it))}. `;
+  if(o.length)s+=`Offen ${o.length===1?'ist':'sind'} ${o.length===1?'eine Karte':o.length+' Karten'}${o.length<=5?': '+sayList(o.map(it)):', als Nächstes '+sayList(o.slice(0,3).map(it))}.`;
+  return s.trim();
+}
 function todoView(){
   const t=todayISO(),list=S.todo.filter(x=>!x.kind&&x.date===todoDay),tk=x=>x.src==='gcal'?(x.time?'1'+x.time:'0'):'2',open=list.filter(x=>!x.done).sort((a,b)=>(tk(a)<tk(b)?-1:tk(a)>tk(b)?1:0)||(a.c||0)-(b.c||0)),done=list.filter(x=>x.done).sort((a,b)=>(a.done||0)-(b.done||0));
   const old=todoDay===t?S.todo.filter(x=>!x.kind&&x.src!=='gcal'&&!x.done&&x.date<t).sort((a,b)=>a.date.localeCompare(b.date)||(a.c||0)-(b.c||0)):[];
@@ -3020,8 +3135,11 @@ const ASST_TOOLS=[
  {name:'set_todo_done',description:'Hakt ein ToDo ab (oder öffnet es wieder). id aus list_todos.',input_schema:{type:'object',required:['id'],properties:{id:{type:'string'},done:{type:'boolean'}}}},
  {name:'read_screen',description:'Liefert den Text, der gerade auf dem Bildschirm der App zu sehen ist (z. B. Buchungsliste, Kategorien, Training). Nutze es, wenn der Nutzer etwas vorgelesen haben möchte oder nach dem fragt, was er gerade sieht – auch direkt nach navigate.',input_schema:{type:'object',properties:{}}},
  {name:'list_workouts',description:'Trainingseinheiten des Nutzers im Zeitraum (Titel, Zeitpunkt, Übungen, Muskelgruppen).',input_schema:{type:'object',properties:{from:{type:'string',description:'YYYY-MM-DD'},to:{type:'string',description:'YYYY-MM-DD'}}}},
+ {name:'list_uni',description:'Karten des Uni-Kanban-Boards (Spalten offen, arbeit, fertig) mit Fach, Fälligkeit und Notiz.',input_schema:{type:'object',properties:{fach:{type:'string'},include_done:{type:'boolean'}}}},
+ {name:'add_uni',description:'Legt eine Karte im Uni-Board an.',input_schema:{type:'object',required:['text'],properties:{text:{type:'string'},fach:{type:'string'},due:{type:'string',description:'YYYY-MM-DD'},col:{type:'string',enum:['offen','arbeit','fertig']},note:{type:'string'}}}},
+ {name:'update_uni',description:'Ändert eine Uni-Karte (z. B. verschieben mit col, Fach, Fälligkeit, Text) oder löscht sie mit delete:true. id aus list_uni.',input_schema:{type:'object',required:['id'],properties:{id:{type:'string'},text:{type:'string'},fach:{type:'string'},due:{type:'string'},col:{type:'string',enum:['offen','arbeit','fertig']},note:{type:'string'},delete:{type:'boolean'}}}},
  {name:'navigate',description:'Öffnet eine Ansicht der App auf dem Bildschirm des Nutzers. Nutze es immer, wenn er etwas sehen, öffnen, anzeigen oder hingehen möchte. Kombinierbar mit Suche, Kategorie- und Konto-Filter und der Overview (Diagramme).',
-  input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','finanzen_monat','finanzen_tag','finanzen_jahr','todos','training','einstellungen','sync_daten']},
+  input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','finanzen_monat','finanzen_tag','finanzen_jahr','todos','uni','training','einstellungen','sync_daten']},
    month:{type:'string',description:'YYYY-MM'},day:{type:'string',description:'YYYY-MM-DD'},year:{type:'integer'},search:{type:'string',description:'Suchtext für die Buchungsliste; leer = Suche zurücksetzen'},
    category:{type:'string',description:'Kategorie-Filter; leer = alle'},account:{type:'string',description:'Konto-Filter; leer = alle Konten'},overview:{type:'boolean',description:'Overview mit Diagrammen öffnen'}}}},
  {name:'add_rule',description:'Legt eine Stichwort-Regel für künftige Importe an (Beschreibung enthält Stichwort → Kategorie).',
@@ -3046,6 +3164,13 @@ function asstCatErr(cat,amount){if(cat===''||cat==null)return '';return S.cats.s
 function asstRun(name,a){
   a=a||{};
   if(name==='navigate')return navRun(a);
+  if(name==='list_uni'){const l=uniCards().filter(x=>(!a.fach||String(x.fach||'').toLowerCase()===a.fach.toLowerCase())&&(a.include_done||x.col!=='fertig')).sort(uniSort);
+    return {heute:todayISO(),faecher:uniFaecher(),karten:l.map(x=>({id:x.id,text:x.text,fach:x.fach||undefined,spalte:x.col||'offen',faellig:x.due||undefined,notiz:x.note||undefined}))}}
+  if(name==='add_uni'){const txt=String(a.text||'').trim();if(!txt)return {error:'Text fehlt'};const col=['offen','arbeit','fertig'].includes(a.col)?a.col:'offen';
+    const x={id:uid(),kind:'uni',date:todayISO(),text:txt,fach:a.fach||'',due:/^\d{4}-\d\d-\d\d$/.test(a.due||'')?a.due:'',note:a.note||'',col,done:col==='fertig'?Date.now():0,c:Date.now(),ord:Date.now()};S.todo.push(x);save();if(view==='uni'||view==='hub')render();return {ok:true,id:x.id}}
+  if(name==='update_uni'){const x=uniCards().find(v=>v.id===a.id);if(!x)return {error:'Karte nicht gefunden'};
+    if(a.delete){S.todo=S.todo.filter(v=>v.id!==x.id);save();if(view==='uni'||view==='hub')render();return {ok:true,geloescht:x.text}}
+    for(const k of ['text','fach','due','note'])if(typeof a[k]==='string')x[k]=a[k];if(a.col)uniMove(x.id,a.col);save();if(view==='uni'||view==='hub')render();return {ok:true,text:x.text,spalte:x.col}}
   if(name==='read_screen')return {ansicht:view,zusammenfassung:screenSpeech(),text:screenText()};
   if(name==='list_workouts'){const t=todayISO(),f=a.from||shiftDay(t,-14),to=a.to||t;
     const l=S.wo.filter(w=>isWorkout(w)&&w.ts&&w.ts.slice(0,10)>=f&&w.ts.slice(0,10)<=to).sort((x,y)=>x.ts.localeCompare(y.ts));
@@ -3105,6 +3230,7 @@ function navRun(a){
   if(v==='start'){goHome();return {ok:true,view:'start'}}
   if(v==='todos'){todoDay=a.day&&/^\d{4}-\d\d-\d\d$/.test(a.day)?a.day:now;view='todo';render();scrollTo(0,0);return {ok:true,view:'todos',day:todoDay}}
   if(v==='training'){woSel=a.day&&/^\d{4}-\d\d-\d\d$/.test(a.day)?a.day:now;view='workout';render();scrollTo(0,0);return {ok:true,view:'training',day:woSel}}
+  if(v==='uni'){if(typeof a.search==='string'&&a.search&&uniFaecher().includes(a.search))uniFach=a.search;view='uni';render();scrollTo(0,0);return {ok:true,view:'uni'}}
   if(v==='einstellungen'){view='settings';render();scrollTo(0,0);return {ok:true}}
   if(v==='sync_daten'){openData();return {ok:true}}
   if(v==='finanzen_jahr'){curYear=+(a.year||String(a.month||'').slice(0,4)||now.slice(0,4));curMonth=curYear+curMonth.slice(4);view='year';setPeriod('year')}
@@ -3118,7 +3244,7 @@ function navRun(a){
 function asstSystem(){
   const dates=S.tx.map(t=>t.date).sort();
   const voiceRule=asst.voice?'\n\nWICHTIG – Sprachgespräch: Deine Antwort wird vorgelesen. Antworte natürlich gesprochen in 1–3 kurzen Sätzen, ohne Markdown, Listen, Tabellen, Emojis oder Links.':'';
-  return `Du bist Cortana, der persönliche Assistent des Nutzers (Finanzen, ToDos und Termine; Deutsch, Euro). Du verwaltest seine Buchungen und ToDos mit den Werkzeugen. Heute ist ${new Date(todayISO()+'T12:00').toLocaleDateString('de-DE',{weekday:'long'})}, ${todayISO()}; in der App ist gerade ${view==='hub'?'die Startseite':view==='todo'?'die ToDo-Ansicht ('+todoDay+')':view==='workout'?'das Training ('+woSel+')':view==='settings'?'die Einstellungen':view==='year'?'das Jahr '+curYear:view==='day'?'der Tag '+curDay:'der Monat '+curMonth} geöffnet${filter.acc!=='*'?` (Konto-Filter: ${filter.acc||NO_ACC})`:''}.
+  return `Du bist Cortana, der persönliche Assistent des Nutzers (Finanzen, ToDos und Termine; Deutsch, Euro). Du verwaltest seine Buchungen und ToDos mit den Werkzeugen. Heute ist ${new Date(todayISO()+'T12:00').toLocaleDateString('de-DE',{weekday:'long'})}, ${todayISO()}; in der App ist gerade ${view==='hub'?'die Startseite':view==='uni'?'das Uni-Board':view==='todo'?'die ToDo-Ansicht ('+todoDay+')':view==='workout'?'das Training ('+woSel+')':view==='settings'?'die Einstellungen':view==='year'?'das Jahr '+curYear:view==='day'?'der Tag '+curDay:'der Monat '+curMonth} geöffnet${filter.acc!=='*'?` (Konto-Filter: ${filter.acc||NO_ACC})`:''}.
 Es gibt ${S.tx.length} Buchungen${dates.length?` von ${dates[0]} bis ${dates[dates.length-1]}`:''}.
 Ausgaben-Kategorien: ${S.cats.filter(c=>catType(c)===EXP).map(c=>c.name).join(', ')}.
 Einnahmen-Kategorien: ${S.cats.filter(c=>catType(c)===INC).map(c=>c.name).join(', ')}.
@@ -3131,6 +3257,7 @@ Regeln für dich:
 - Für Fragen zu Summen nutze summarize.
 - Soll etwas vorgelesen werden („lies vor“, „was steht da“, „lies mir die Buchungen vor“), nutze read_screen (ggf. nach navigate) und fasse in natürlicher Sprache zusammen; Beträge gerundet in Euro, keine Listen mit mehr als 6 Einträgen ohne Nachfrage.
 - Fragen zum Training beantwortest du mit list_workouts.
+- Das Uni-Kanban-Board (Spalten Offen, In Arbeit, Erledigt; Karten mit Fach und Fälligkeit) liest du mit list_uni und änderst es mit add_uni und update_uni.
 - Fragen zu ToDos, Aufgaben, Terminen oder „was steht an“ beantwortest du mit list_todos; abhaken mit set_todo_done, neue mit add_todo. Beim Vorlesen: Termine mit Uhrzeit zuerst, kurz und natürlich.
 - Will der Nutzer etwas sehen oder öffnen (Monat, Tag, Jahr, Overview, ToDos, Training, Einstellungen, eine Suche oder Kategorie), nutze navigate und bestätige danach in einem kurzen Satz, was jetzt zu sehen ist.
 - Antworte kurz auf Deutsch: was du gefunden bzw. geändert hast (Anzahl, wichtigste Beispiele mit Datum und Betrag). Kein Markdown außer **fett** und Listen mit „- “.${voiceRule}`;
@@ -3152,7 +3279,7 @@ async function asstCall(){
   if(!res.ok)throw await aiError(res);
   const j=await res.json();aiCostAdd(model,j.usage);return j;
 }
-const TOOL_LABEL={navigate:'öffnet',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
+const TOOL_LABEL={navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
 async function asstSend(text){
   if(asst.busy||!text.trim())return;
   if(!aiKey()){asstAdd('bot','Für den Assistenten brauche ich deinen Claude-API-Schlüssel – trag ihn unter **Sync & Daten → Claude** ein.');return}
@@ -3834,7 +3961,7 @@ async function checkUpdate(){
   if(updShown||location.protocol==='file:'||Date.now()-updLast<60000)return;updLast=Date.now();
   try{
     const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;
-    const m=/const APP_VERSION='([^']+)'/.exec(await r.text());
+    const m=/const APP_VERSION='2026-12-08.4']+)'/.exec(await r.text());
     if(m&&m[1]!==APP_VERSION){
       const busy=$('#modalBg')||woRec||mealBusy||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))||(stage&&stage.rows&&stage.rows.length);
       if(!busy){persist();location.replace(location.pathname+'?v='+encodeURIComponent(m[1])+location.hash);return}
@@ -3846,6 +3973,7 @@ async function checkUpdate(){
 /* ============ Start ============ */
 $('#btnSettings').onclick=()=>{view=view==='settings'?period:'settings';render();scrollTo(0,0)};
 $('#btnWorkout').onclick=()=>{if(view!=='workout')woSel=todayISO();view=view==='workout'?period:'workout';render();scrollTo(0,0)};
+$('#btnUni').onclick=()=>{view=view==='uni'?period:'uni';render();scrollTo(0,0)};
 $('#btnTodo').onclick=()=>{if(view!=='todo')todoDay=todayISO();view=view==='todo'?period:'todo';render();scrollTo(0,0)};
 $('#btnFinance').onclick=()=>{view=period;render();scrollTo(0,0)};
 voiceUI();wake.want=wakeWanted();
