@@ -669,7 +669,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.8';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.9';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1333,12 +1333,13 @@ function screenSpeech(){
 function screenText(){const root=$('#modalBg')||$('#app');if(!root)return '';const c=root.cloneNode(true);c.querySelectorAll('svg,script,style,select,input,textarea,.navarrow').forEach(e=>e.remove());
   return c.innerText.replace(/[ \t]+/g,' ').replace(/\n{2,}/g,'\n').trim().slice(0,9000)}
 function voiceCommand(raw,conversational){
-  const t=raw.toLowerCase().replace(/[.!?,]/g,' ').replace(/\s+/g,' ').trim(),now=todayISO(),say=m=>{if(!conversational)toast('Cortana: '+m);return m};
+  const clean=x=>x.replace(/(\d)[.,](\d)/g,'$1\u0001$2').replace(/[.!?,]/g,' ').replace(/\u0001/g,',').replace(/\s+/g,' ').trim();  /* Dezimalkomma (1,5 Liter) bleibt erhalten */
+  const t=clean(raw.toLowerCase()),now=todayISO(),say=m=>{if(!conversational)toast('Cortana: '+m);return m};
   const go=v=>{view=v;render();scrollTo(0,0)};
   /* Originalschreibweise eines Teilstücks (für Namen und Texte, t ist kleingeschrieben) */
-  const R=raw.replace(/[.!?,]/g,' ').replace(/\s+/g,' ').trim(),O=x=>{const i=t.lastIndexOf(x);const o=i<0||R.length!==t.length?x:R.substr(i,x.length);return o.charAt(0).toUpperCase()+o.slice(1)};
+  const R=clean(raw),O=x=>{const i=t.lastIndexOf(x);const o=i<0||R.length!==t.length?x:R.substr(i,x.length);return o.charAt(0).toUpperCase()+o.slice(1)};
   /* Termine eintragen/verschieben/absagen versteht Claude */
-  if(conversational&&aiKey()&&/(\btrag\b.*\bein\b|eintragen|\btermin\b.*\b(an|erstell|mach|leg|eintrag|verschieb|lösch|absag)|\bverschieb|\bsag\b.*\bab\b|absagen|\bplan\b.*\bein\b|\bblock\b.*\b(kalender|zeit)|in (den|meinen) kalender|wann (habe|hab) ich (zeit|frei)|bin ich .* frei)/.test(t))return null;
+  if(conversational&&aiKey()&&!/wasser|\bkg\b|kilo|gewicht|training|gegessen|geschlafen/.test(t)&&/(\btrag\b.*\bein\b|eintragen|\btermin\b.*\b(an|erstell|mach|leg|eintrag|verschieb|lösch|absag)|\bverschieb|\bsag\b.*\bab\b|absagen|\bplan\b.*\bein\b|\bblock\b.*\b(kalender|zeit)|in (den|meinen) kalender|wann (habe|hab) ich (zeit|frei)|bin ich .* frei)/.test(t))return null;
   /* Bildschirm vorlesen */
   if(/^(lies|lese|lies mir)( (das|es|alles|den bildschirm|die seite))?( (mal|bitte))? ?(vor)?$|^vorlesen$|^was (sehe ich|steht (hier|da)|ist hier|siehst du)|^(fass|fasse)( (das|es|alles))? zusammen$|^zusammenfassung$|^überblick$|^wie (sieht es|siehts) aus$/.test(t))return screenSpeech();
   if(/^(was|wann) (habe|hab) ich (heute |gestern |zuletzt |diese woche )?trainiert|^(mein |das )?(letztes |heutiges )?training vorlesen|^welche muskeln/.test(t)){woSel=/gestern/.test(t)?shiftDay(now,-1):now;
@@ -1361,6 +1362,14 @@ function voiceCommand(raw,conversational){
     txt=O(txt);S.todo.push({id:uid(),kind:'uni',date:now,text:txt,fach,col:'offen',done:0,c:Date.now(),ord:Date.now()});save();go('uni');return say(`Karte „${txt}“${fach?' für '+fach:''} angelegt`)}
   if(/^(uni|universität|studium|kanban|board|uni[- ]?board)( öffnen| anzeigen| zeigen)?$|^(zeig|öffne|geh)\w* (mir )?(zur |die |das |mein(e|en)? )?(uni|universität|studium|kanban|board)/.test(t)){go('uni');return conversational?uniSpeech():say('Uni')}
   if(/^was (steht|ist|muss ich).*\b(uni|studium)\b/.test(t)){go('uni');return uniSpeech()}
+  /* Training & Gesundheit: Wasser und Gewicht direkt, alles andere (Training, Essen, Schlaf) versteht Claude */
+  const wm=t.match(/^(?:ich (?:habe|hab) )?(?:trag )?(\d+(?:[.,]\d+)?) ?(ml|milliliter|l|liter|gläser|glas|flaschen?)(?: wasser)?(?: getrunken| eintragen| ein)?$/)||t.match(/^(?:ich (?:habe|hab) )?(?:ein|eine|zwei|drei) ?(glas|gläser|flaschen?) wasser(?: getrunken)?$/);
+  if(wm&&/wasser|ml|liter|glas|gläser|flasche/.test(t)&&!/kaffee|saft|bier|wein|cola|milch\b/.test(t)){const w2={ein:1,eine:1,zwei:2,drei:3},nmb=wm[2]?parseFloat(String(wm[1]).replace(',','.')):(w2[t.match(/(ein|eine|zwei|drei)/)[1]]||1),u=wm[2]||wm[1];
+    const ml=Math.round(/^l|liter/.test(u)?nmb*1000:/glas|gläser/.test(u)?nmb*250:/flasche/.test(u)?nmb*500:nmb);
+    if(ml>0&&ml<5000){const r=woToolRun('log_water',{ml});return say(`${ml} ml Wasser eingetragen – heute insgesamt ${(r.heute_gesamt_ml/1000).toLocaleString('de-DE',{maximumFractionDigits:2})} Liter`)}}
+  const wg=t.match(/^(?:ich wiege|mein gewicht(?: ist| beträgt)?|gewicht)(?: heute)? (\d{2,3}(?:[.,]\d+)?) ?(?:kg|kilo(?:gramm)?)?$/);
+  if(wg){const r=woToolRun('log_weight',{kg:parseFloat(wg[1].replace(',','.'))});if(r.ok)return say(`${r.kg.toLocaleString('de-DE')} kg eingetragen`+(r.vorher?` – ${(r.kg-r.vorher.kg)>=0?'plus':'minus'} ${Math.abs(Math.round((r.kg-r.vorher.kg)*10)/10).toLocaleString('de-DE')} kg seit ${dateDE(r.vorher.datum)}`:''))}
+  if(conversational&&aiKey()&&/(trainiert|training (eintragen|gemacht)|übungen?|bankdrück|kniebeug|klimmzüg|kreuzheb|liegestütz|sätze|wiederholungen|\d+ ?(x|mal) ?\d+|gelaufen|joggen|laufen war|rad gefahren|geschwommen|gegessen|gefrühstückt|mittag|abendessen|kalorien|geschlafen|ins bett|aufgewacht|wasser)/.test(t)&&!/^(was|wann|welche|wie viel)\b/.test(t))return null;
   /* ToDos vorlesen */
   if(/^(was (steht|liegt|habe ich|hab ich|muss ich|ist)\b.*\b(an|vor|zu tun|erledigen|offen|geplant|termine?)\b|lies\b.*\b(todos?|to-dos?|aufgaben|termine)|(meine |die )?(todos?|to-dos?|aufgaben|termine)( für| von)? ?(heute|morgen|übermorgen|gestern|am \w+|\w+tag|mittwoch)?( vor(lesen)?)?$|was ist (heute |morgen )?noch offen|wie sieht (mein|der) tag aus|was gibt'?s heute)/.test(t)){
     todoDay=voiceDay(t,now);go('todo');return todoSpeech(todoDay)}
@@ -3294,6 +3303,15 @@ const ASST_TOOLS=[
  {name:'list_project_cards',description:'Karten des Kanban-Boards eines Projekts (Spalten offen, arbeit, fertig).',input_schema:{type:'object',required:['project'],properties:{project:{type:'string',description:'Name oder ID'},include_done:{type:'boolean'}}}},
  {name:'add_project_card',description:'Legt eine Karte im Board eines Projekts an.',input_schema:{type:'object',required:['project','text'],properties:{project:{type:'string'},text:{type:'string'},label:{type:'string'},due:{type:'string',description:'YYYY-MM-DD'},col:{type:'string',enum:['offen','arbeit','fertig']},note:{type:'string'}}}},
  {name:'update_project_card',description:'Ändert/verschiebt eine Projektkarte oder löscht sie (delete:true). id aus list_project_cards.',input_schema:{type:'object',required:['id'],properties:{id:{type:'string'},text:{type:'string'},label:{type:'string'},due:{type:'string'},col:{type:'string',enum:['offen','arbeit','fertig']},note:{type:'string'},delete:{type:'boolean'}}}},
+ {name:'log_workout',description:'Trägt eine Trainingseinheit ein. muscles: alle deutlich beanspruchten Muskelgruppen (Haupt- und wichtige Hilfsmuskeln), z. B. Bankdrücken → brust, trizeps, schultern; Klimmzüge → ruecken, bizeps, unterarme; Kniebeugen → quadrizeps, gesaess, beinbeuger, unterer_ruecken; Laufen → quadrizeps, beinbeuger, waden, gesaess.',
+  input_schema:{type:'object',required:['title','muscles'],properties:{datetime:{type:'string',description:'YYYY-MM-DDTHH:MM Ortszeit; ohne Angabe jetzt'},title:{type:'string',description:'kurz, z. B. Push, Beine, Laufen'},muscles:{type:'array',items:{type:'string',enum:MKEYS}},exercises:{type:'array',items:{type:'object',required:['name'],properties:{name:{type:'string'},sets:{type:'integer'},reps:{type:'integer'},weight:{type:'number',description:'kg'},duration:{type:'number',description:'Minuten'}}}},note:{type:'string'}}}},
+ {name:'update_workout',description:'Ändert ein Training (id aus list_workouts/health_day) oder löscht es mit delete:true.',input_schema:{type:'object',required:['id'],properties:{id:{type:'string'},datetime:{type:'string'},title:{type:'string'},muscles:{type:'array',items:{type:'string',enum:MKEYS}},exercises:{type:'array',items:{type:'object',required:['name'],properties:{name:{type:'string'},sets:{type:'integer'},reps:{type:'integer'},weight:{type:'number',description:'kg'},duration:{type:'number',description:'Minuten'}}}},note:{type:'string'},delete:{type:'boolean'}}}},
+ {name:'log_water',description:'Trägt getrunkenes Wasser ein (ml; 1 Glas ≈ 250 ml, 1 Flasche ≈ 500 ml).',input_schema:{type:'object',required:['ml'],properties:{ml:{type:'integer'},date:{type:'string'},time:{type:'string',description:'HH:MM'}}}},
+ {name:'log_weight',description:'Trägt das Körpergewicht für einen Tag ein (ersetzt den Wert des Tages).',input_schema:{type:'object',required:['kg'],properties:{kg:{type:'number'},date:{type:'string'}}}},
+ {name:'log_sleep',description:'Trägt Schlaf ein: von–bis (HH:MM); date = Tag des Aufwachens.',input_schema:{type:'object',required:['from','to'],properties:{from:{type:'string'},to:{type:'string'},date:{type:'string'}}}},
+ {name:'log_meal',description:'Trägt eine Mahlzeit ein. Jede Komponente einzeln mit realistischen, eher typischen Portionen; kcal sowie Eiweiß, Kohlenhydrate und Fett in Gramm schätzen, wenn nicht genannt.',input_schema:{type:'object',required:['name','items'],properties:{name:{type:'string',description:'z. B. Frühstück, Mittagessen'},date:{type:'string'},time:{type:'string'},items:{type:'array',items:{type:'object',required:['name','kcal'],properties:{name:{type:'string'},amount:{type:'string'},kcal:{type:'number'},protein_g:{type:'number'},carbs_g:{type:'number'},fat_g:{type:'number'}}}}}}},
+ {name:'health_day',description:'Liest Wasser, Gewicht, Schlaf, Mahlzeiten (mit kcal) und Trainings eines Tages.',input_schema:{type:'object',properties:{date:{type:'string'}}}},
+ {name:'delete_health_entry',description:'Löscht einen Wasser-, Gewichts-, Schlaf- oder Mahlzeit-Eintrag (id aus health_day). Nur auf ausdrücklichen Wunsch.',input_schema:{type:'object',required:['id'],properties:{id:{type:'string'}}}},
  {name:'navigate',description:'Öffnet eine Ansicht der App auf dem Bildschirm des Nutzers. Nutze es immer, wenn er etwas sehen, öffnen, anzeigen oder hingehen möchte. Kombinierbar mit Suche, Kategorie- und Konto-Filter und der Overview (Diagramme).',
   input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','finanzen_monat','finanzen_tag','finanzen_jahr','todos','uni','projekte','training','einstellungen','sync_daten']},
    month:{type:'string',description:'YYYY-MM'},day:{type:'string',description:'YYYY-MM-DD'},year:{type:'integer'},search:{type:'string',description:'Suchtext für die Buchungsliste; leer = Suche zurücksetzen'},
@@ -3320,6 +3338,7 @@ function asstCatErr(cat,amount){if(cat===''||cat==null)return '';return S.cats.s
 function asstRun(name,a){
   a=a||{};
   if(/^(list|create|update|delete)_event$/.test(name))return gcTool(name,a);
+  if(/^(log_workout|update_workout|log_water|log_weight|log_sleep|log_meal|health_day|delete_health_entry)$/.test(name))return woToolRun(name,a);
   if(name==='navigate')return navRun(a);
   if(name==='list_projects')return {projekte:projects().filter(p=>a.include_archived||!p.done).map(p=>{const {open,done,late}=kbStat(projCtx(p));return {id:p.id,name:p.text,beschreibung:p.note||undefined,offen:open.length,erledigt:done,ueberfaellig:late||undefined,archiviert:!!p.done||undefined}})};
   if(name==='add_project'){const nm=String(a.name||'').trim();if(!nm)return {error:'Name fehlt'};const n={id:uid(),kind:'proj',date:todayISO(),text:nm,note:a.description||'',done:0,c:Date.now(),ord:Date.now()};S.todo.push(n);save();if(view==='proj'||view==='hub')render();return {ok:true,id:n.id}}
@@ -3388,6 +3407,41 @@ function asstRun(name,a){
   }
   return {error:'unbekanntes Werkzeug'};
 }
+/* ---- Training & Gesundheit für Claude: Training, Wasser, Gewicht, Schlaf, Mahlzeiten ---- */
+const woEntry=(kind,ts,title,m)=>({id:uid(),kind,ts,title,muscles:[],ex:[],note:'',m});
+const woTs=(date,time,def)=>{const d=/^\d{4}-\d\d-\d\d$/.test(date||'')?date:todayISO(),t=/^\d{1,2}:\d\d$/.test(time||'')?time.padStart(5,'0'):def||(d===todayISO()?nowLocal().slice(11,16):'12:00');return d+'T'+t};
+function woRefresh(){if(view==='workout'||view==='hub')render()}
+function woToolRun(name,a){
+  if(name==='log_workout'){let ts=String(a.datetime||'').slice(0,16);if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(ts))ts=woTs(a.date,a.time);
+    const w={id:uid(),ts,title:String(a.title||'Training').trim()||'Training',muscles:[...new Set((a.muscles||[]).filter(m=>MUSCLES[m]))],
+      ex:(a.exercises||[]).filter(e=>e&&e.name).map(e=>({name:String(e.name),...(e.sets?{sets:+e.sets}:{}),...(e.reps?{reps:+e.reps}:{}),...(e.weight?{weight:+e.weight}:{}),...(e.duration?{duration:+e.duration}:{}),...(e.note?{note:String(e.note)}:{})})),note:a.note||''};
+    if(!w.muscles.length)return {error:'Bitte mindestens eine Muskelgruppe angeben',erlaubt:MKEYS};
+    S.wo.push(w);save();woSel=ts.slice(0,10);woRefresh();return {ok:true,id:w.id,zeit:ts,muskeln:w.muscles.map(m=>MUSCLES[m])}}
+  if(name==='update_workout'){const w=S.wo.find(x=>x.id===a.id&&isWorkout(x));if(!w)return {error:'Training nicht gefunden'};
+    if(a.delete){S.wo=S.wo.filter(x=>x!==w);save();woRefresh();return {ok:true,geloescht:w.title}}
+    if(a.datetime&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(a.datetime))w.ts=a.datetime.slice(0,16);if(a.title)w.title=a.title;if(typeof a.note==='string')w.note=a.note;
+    if(Array.isArray(a.muscles)){const ms=a.muscles.filter(m=>MUSCLES[m]);if(ms.length)w.muscles=ms}
+    if(Array.isArray(a.exercises))w.ex=a.exercises.filter(e=>e&&e.name).map(e=>({name:String(e.name),...(e.sets?{sets:+e.sets}:{}),...(e.reps?{reps:+e.reps}:{}),...(e.weight?{weight:+e.weight}:{}),...(e.duration?{duration:+e.duration}:{})}));
+    save();woRefresh();return {ok:true,training:{zeit:w.ts,titel:w.title,uebungen:w.ex.map(exText)}}}
+  if(name==='log_water'){const ml=Math.round(+a.ml||0);if(!(ml>0&&ml<5000))return {error:'Menge in ml angeben'};S.wo.push(woEntry('water',woTs(a.date,a.time),'Wasser',{ml}));save();woRefresh();
+    const d=(a.date||todayISO()),tot=dayOf('water',d).reduce((s,w)=>s+(w.m.ml||0),0);return {ok:true,heute_gesamt_ml:tot}}
+  if(name==='log_weight'){const kg=+a.kg;if(!(kg>20&&kg<400))return {error:'Gewicht in kg angeben'};const d=/^\d{4}-\d\d-\d\d$/.test(a.date||'')?a.date:todayISO();
+    const e=dayOf('weight',d)[0];if(e)e.m={kg};else S.wo.push(woEntry('weight',d+'T08:00','Gewicht',{kg}));save();woRefresh();
+    const prev=kindList('weight').filter(w=>w.ts.slice(0,10)<d).pop();return {ok:true,kg,vorher:prev?{datum:prev.ts.slice(0,10),kg:prev.m.kg}:undefined}}
+  if(name==='log_sleep'){const f=a.from,t=a.to;if(!/^\d{1,2}:\d\d$/.test(f||'')||!/^\d{1,2}:\d\d$/.test(t||''))return {error:'from und to als HH:MM angeben'};
+    const [fh,fm]=f.split(':').map(Number),[th,tm]=t.split(':').map(Number);let h=(th*60+tm-(fh*60+fm))/60;if(h<=0)h+=24;
+    const d=/^\d{4}-\d\d-\d\d$/.test(a.date||'')?a.date:todayISO(),m={from:f.padStart(5,'0'),to:t.padStart(5,'0'),h:Math.round(h*100)/100},e=dayOf('sleep',d)[0];
+    if(e)e.m=m;else S.wo.push(woEntry('sleep',d+'T08:00','Schlaf',m));save();woRefresh();return {ok:true,stunden:m.h}}
+  if(name==='log_meal'){const items=(a.items||[]).filter(i=>i&&i.name).map(i=>({name:String(i.name),amount:String(i.amount||''),kcal:+i.kcal||0,p:+i.protein_g||0,c:+i.carbs_g||0,f:+i.fat_g||0}));
+    if(!items.length)return {error:'Mindestens eine Komponente angeben'};const sum=k=>Math.round(items.reduce((s,i)=>s+(i[k]||0),0)*10)/10;
+    const m={items,kcal:sum('kcal'),p:sum('p'),c:sum('c'),f:sum('f')};S.wo.push(woEntry('meal',woTs(a.date,a.time),String(a.name||'Mahlzeit'),m));save();woRefresh();
+    const d=a.date||todayISO(),tot=dayOf('meal',d).reduce((s,w)=>s+(w.m.kcal||0),0);return {ok:true,kcal:m.kcal,eiweiss_g:m.p,tag_gesamt_kcal:Math.round(tot)}}
+  if(name==='health_day'){const d=/^\d{4}-\d\d-\d\d$/.test(a.date||'')?a.date:todayISO(),meals=dayOf('meal',d),w=dayOf('weight',d)[0],sl=dayOf('sleep',d)[0];
+    return {datum:d,wasser_ml:dayOf('water',d).reduce((s,x)=>s+(x.m.ml||0),0),gewicht_kg:w?w.m.kg:undefined,schlaf:sl?sl.m:undefined,
+      mahlzeiten:meals.map(x=>({id:x.id,zeit:x.ts.slice(11,16),name:x.title,kcal:x.m.kcal,eiweiss_g:x.m.p})),kcal_gesamt:Math.round(meals.reduce((s,x)=>s+(x.m.kcal||0),0)),
+      trainings:S.wo.filter(x=>isWorkout(x)&&x.ts&&x.ts.slice(0,10)===d).map(x=>({id:x.id,zeit:x.ts.slice(11,16),titel:x.title,uebungen:(x.ex||[]).map(exText)}))}}
+  if(name==='delete_health_entry'){const e=S.wo.find(x=>x.id===a.id&&x.kind&&['water','weight','sleep','meal'].includes(x.kind));if(!e)return {error:'Eintrag nicht gefunden'};S.wo=S.wo.filter(x=>x!==e);save();woRefresh();return {ok:true,geloescht:e.title}}
+}
 function navRun(a){
   const now=todayISO();closeModal();
   const v=a.view||'';
@@ -3424,7 +3478,7 @@ Regeln für dich:
 - Ist unklar, welche Buchungen gemeint sind, oder träfe eine Änderung/Löschung unerwartet viele (mehr als 15), frage kurz nach, statt zu raten – außer der Nutzer hat es eindeutig so verlangt.
 - Für Fragen zu Summen nutze summarize.
 - Soll etwas vorgelesen werden („lies vor“, „was steht da“, „lies mir die Buchungen vor“), nutze read_screen (ggf. nach navigate) und fasse in natürlicher Sprache zusammen; Beträge gerundet in Euro, keine Listen mit mehr als 6 Einträgen ohne Nachfrage.
-- Fragen zum Training beantwortest du mit list_workouts.
+- Training & Gesundheit: Einheiten mit log_workout eintragen (Übungen mit Sätzen/Wdh./kg), ändern/löschen mit update_workout; Wasser log_water, Gewicht log_weight, Schlaf log_sleep, Essen log_meal (Nährwerte schätzen); lesen mit list_workouts und health_day. Danach kurz bestätigen (z. B. „Push eingetragen: Brust, Trizeps, Schultern“).
 - Termine im Google Kalender: list_events, create_event, update_event, delete_event${gcReady()?` (Kalender: ${(gcCfg().cals||[]).map(c=>c.name).join(', ')}; Standard: ${(gcCalByName()||{}).name||'Hauptkalender'})`:' – noch nicht verbunden, dann auf Sync & Daten → Google Kalender verweisen'}. Relative Angaben („morgen“, „Donnerstag“) selbst in Daten umrechnen. Vor dem Eintragen nicht nachfragen, wenn Titel und Zeit klar sind; danach kurz bestätigen (Tag, Uhrzeit, Kalender). Löschen nur nach ausdrücklichem Ja. Prüfe bei neuen Terminen mit Uhrzeit kurz mit list_events auf Überschneidungen und erwähne sie.
 - Projekte (jedes mit eigenem Kanban-Board: Offen, In Arbeit, Erledigt): list_projects, add_project, list_project_cards, add_project_card, update_project_card.
 - Das Uni-Kanban-Board (Spalten Offen, In Arbeit, Erledigt; Karten mit Fach und Fälligkeit) liest du mit list_uni und änderst es mit add_uni und update_uni.
@@ -3449,7 +3503,7 @@ async function asstCall(){
   if(!res.ok)throw await aiError(res);
   const j=await res.json();aiCostAdd(model,j.usage);return j;
 }
-const TOOL_LABEL={list_projects:'liest Projekte',add_project:'neues Projekt',list_project_cards:'liest Projekt-Board',add_project_card:'neue Projektkarte',update_project_card:'ändert Projektkarte',list_events:'liest Kalender',create_event:'trägt Termin ein',update_event:'verschiebt Termin',delete_event:'löscht Termin',navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
+const TOOL_LABEL={log_workout:'trägt Training ein',update_workout:'ändert Training',log_water:'trägt Wasser ein',log_weight:'trägt Gewicht ein',log_sleep:'trägt Schlaf ein',log_meal:'trägt Mahlzeit ein',health_day:'liest Gesundheit',delete_health_entry:'löscht Eintrag',list_projects:'liest Projekte',add_project:'neues Projekt',list_project_cards:'liest Projekt-Board',add_project_card:'neue Projektkarte',update_project_card:'ändert Projektkarte',list_events:'liest Kalender',create_event:'trägt Termin ein',update_event:'verschiebt Termin',delete_event:'löscht Termin',navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
 async function asstSend(text){
   if(asst.busy||!text.trim())return;
   if(!aiKey()){asstAdd('bot','Für den Assistenten brauche ich deinen Claude-API-Schlüssel – trag ihn unter **Sync & Daten → Claude** ein.');return}
