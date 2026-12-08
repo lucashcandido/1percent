@@ -669,7 +669,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.12';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.13';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -982,7 +982,7 @@ function bindGcal(){const m=$('#gc_msg');if(!m)return;
 /* ============ Spotify: Wiedergabe steuern (Spotify Connect über die Web-API, Anmeldung per PKCE – ohne geheimen Schlüssel).
    Client-ID und Anmeldung liegen in den synchronisierten Einstellungen (S.ai.sp), damit es auf allen Geräten geht,
    auch wenn Safari die Anmeldung in einem anderen Fenster öffnet. ============ */
-const SP_SCOPES='user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative';
+const SP_SCOPES='user-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative';
 const SP_REDIRECT=location.origin+location.pathname.replace(/index\.html$/,'');
 const spCfg=()=>(S.ai&&S.ai.sp)||{};
 const setSp=o=>{S.ai={...(S.ai||{}),sp:{...spCfg(),...o}};save()};
@@ -991,10 +991,11 @@ const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-')
 async function spLogin(){const id=spCfg().id;if(!id)throw new Error('Bitte zuerst die Client-ID eintragen');
   const v=b64u(crypto.getRandomValues(new Uint8Array(48))),ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))),st='sp_'+b64u(crypto.getRandomValues(new Uint8Array(12)));
   try{localStorage.setItem('1percent-sp-pkce',JSON.stringify({v,st,t:Date.now()}))}catch(e){}
-  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:id,scope:SP_SCOPES,redirect_uri:SP_REDIRECT,code_challenge_method:'S256',code_challenge:ch,state:st})}
+  const q={response_type:'code',client_id:id,scope:SP_SCOPES,redirect_uri:SP_REDIRECT,code_challenge_method:'S256',code_challenge:ch,state:st,show_dialog:'true'};
+  location.href='https://accounts.spotify.com/authorize?'+Object.entries(q).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&')}
 async function spToken(body){const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:spCfg().id,...body})});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error_description||j.error||('Spotify '+r.status)),{code:j.error});
-  setSp({at:j.access_token,exp:Date.now()+(j.expires_in||3600)*1000-60000,...(j.refresh_token?{rt:j.refresh_token}:{})});return j.access_token}
+  setSp({at:j.access_token,exp:Date.now()+(j.expires_in||3600)*1000-60000,...(j.refresh_token?{rt:j.refresh_token}:{}),...(j.scope!=null?{scope:j.scope}:{})});return j.access_token}
 async function spReturn(){let q=null;try{q=JSON.parse(sessionStorage.getItem('1percent-sp-q'))}catch(e){}if(!q)return;try{sessionStorage.removeItem('1percent-sp-q')}catch(e){}
   let pk={};try{pk=JSON.parse(localStorage.getItem('1percent-sp-pkce'))||{}}catch(e){}
   if(q.error||!q.code||pk.st!==q.state){toast(q.error?'Spotify-Anmeldung abgebrochen':'Spotify-Anmeldung passt nicht zusammen – bitte nochmal verbinden');return}
@@ -1015,7 +1016,7 @@ async function spApi(method,path,body,qs){let tok=await spAccess();
   let r=await go(tok);if(r.status===401){tok=await spAccess(true);r=await go(tok)}
   if(r.status===204||r.status===202)return {};const txt=await r.text();let j={};try{j=txt?JSON.parse(txt):{}}catch(e){}
   if(!r.ok){const m=(j.error&&(j.error.message||j.error.reason))||r.status,reason=j.error&&j.error.reason;
-    throw Object.assign(new Error(reason==='NO_ACTIVE_DEVICE'||r.status===404&&/device/i.test(m)?'Kein aktives Spotify-Gerät – öffne Spotify auf dem Mac oder iPhone':reason==='PREMIUM_REQUIRED'?'Dafür braucht Spotify Premium':r.status===403?'Spotify erlaubt das gerade nicht ('+m+')':'Spotify: '+m),{status:r.status,reason})}
+    throw Object.assign(new Error(reason==='NO_ACTIVE_DEVICE'||r.status===404&&/device/i.test(m)?'Kein aktives Spotify-Gerät – öffne Spotify auf dem Mac oder iPhone':reason==='PREMIUM_REQUIRED'?'Dafür braucht Spotify Premium':/scope/i.test(String(m))?'Spotify fehlt eine Berechtigung – bitte unter Sync & Daten → Spotify „Neu anmelden“':r.status===403?'Spotify erlaubt das gerade nicht ('+m+')':'Spotify: '+m),{status:r.status,reason})}
   return j}
 async function spDevices(){return (await spApi('GET','/me/player/devices')).devices||[]}
 /* Gerät wählen: aktives, sonst gewünschtes, sonst Mac/Computer, sonst erstes */
@@ -1067,6 +1068,7 @@ async function spDuck(on){if(!spReady())return;try{
   else if(spDuckState.v!=null){const v=spDuckState.v;spDuckState.v=null;await spApi('PUT','/me/player/volume',null,{volume_percent:v})}}catch(e){}}
 function spSection(){const c=spCfg();return `<h4>Spotify</h4>
   <p class="muted">Cortana steuert die Spotify-App auf deinem Mac oder iPhone („Spiel meine Lernplaylist“, „Pause“, „Nächstes Lied“, „Lauter“, „Was läuft gerade?“). Braucht Spotify Premium. Solange Cortana zuhört, wird die Musik leiser.</p>
+  ${spReady()&&c.scope!=null&&!/user-modify-playback-state/.test(c.scope)?`<p class="neg">⚠ Die Anmeldung hat nicht alle Berechtigungen – bitte „Neu anmelden“.</p>`:''}
   ${spReady()?`<p>✓ Verbunden${c.user?' als <b>'+esc(c.user)+'</b>':''}${c.premium===false?' – <span class="neg">kein Premium erkannt</span>':''}</p>
     <div class="row"><button id="sp_test" type="button">Was läuft gerade?</button><button id="sp_re" type="button">Neu anmelden</button><button id="sp_del" type="button">Trennen</button></div>`
   :`<ol class="muted gcsteps">
