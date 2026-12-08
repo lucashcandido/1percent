@@ -666,10 +666,11 @@ body.wake-on .hubhint{color:#7fb0ff}
   <button id="btnSettings" class="icon-btn" type="button" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
 <main id="app"></main>
+<link rel="preconnect" href="https://api.elevenlabs.io" crossorigin><link rel="preconnect" href="https://api.anthropic.com" crossorigin>
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.15';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.16';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1197,24 +1198,32 @@ function spoken(t){
   return t.replace(/\s+/g,' ').trim();
 }
 const speakText=t=>spoken(String(t||'').replace(/```[\s\S]*?```/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/[*_#`>|]/g,'').replace(/\s+/g,' ').trim()).slice(0,1100);
-function stopSpeaking(){try{if(vAudio)vAudio.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}if(vSpeaking){const f=vSpeaking;vSpeaking=null;f()}}
+function stopSpeaking(){vGen++;try{if(vAudio)vAudio.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}if(vSpeaking){const f=vSpeaking;vSpeaking=null;f()}}
+/* Schneller sprechen: Antwort in Sätze teilen, den ersten Satz sofort vertonen und abspielen,
+   die nächsten Sätze währenddessen schon bei ElevenLabs anfragen (previous/next_text halten die Betonung zusammen). */
+let vGen=0;
+function ttsChunks(t){const parts=(t.match(/[^.!?…]+[.!?…]+[»"“”)]*|[^.!?…]+$/g)||[t]).map(x=>x.trim()).filter(Boolean),out=[];let cur='';
+  for(const p of parts){if(!cur){cur=p;continue}const lim=out.length?260:(cur.length<30?120:0);if((cur+' '+p).length<=lim)cur+=' '+p;else{out.push(cur);cur=p}}
+  if(cur)out.push(cur);return out}
+function ttsFetch(el,text,prev,next){return fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(el.voice)}?output_format=mp3_44100_128`,{method:'POST',
+  headers:{'xi-api-key':el.key,'Content-Type':'application/json','Accept':'audio/mpeg'},body:JSON.stringify({text,model_id:el.model||'eleven_flash_v2_5',language_code:'de',...(prev?{previous_text:prev}:{}),...(next?{next_text:next}:{}),voice_settings:{stability:.6,similarity_boost:.85,style:0,use_speaker_boost:true}})})
+  .then(async r=>{if(!r.ok){let m='';try{const j=await r.json();m=j.detail&&(j.detail.message||j.detail.status||j.detail)}catch(e){}throw new Error('ElevenLabs '+r.status+(m?': '+m:''))}return r.blob()})}
+function playBlob(blob){const url=URL.createObjectURL(blob);if(!vAudio){vAudio=new Audio();vAudio.playsInline=true}
+  return new Promise((res,rej)=>{vSpeaking=res;vAudio.onended=()=>{vSpeaking=null;res()};vAudio.onerror=()=>{vSpeaking=null;rej(new Error('Wiedergabe fehlgeschlagen'))};vAudio.src=url;const p=vAudio.play();if(p)p.catch(rej)}).finally(()=>URL.revokeObjectURL(url))}
+function speakDevice(t){if(!('speechSynthesis' in window)||!t)return Promise.resolve();
+  return new Promise(res=>{const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';const v=speechSynthesis.getVoices().find(v=>/^de/i.test(v.lang));if(v)u.voice=v;vSpeaking=res;u.onend=u.onerror=()=>{vSpeaking=null;res()};speechSynthesis.speak(u)})}
 async function speak(text){
-  const t=speakText(text);if(!t)return;stopSpeaking();const el=elCfg();
-  if(el.key&&el.voice){
-    try{
-      const r=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(el.voice)}?output_format=mp3_44100_128`,{method:'POST',
-        headers:{'xi-api-key':el.key,'Content-Type':'application/json','Accept':'audio/mpeg'},body:JSON.stringify({text:t,model_id:el.model||'eleven_flash_v2_5',language_code:'de',voice_settings:{stability:.6,similarity_boost:.85,style:0,use_speaker_boost:true}})});
-      if(!r.ok){let m='';try{const j=await r.json();m=j.detail&&(j.detail.message||j.detail.status||j.detail)}catch(e){}throw new Error('ElevenLabs '+r.status+(m?': '+m:''))}
-      const blobA=await r.blob();if(mic.freedAt){const w=450-(performance.now()-mic.freedAt);if(w>0)await new Promise(z=>setTimeout(z,w))}
-      const url=URL.createObjectURL(blobA);if(!vAudio){vAudio=new Audio();vAudio.playsInline=true}
-      try{await new Promise((res,rej)=>{vSpeaking=res;vAudio.onended=()=>{vSpeaking=null;res()};vAudio.onerror=()=>{vSpeaking=null;rej(new Error('Wiedergabe fehlgeschlagen'))};vAudio.src=url;const p=vAudio.play();if(p)p.catch(rej)})}
-      finally{URL.revokeObjectURL(url)}
-      return;
-    }catch(e){console.warn(e);toast(String(e.message||e).slice(0,120)+' – nutze Gerätestimme')}
+  const t=speakText(text);if(!t)return;stopSpeaking();const gen=++vGen,el=elCfg();
+  if(!(el.key&&el.voice))return speakDevice(t);
+  const ch=ttsChunks(t),req=[];const get=i=>{if(i<ch.length&&!req[i]){req[i]=ttsFetch(el,ch[i],ch.slice(Math.max(0,i-1),i).join(' '),ch[i+1]||'');req[i].catch(()=>{})}return req[i]};
+  get(0);get(1);
+  for(let i=0;i<ch.length;i++){
+    let blob;try{blob=await get(i)}catch(e){console.warn(e);if(gen!==vGen)return;if(i===0)toast(String(e.message||e).slice(0,120)+' – nutze Gerätestimme');return speakDevice(ch.slice(i).join(' '))}
+    if(gen!==vGen)return;get(i+2);
+    if(i===0&&mic.freedAt){const w=450-(performance.now()-mic.freedAt);if(w>0)await new Promise(z=>setTimeout(z,w))}
+    try{await playBlob(blob)}catch(e){console.warn(e);if(gen!==vGen)return;return speakDevice(ch.slice(i).join(' '))}
+    if(gen!==vGen)return;
   }
-  if(!('speechSynthesis' in window))return;
-  await new Promise(res=>{const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';const v=speechSynthesis.getVoices().find(v=>/^de/i.test(v.lang));if(v)u.voice=v;
-    vSpeaking=res;u.onend=u.onerror=()=>{vSpeaking=null;res()};speechSynthesis.speak(u)});
 }
 async function elLoadVoices(){
   const sel=$('#el_voice');if(!sel||!elCfg().key)return;
@@ -1306,7 +1315,7 @@ async function micRecord(){
     const thr=Math.max(.012,(floor/Math.max(1,nf))*2.6);
     lv=lv*.6+Math.min(1,rms/(thr*4))*.4;Orb.level(lv);
     if(rms>thr){if(!first)first=now;lastLoud=now;if(now-first>180)spoke=1}
-    if(mic.cancel||(spoke&&now-lastLoud>1300)||(!spoke&&now-t0>(mic.byWake?5500:8000))||now-t0>30000){clearInterval(iv);res()}
+    if(mic.cancel||(spoke&&now-lastLoud>900)||(!spoke&&now-t0>(mic.byWake?5500:8000))||now-t0>30000){clearInterval(iv);res()}
   },50)});
   try{rec.stop()}catch(e){}await stopped;mic.rec=null;try{src.disconnect()}catch(e){}Orb.level(0);
   return mic.cancel||!spoke?null:new Blob(chunks,{type:rec.mimeType||mime||'audio/webm'});
@@ -3736,11 +3745,15 @@ function asstHistory(){
   if(last){const c=typeof last.content==='string'?[{type:'text',text:last.content}]:last.content.map(b=>({...b}));c[c.length-1]={...c[c.length-1],cache_control:{type:'ephemeral'}};last.content=c}
   return msgs;
 }
+let voiceModelId=null;
+async function voiceModel(){if(voiceModelId)return voiceModelId;if(aiMode()!=='genau')return voiceModelId=await pickModel();
+  try{const r=await fetch(AI_URL+'/models?limit=100',{headers:aiHeaders()});if(r.ok){const l=((await r.json()).data||[]).map(m=>String(m.id));voiceModelId=l.find(x=>/haiku-5/i.test(x))||l.find(x=>/haiku/i.test(x))}}catch(e){}
+  return voiceModelId=voiceModelId||AI_FALLBACK.spar}
 async function asstCall(){
-  const model=await pickModel();
+  const model=asst.voice?await voiceModel():await pickModel();   /* im Gespräch immer das schnelle Modell */
   const tools=ASST_TOOLS.map((t,i)=>i===ASST_TOOLS.length-1?{...t,cache_control:{type:'ephemeral'}}:t);
   let res;
-  try{res=await fetch(AI_URL+'/messages',{method:'POST',headers:{'content-type':'application/json',...aiHeaders()},body:JSON.stringify({model,max_tokens:2048,system:[{type:'text',text:asstSystem(),cache_control:{type:'ephemeral'}}],tools,messages:asstHistory()})})}
+  try{res=await fetch(AI_URL+'/messages',{method:'POST',headers:{'content-type':'application/json',...aiHeaders()},body:JSON.stringify({model,max_tokens:asst.voice?700:2048,system:[{type:'text',text:asstSystem(),cache_control:{type:'ephemeral'}}],tools,messages:asstHistory()})})}
   catch(e){throw new AiError('Keine Verbindung zu Claude.')}
   if(!res.ok)throw await aiError(res);
   const j=await res.json();aiCostAdd(model,j.usage);return j;
