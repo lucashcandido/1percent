@@ -669,7 +669,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.14';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.15';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1152,7 +1152,51 @@ function silentWav(){ /* 0,05 s Stille als WAV – zum Freischalten der Wiederga
 function unlockAudio(){ /* iOS: Audio nur nach einer Berührung abspielbar – Element beim Tippen einmal anstoßen und danach wiederverwenden */
   try{if(!vAudio){vAudio=new Audio();vAudio.playsInline=true}if(!vSilence)vSilence=silentWav();vAudio.src=vSilence;const p=vAudio.play();if(p)p.catch(()=>{})}catch(e){}
 }
-const speakText=t=>String(t||'').replace(/```[\s\S]*?```/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/[*_#`>|]/g,'').replace(/\s+/g,' ').trim().slice(0,900);
+/* ============ Zahlen sprechbar machen: ElevenLabs liest „1.084,63 €“, „14:30“ oder „8.12.“ sonst oft falsch.
+   Wandelt Beträge, Uhrzeiten, Daten, Prozent, Einheiten und Zahlen vor dem Vorlesen in deutsche Wörter um. ============ */
+const NUM1=['null','eins','zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn','elf','zwölf','dreizehn','vierzehn','fünfzehn','sechzehn','siebzehn','achtzehn','neunzehn'];
+const NUM10=['','','zwanzig','dreißig','vierzig','fünfzig','sechzig','siebzig','achtzig','neunzig'];
+function numDe(n,attr){ /* attr: „ein“ statt „eins“ vor Substantiven (ein Euro, einundzwanzig) */
+  n=Math.floor(Math.abs(n));if(n===0)return 'null';
+  const u100=x=>{if(x<20)return x===1?(attr?'ein':'eins'):NUM1[x];const e=x%10,z=Math.floor(x/10);return (e?(e===1?'ein':NUM1[e])+'und':'')+NUM10[z]};
+  const u1000=x=>{const h=Math.floor(x/100),r=x%100;return (h?(h===1?'ein':NUM1[h])+'hundert':'')+(r?u100(r):'')};
+  if(n<1000)return u1000(n).replace(/eins$/,attr?'ein':'eins');
+  if(n<1e6){const t=Math.floor(n/1000),r=n%1000;return (t===1?'':u1000(t).replace(/eins$/,'ein'))+'tausend'+(r?u1000(r):'')}
+  if(n<1e9){const m=Math.floor(n/1e6),r=n%1e6;return (m===1?'eine Million':numDe(m,true)+' Millionen')+(r?' '+numDe(r,attr):'')}
+  return String(n)}
+const yearDe=y=>y>=1100&&y<2000?numDe(Math.floor(y/100))+'hundert'+(y%100?numDe(y%100):''):numDe(y);
+const ORD={1:'ersten',3:'dritten',7:'siebten',8:'achten'};
+const ordDe=d=>ORD[d]||(d<20?numDe(d)+'ten':numDe(d)+'sten');
+const MONATE=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const decDe=s=>{const [i,f]=s.split(',');return numDe(+i.replace(/\./g,''))+(f?' Komma '+f.split('').map(d=>NUM1[+d]).join(' '):'')};
+function spoken(t){
+  t=String(t||'');
+  t=t.replace(/[−–](?=\s?\d)/g,'-');
+  /* Beträge: −1.084,63 € / 23,40 Euro / € 12 */
+  t=t.replace(/(-)?\s?€\s?(\d[\d.]*(?:,\d{1,2})?)/g,'$1$2 €');
+  t=t.replace(/(-)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?\s?(?:€|Euro\b|EUR\b)/g,(m,neg,e,c)=>{const eu=+e.replace(/\./g,''),ct=c?+(c.length===1?c+'0':c):0;
+    return (neg?'minus ':'')+(eu||!ct?numDe(eu,true)+' Euro':'')+(ct?(eu?' ':'')+numDe(ct,true)+(eu?'':' Cent'):'')});
+  /* Uhrzeiten: 14:30 Uhr / 9:05 / 10 Uhr */
+  t=t.replace(/\b([01]?\d|2[0-3]):([0-5]\d)(?:\s?Uhr)?\b/g,(m,h,mi)=>numDe(+h,true)+' Uhr'+(+mi?' '+numDe(+mi):''));
+  t=t.replace(/\b(\d{1,2})\s?Uhr\b/g,(m,h)=>numDe(+h,true)+' Uhr');
+  /* Daten: 08.12.2026 / 8.12. / 8. Dezember (2026) */
+  t=t.replace(/\b(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2}(?!\d))?/g,(m,d,mo,y)=>+mo>=1&&+mo<=12&&+d>=1&&+d<=31?ordDe(+d)+' '+MONATE[+mo-1]+(y?' '+yearDe(y.length===2?2000+ +y:+y):''):m);
+  t=t.replace(/\b(\d{1,2})\.\s?(Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)/g,(m,d,mo)=>ordDe(+d)+' '+mo);
+  t=t.replace(/\b(\d{4}-\d\d-\d\d)\b/g,m=>{const [y,mo,d]=m.split('-').map(Number);return ordDe(d)+' '+MONATE[mo-1]+' '+yearDe(y)});
+  /* Prozent, Wiederholungen, Spannen */
+  t=t.replace(/(\d[\d.,]*)\s?%/g,'$1 Prozent');
+  t=t.replace(/(\d+)\s?[x×]\s?(\d+)/g,(m,a,b)=>numDe(+a)+' mal '+numDe(+b));
+  t=t.replace(/(\d+)\s?-\s?(\d+)(?=\s?(?:Uhr|Minuten|Prozent|kg|km|Tage|Stunden|Sätze|Wochen))/g,'$1 bis $2');
+  /* Einheiten */
+  const U={kg:'Kilo',g:'Gramm',mg:'Milligramm',km:'Kilometer',m:'Meter',cm:'Zentimeter',mm:'Millimeter',ml:'Milliliter',l:'Liter',kcal:'Kilokalorien',h:'Stunden',min:'Minuten',Std:'Stunden',Wdh:'Wiederholungen'};
+  t=t.replace(/(\d)\s?(kg|mg|km|cm|mm|ml|kcal|min|Std|Wdh|g|m|l|h)\.?(?![\wäöüß])/g,(m,d,u)=>d+' '+U[u]);
+  /* Jahreszahlen und übrige Zahlen */
+  t=t.replace(/\b(1[1-9]\d\d|20\d\d)\b(?![.,]\d)/g,(m,y)=>yearDe(+y));
+  t=t.replace(/(^|[^\d,.])-(\d)/g,'$1minus $2');
+  t=t.replace(/\b\d{1,3}(?:\.\d{3})+(?:,\d+)?\b|\b\d+,\d+\b|\b\d+\b/g,m=>decDe(m));
+  return t.replace(/\s+/g,' ').trim();
+}
+const speakText=t=>spoken(String(t||'').replace(/```[\s\S]*?```/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/[*_#`>|]/g,'').replace(/\s+/g,' ').trim()).slice(0,1100);
 function stopSpeaking(){try{if(vAudio)vAudio.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}if(vSpeaking){const f=vSpeaking;vSpeaking=null;f()}}
 async function speak(text){
   const t=speakText(text);if(!t)return;stopSpeaking();const el=elCfg();
