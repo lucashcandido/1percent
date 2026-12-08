@@ -669,7 +669,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.9';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.10';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1362,6 +1362,16 @@ function voiceCommand(raw,conversational){
     txt=O(txt);S.todo.push({id:uid(),kind:'uni',date:now,text:txt,fach,col:'offen',done:0,c:Date.now(),ord:Date.now()});save();go('uni');return say(`Karte „${txt}“${fach?' für '+fach:''} angelegt`)}
   if(/^(uni|universität|studium|kanban|board|uni[- ]?board)( öffnen| anzeigen| zeigen)?$|^(zeig|öffne|geh)\w* (mir )?(zur |die |das |mein(e|en)? )?(uni|universität|studium|kanban|board)/.test(t)){go('uni');return conversational?uniSpeech():say('Uni')}
   if(/^was (steht|ist|muss ich).*\b(uni|studium)\b/.test(t)){go('uni');return uniSpeech()}
+  const gb=t.match(/^ich bin (?:im jahr )?((?:19|20)\d\d) geboren$|^mein geburtsjahr (?:ist )?((?:19|20)\d\d)$/);
+  if(gb){const by=+(gb[1]||gb[2]);let p=S.wo.find(x=>x.kind==='prof');if(!p){p={id:'profile',kind:'prof',ts:'2000-01-01T00:00',title:'Profil',muscles:[],ex:[],note:'',m:{}};S.wo.push(p)}p.m={...p.m,by};save();return say(`Geburtsjahr ${by} gespeichert`)}
+  /* Körperfett: „Körperfett 15,2 Prozent“ oder „Körperfett Brust 8 Bauch 15 Oberschenkel 12“ */
+  if(/körperfett|kfa|fettanteil|caliper|hautfalte/.test(t)&&!/^(was|wie|wann|zeig)/.test(t)){
+    const pc=t.match(/(\d{1,2}(?:,\d)?) ?(?:%|prozent)/);
+    if(pc){const r=kfaLog({percent:pc[1],source:/waage/.test(t)?'Waage':undefined});return say(kfaSay(r))}
+    const sf={};for(const [k,re] of [['brust',/brust (\d+(?:,\d+)?)/],['bauch',/bauch (\d+(?:,\d+)?)/],['oberschenkel',/oberschenkel (\d+(?:,\d+)?)/],['trizeps',/trizeps (\d+(?:,\d+)?)/],['huefte',/(?:hüfte|huefte) (\d+(?:,\d+)?)/]]){const m=t.match(re);if(m)sf[k]=m[1]}
+    if(Object.keys(sf).length>=3){const r=kfaLog({skinfolds:sf,sex:sf.trizeps&&sf.huefte?'w':undefined});if(!r.error||!aiKey())return say(kfaSay(r))}
+    if(conversational&&aiKey())return null;
+  }
   /* Training & Gesundheit: Wasser und Gewicht direkt, alles andere (Training, Essen, Schlaf) versteht Claude */
   const wm=t.match(/^(?:ich (?:habe|hab) )?(?:trag )?(\d+(?:[.,]\d+)?) ?(ml|milliliter|l|liter|gläser|glas|flaschen?)(?: wasser)?(?: getrunken| eintragen| ein)?$/)||t.match(/^(?:ich (?:habe|hab) )?(?:ein|eine|zwei|drei) ?(glas|gläser|flaschen?) wasser(?: getrunken)?$/);
   if(wm&&/wasser|ml|liter|glas|gläser|flasche/.test(t)&&!/kaffee|saft|bier|wein|cola|milch\b/.test(t)){const w2={ein:1,eine:1,zwei:2,drei:3},nmb=wm[2]?parseFloat(String(wm[1]).replace(',','.')):(w2[t.match(/(ein|eine|zwei|drei)/)[1]]||1),u=wm[2]||wm[1];
@@ -1714,11 +1724,11 @@ function kfaSection(){
   const l=kfaList(),last=l[l.length-1],prev=l[l.length-2];
   const line=l.length>1?(()=>{const W=300,H=70,xs=l.map((_,i)=>i/(l.length-1)*W),vs=l.map(w=>w.m.bf),mn=Math.min(...vs)-1,mx=Math.max(...vs)+1;
     const ys=vs.map(v=>H-(v-mn)/(mx-mn)*H);return `<svg class="kfaline" viewBox="-6 -8 ${W+12} ${H+16}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${xs.map((x,i)=>x+','+ys[i].toFixed(1)).join(' ')}"/>${xs.map((x,i)=>`<circle cx="${x}" cy="${ys[i].toFixed(1)}" r="3.5"/>`).join('')}</svg>`})():'';
-  return `<h2>Körperfett (3-Punkt-Methode)</h2>
+  return `<h2>Körperfett</h2>
   <div class="card fixcard">
     ${last?`<div class="kfatop"><div><div class="kfabig">${String(last.m.bf).replace('.',',')} %</div><div class="muted">${kfaClass(last.m.sex,last.m.bf)} · ${dateDE(last.ts.slice(0,10))}${prev?` · <span class="${last.m.bf<=prev.m.bf?'pos':'neg'}">${last.m.bf<=prev.m.bf?'':'+'}${String(Math.round((last.m.bf-prev.m.bf)*10)/10).replace('.',',')} %-Punkte</span> seit ${dateDE(prev.ts.slice(0,10))}`:''}</div></div>
       ${last.m.kg?`<div class="muted kfamass">Fettmasse ${(last.m.kg*last.m.bf/100).toFixed(1).replace('.',',')} kg<br>Magermasse ${(last.m.kg*(1-last.m.bf/100)).toFixed(1).replace('.',',')} kg</div>`:''}</div>${line}
-      ${[...l].reverse().slice(0,8).map(w=>`<div class="fixrow" data-kfa="${w.id}" role="button" tabindex="0"><div class="fixmain"><div class="fixname">${dateDE(w.ts.slice(0,10))} · ${String(w.m.bf).replace('.',',')} %</div><div class="muted">${KFA_SITES[w.m.sex].map(([k,lab])=>lab+' '+String(w.m.s[k]).replace('.',',')).join(' · ')} mm${w.m.kg?' · '+String(w.m.kg).replace('.',',')+' kg':''}</div></div></div>`).join('')}`
+      ${[...l].reverse().slice(0,8).map(w=>`<div class="fixrow" data-kfa="${w.id}" role="button" tabindex="0"><div class="fixmain"><div class="fixname">${dateDE(w.ts.slice(0,10))} · ${String(w.m.bf).replace('.',',')} %</div><div class="muted">${w.m.s&&Object.keys(w.m.s).length?KFA_SITES[w.m.sex].map(([k,lab])=>lab+' '+String(w.m.s[k]).replace('.',',')).join(' · ')+' mm':(w.m.src&&w.m.src!=='direkt'?esc(w.m.src):'direkt eingetragen')}${w.m.kg?' · '+String(w.m.kg).replace('.',',')+' kg':''}</div></div></div>`).join('')}`
     :'<p class="muted" style="margin-top:0">Noch keine Messung. Mit einem Hautfaltenmessgerät (Caliper) drei Falten messen – die App rechnet den Körperfettanteil aus.</p>'}
     <div class="row" style="margin-top:10px"><button type="button" id="kfaAdd">+ Messung</button></div>
   </div>`;
@@ -1754,6 +1764,28 @@ function editKfa(id){
   };
   draw();
 }
+/* ---- Körperfett für Cortana/Claude: Caliper-Falten (3-Punkt) oder direkter Wert (z. B. Waage) ---- */
+function kfaLog(a){
+  const prof=kfaProfile(),sex=a.sex==='w'||a.sex==='m'?a.sex:(prof.sex||'m'),date=/^\d{4}-\d\d-\d\d$/.test(a.date||'')?a.date:todayISO();
+  const by=+a.birth_year||prof.by||0,num=v=>v==null||v===''?NaN:parseFloat(String(v).replace(',','.'));
+  const lw=[...S.wo.filter(x=>x.kind==='weight'&&x.m&&x.ts.slice(0,10)<=date)].sort((x,y)=>x.ts.localeCompare(y.ts)).pop(),kg=num(a.kg)||(lw?lw.m.kg:0);
+  let data;
+  if(a.percent!=null&&a.percent!==''){const bf=Math.round(num(a.percent)*10)/10;if(!(bf>2&&bf<60))return {error:'Körperfett in Prozent zwischen 2 und 60 angeben'};
+    data={sex,s:{},bf,src:a.source||'direkt',...(kg?{kg}:{})}}
+  else{const sites=KFA_SITES[sex],vals=sites.map(([k])=>num((a.skinfolds||{})[k]));
+    if(!vals.every(v=>v>0&&v<80))return {error:`Für die 3-Punkt-Methode alle drei Falten in mm angeben: ${sites.map(x=>x[0]).join(', ')}`,geschlecht:sex};
+    if(!by)return {error:'Für die Berechnung fehlt mir einmalig dein Geburtsjahr – sag zum Beispiel „Ich bin 2001 geboren“.'};
+    const sum=vals.reduce((x,y)=>x+y,0),age=ageAt({by,bd:prof.bd},date),r=kfaCalc(sex,age,sum);if(!r)return {error:'Berechnung nicht möglich'};
+    const s={};sites.forEach(([k],i)=>s[k]=vals[i]);data={sex,s,sum:Math.round(sum*10)/10,age,bf:r.bf,...(kg?{kg}:{})}}
+  const ex=S.wo.find(x=>x.kind==='kfa'&&x.ts.slice(0,10)===date);
+  if(ex&&a.replace!==false)ex.m=data;else S.wo.push({id:uid(),kind:'kfa',ts:date+'T12:00',title:'KFA',muscles:[],ex:[],note:'',m:data});
+  let p=S.wo.find(x=>x.kind==='prof');if(!p){p={id:'profile',kind:'prof',ts:'2000-01-01T00:00',title:'Profil',muscles:[],ex:[],note:'',m:{}};S.wo.push(p)}
+  p.m={...p.m,sex,...(by?{by}:{})};save();if(view==='workout'||view==='hub')render();
+  const l=kfaList(),prev=l.filter(x=>x.ts.slice(0,10)<date).pop();
+  return {ok:true,prozent:data.bf,einordnung:kfaClass(sex,data.bf),fettmasse_kg:kg?Math.round(kg*data.bf/10)/10:undefined,magermasse_kg:kg?Math.round(kg*(100-data.bf)/10)/10:undefined,
+    vorher:prev?{datum:prev.ts.slice(0,10),prozent:prev.m.bf,differenz:Math.round((data.bf-prev.m.bf)*10)/10}:undefined};
+}
+const kfaSay=r=>r.error?r.error:`${String(r.prozent).replace('.',',')} Prozent Körperfett eingetragen – ${r.einordnung}`+(r.vorher?`, ${r.vorher.differenz<=0?'minus':'plus'} ${String(Math.abs(r.vorher.differenz)).replace('.',',')} Prozentpunkte seit ${dateDE(r.vorher.datum)}`:'')+'.';
 /* ============ Tageswerte: Gewicht, Schlaf, Kalorien (Foto → Claude), Wasser ============
    Alles als Einträge in S.wo mit kind (weight/sleep/meal/water) – gleicher Sync über workouts.json, Tag = gewählter Tag. */
 const nf=(v,d=1)=>String(Math.round(v*10**d)/10**d).replace('.',',');
@@ -3310,6 +3342,9 @@ const ASST_TOOLS=[
  {name:'log_weight',description:'Trägt das Körpergewicht für einen Tag ein (ersetzt den Wert des Tages).',input_schema:{type:'object',required:['kg'],properties:{kg:{type:'number'},date:{type:'string'}}}},
  {name:'log_sleep',description:'Trägt Schlaf ein: von–bis (HH:MM); date = Tag des Aufwachens.',input_schema:{type:'object',required:['from','to'],properties:{from:{type:'string'},to:{type:'string'},date:{type:'string'}}}},
  {name:'log_meal',description:'Trägt eine Mahlzeit ein. Jede Komponente einzeln mit realistischen, eher typischen Portionen; kcal sowie Eiweiß, Kohlenhydrate und Fett in Gramm schätzen, wenn nicht genannt.',input_schema:{type:'object',required:['name','items'],properties:{name:{type:'string',description:'z. B. Frühstück, Mittagessen'},date:{type:'string'},time:{type:'string'},items:{type:'array',items:{type:'object',required:['name','kcal'],properties:{name:{type:'string'},amount:{type:'string'},kcal:{type:'number'},protein_g:{type:'number'},carbs_g:{type:'number'},fat_g:{type:'number'}}}}}}},
+ {name:'log_body_fat',description:'Notiert eine Körperfettmessung. Entweder Caliper-Hautfalten in mm (3-Punkt-Methode nach Jackson & Pollock; Männer: brust, bauch, oberschenkel · Frauen: trizeps, huefte, oberschenkel) – die App rechnet den Prozentwert aus – oder ein direkt gemessener Prozentwert (z. B. Körperfettwaage) in percent. Ersetzt eine Messung vom selben Tag.',
+  input_schema:{type:'object',properties:{skinfolds:{type:'object',properties:{brust:{type:'number'},bauch:{type:'number'},oberschenkel:{type:'number'},trizeps:{type:'number'},huefte:{type:'number'}}},percent:{type:'number'},source:{type:'string',description:'bei percent: womit gemessen, z. B. Waage'},kg:{type:'number',description:'Körpergewicht, optional'},date:{type:'string'},birth_year:{type:'integer',description:'nur nötig, wenn noch nicht gespeichert'},sex:{type:'string',enum:['m','w']}}}},
+ {name:'list_body_fat',description:'Bisherige Körperfettmessungen (Datum, Prozent, Falten, Gewicht).',input_schema:{type:'object',properties:{}}},
  {name:'health_day',description:'Liest Wasser, Gewicht, Schlaf, Mahlzeiten (mit kcal) und Trainings eines Tages.',input_schema:{type:'object',properties:{date:{type:'string'}}}},
  {name:'delete_health_entry',description:'Löscht einen Wasser-, Gewichts-, Schlaf- oder Mahlzeit-Eintrag (id aus health_day). Nur auf ausdrücklichen Wunsch.',input_schema:{type:'object',required:['id'],properties:{id:{type:'string'}}}},
  {name:'navigate',description:'Öffnet eine Ansicht der App auf dem Bildschirm des Nutzers. Nutze es immer, wenn er etwas sehen, öffnen, anzeigen oder hingehen möchte. Kombinierbar mit Suche, Kategorie- und Konto-Filter und der Overview (Diagramme).',
@@ -3338,6 +3373,8 @@ function asstCatErr(cat,amount){if(cat===''||cat==null)return '';return S.cats.s
 function asstRun(name,a){
   a=a||{};
   if(/^(list|create|update|delete)_event$/.test(name))return gcTool(name,a);
+  if(name==='log_body_fat')return kfaLog(a);
+  if(name==='list_body_fat'){const pr=kfaProfile();return {profil:{geschlecht:pr.sex,geburtsjahr:pr.by},messungen:kfaList().map(w=>({id:w.id,datum:w.ts.slice(0,10),prozent:w.m.bf,falten_mm:w.m.s&&Object.keys(w.m.s).length?w.m.s:undefined,quelle:w.m.src,kg:w.m.kg}))}}
   if(/^(log_workout|update_workout|log_water|log_weight|log_sleep|log_meal|health_day|delete_health_entry)$/.test(name))return woToolRun(name,a);
   if(name==='navigate')return navRun(a);
   if(name==='list_projects')return {projekte:projects().filter(p=>a.include_archived||!p.done).map(p=>{const {open,done,late}=kbStat(projCtx(p));return {id:p.id,name:p.text,beschreibung:p.note||undefined,offen:open.length,erledigt:done,ueberfaellig:late||undefined,archiviert:!!p.done||undefined}})};
@@ -3478,7 +3515,7 @@ Regeln für dich:
 - Ist unklar, welche Buchungen gemeint sind, oder träfe eine Änderung/Löschung unerwartet viele (mehr als 15), frage kurz nach, statt zu raten – außer der Nutzer hat es eindeutig so verlangt.
 - Für Fragen zu Summen nutze summarize.
 - Soll etwas vorgelesen werden („lies vor“, „was steht da“, „lies mir die Buchungen vor“), nutze read_screen (ggf. nach navigate) und fasse in natürlicher Sprache zusammen; Beträge gerundet in Euro, keine Listen mit mehr als 6 Einträgen ohne Nachfrage.
-- Training & Gesundheit: Einheiten mit log_workout eintragen (Übungen mit Sätzen/Wdh./kg), ändern/löschen mit update_workout; Wasser log_water, Gewicht log_weight, Schlaf log_sleep, Essen log_meal (Nährwerte schätzen); lesen mit list_workouts und health_day. Danach kurz bestätigen (z. B. „Push eingetragen: Brust, Trizeps, Schultern“).
+- Training & Gesundheit: Einheiten mit log_workout eintragen (Übungen mit Sätzen/Wdh./kg), ändern/löschen mit update_workout; Wasser log_water, Gewicht log_weight, Schlaf log_sleep, Essen log_meal (Nährwerte schätzen); lesen mit list_workouts und health_day. Körperfett: log_body_fat (Caliper-Falten in mm oder direkter Prozentwert), Verlauf mit list_body_fat. Danach kurz bestätigen (z. B. „Push eingetragen: Brust, Trizeps, Schultern“).
 - Termine im Google Kalender: list_events, create_event, update_event, delete_event${gcReady()?` (Kalender: ${(gcCfg().cals||[]).map(c=>c.name).join(', ')}; Standard: ${(gcCalByName()||{}).name||'Hauptkalender'})`:' – noch nicht verbunden, dann auf Sync & Daten → Google Kalender verweisen'}. Relative Angaben („morgen“, „Donnerstag“) selbst in Daten umrechnen. Vor dem Eintragen nicht nachfragen, wenn Titel und Zeit klar sind; danach kurz bestätigen (Tag, Uhrzeit, Kalender). Löschen nur nach ausdrücklichem Ja. Prüfe bei neuen Terminen mit Uhrzeit kurz mit list_events auf Überschneidungen und erwähne sie.
 - Projekte (jedes mit eigenem Kanban-Board: Offen, In Arbeit, Erledigt): list_projects, add_project, list_project_cards, add_project_card, update_project_card.
 - Das Uni-Kanban-Board (Spalten Offen, In Arbeit, Erledigt; Karten mit Fach und Fälligkeit) liest du mit list_uni und änderst es mit add_uni und update_uni.
@@ -3503,7 +3540,7 @@ async function asstCall(){
   if(!res.ok)throw await aiError(res);
   const j=await res.json();aiCostAdd(model,j.usage);return j;
 }
-const TOOL_LABEL={log_workout:'trägt Training ein',update_workout:'ändert Training',log_water:'trägt Wasser ein',log_weight:'trägt Gewicht ein',log_sleep:'trägt Schlaf ein',log_meal:'trägt Mahlzeit ein',health_day:'liest Gesundheit',delete_health_entry:'löscht Eintrag',list_projects:'liest Projekte',add_project:'neues Projekt',list_project_cards:'liest Projekt-Board',add_project_card:'neue Projektkarte',update_project_card:'ändert Projektkarte',list_events:'liest Kalender',create_event:'trägt Termin ein',update_event:'verschiebt Termin',delete_event:'löscht Termin',navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
+const TOOL_LABEL={log_body_fat:'notiert Körperfett',list_body_fat:'liest Körperfett',log_workout:'trägt Training ein',update_workout:'ändert Training',log_water:'trägt Wasser ein',log_weight:'trägt Gewicht ein',log_sleep:'trägt Schlaf ein',log_meal:'trägt Mahlzeit ein',health_day:'liest Gesundheit',delete_health_entry:'löscht Eintrag',list_projects:'liest Projekte',add_project:'neues Projekt',list_project_cards:'liest Projekt-Board',add_project_card:'neue Projektkarte',update_project_card:'ändert Projektkarte',list_events:'liest Kalender',create_event:'trägt Termin ein',update_event:'verschiebt Termin',delete_event:'löscht Termin',navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
 async function asstSend(text){
   if(asst.busy||!text.trim())return;
   if(!aiKey()){asstAdd('bot','Für den Assistenten brauche ich deinen Claude-API-Schlüssel – trag ihn unter **Sync & Daten → Claude** ein.');return}
