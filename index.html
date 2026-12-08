@@ -672,7 +672,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.21';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-08.22';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -4518,6 +4518,9 @@ $('#btnProj').onclick=()=>{if(view==='proj'&&projSel){projSel=null;render();retu
 $('#btnUni').onclick=()=>{view=view==='uni'?period:'uni';render();scrollTo(0,0)};
 $('#btnTodo').onclick=()=>{if(view!=='todo')todoDay=todayISO();view=view==='todo'?period:'todo';render();scrollTo(0,0)};
 $('#btnFinance').onclick=()=>{view=period;render();scrollTo(0,0)};
+/* Safari soll in Cortana keine Kontakt-/Formulardaten vorschlagen (sonst fragt macOS nach dem Schlüsselbund) */
+const noAutofill=root=>root.querySelectorAll('input:not([autocomplete]),textarea:not([autocomplete])').forEach(e=>{if(e.type!=='password'){e.setAttribute('autocomplete','off');e.setAttribute('data-form-type','other')}});
+new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1){if(n.matches&&n.matches('input,textarea'))noAutofill(n.parentNode||n);else noAutofill(n)}}).observe(document.body,{childList:true,subtree:true});noAutofill(document);
 voiceUI();wake.want=wakeWanted();
 if(S.ai&&S.ai.el&&S.ai.el.vset!==EL_VOICE){const e={...S.ai.el,voice:EL_VOICE,voiceName:'Cortana',picked:false,vset:EL_VOICE};delete e.cortanaName;S.ai={...S.ai,el:e};save()}
 const goHome=()=>{if(isHud()){view='hub';render()}else if(view==='settings'||view==='workout'||view==='todo'){view=period;render()}scrollTo(0,0)};
