@@ -702,6 +702,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 .ncard{cursor:pointer;margin-bottom:10px}.ncard.pin{border-color:rgba(255,200,90,.45)!important}.ntext{white-space:pre-wrap;line-height:1.45}
 .nadd textarea{width:100%;resize:vertical;background:transparent}
 .ibrow{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.ibrow:first-of-type{border-top:0}.ibrow>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.budgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 14px}.budgrid label{display:flex;flex-direction:column;gap:3px;font-size:13.5px;color:#9fb4dc}
 </style>
 
 </head>
@@ -724,7 +725,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-13.4';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-13.5';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -796,7 +797,7 @@ const accOk=t=>filter.acc==='*'||(t.account||'')===filter.acc;
 
 function load(){
   let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-  return {tx:(s&&s.tx)||[],tomb:(s&&s.tomb)||[],cats:(s&&s.cats)||DEFAULT_CATS,rules:(s&&s.rules)||DEFAULT_RULES,su:(s&&s.su)||0,access:(s&&s.access)||null,ai:(s&&s.ai)||null,accounts:(s&&Array.isArray(s.accounts)&&s.accounts)||DEFAULT_ACCOUNTS.slice(),owner:(s&&s.owner)||'',fixed:(s&&Array.isArray(s.fixed)&&s.fixed)||[],fixDone:(s&&s.fixDone&&typeof s.fixDone==='object'&&s.fixDone)||{},recv:(s&&Array.isArray(s.recv)&&s.recv)||[],pay:(s&&Array.isArray(s.pay)&&s.pay)||[],learn:(s&&Array.isArray(s.learn)&&s.learn)||[],savings:(s&&Array.isArray(s.savings)&&s.savings)||[],shared:(s&&Array.isArray(s.shared)&&s.shared)||[],bal:(s&&s.bal&&typeof s.bal==='object'&&s.bal)||{},yoff:(s&&Array.isArray(s.yoff)&&s.yoff)||[],sx:(s&&s.sx&&typeof s.sx==='object'&&s.sx)||{},wo:(s&&Array.isArray(s.wo)&&s.wo)||[],todo:(s&&Array.isArray(s.todo)&&s.todo)||[],ttomb:(s&&Array.isArray(s.ttomb)&&s.ttomb)||[],wtomb:(s&&Array.isArray(s.wtomb)&&s.wtomb)||[],catsV:(s&&s.catsV)||0};
+  return {tx:(s&&s.tx)||[],tomb:(s&&s.tomb)||[],cats:(s&&s.cats)||DEFAULT_CATS,rules:(s&&s.rules)||DEFAULT_RULES,su:(s&&s.su)||0,access:(s&&s.access)||null,ai:(s&&s.ai)||null,accounts:(s&&Array.isArray(s.accounts)&&s.accounts)||DEFAULT_ACCOUNTS.slice(),owner:(s&&s.owner)||'',fixed:(s&&Array.isArray(s.fixed)&&s.fixed)||[],fixDone:(s&&s.fixDone&&typeof s.fixDone==='object'&&s.fixDone)||{},recv:(s&&Array.isArray(s.recv)&&s.recv)||[],pay:(s&&Array.isArray(s.pay)&&s.pay)||[],learn:(s&&Array.isArray(s.learn)&&s.learn)||[],savings:(s&&Array.isArray(s.savings)&&s.savings)||[],shared:(s&&Array.isArray(s.shared)&&s.shared)||[],bal:(s&&s.bal&&typeof s.bal==='object'&&s.bal)||{},yoff:(s&&Array.isArray(s.yoff)&&s.yoff)||[],budgets:(s&&s.budgets&&typeof s.budgets==='object'&&s.budgets)||{},push:(s&&s.push&&typeof s.push==='object'&&s.push)||{},sx:(s&&s.sx&&typeof s.sx==='object'&&s.sx)||{},wo:(s&&Array.isArray(s.wo)&&s.wo)||[],todo:(s&&Array.isArray(s.todo)&&s.todo)||[],ttomb:(s&&Array.isArray(s.ttomb)&&s.ttomb)||[],wtomb:(s&&Array.isArray(s.wtomb)&&s.wtomb)||[],catsV:(s&&s.catsV)||0};
 }
 function migrateCats(){
   if(S.catsV>=CATS_V)return;
@@ -825,7 +826,7 @@ function migrateCats(){
 function sig(t){return JSON.stringify([t.date,t.desc,t.amount,t.category,t.note||'',t.account||'',t.pend?1:0,t.rb||''])}
 function wsig(w){return JSON.stringify([w.ts,w.title||'',w.muscles||[],w.ex||[],w.note||'',w.kind||'',w.m||null])}
 function tsig(t){return JSON.stringify([t.date,t.text,!!t.done,t.c||0,t.kind||'',t.rep||'',t.time||'',t.col||'',t.fach||'',t.due||'',t.note||'',t.ord||0,t.tags||[],t.pin||0,t.title||''])}
-function initSigs(){sigs={};S.tx.forEach(t=>sigs[t.id]=sig(t));tsigs={};(S.todo||[]).forEach(t=>tsigs[t.id]=tsig(t));wsigs={};(S.wo||[]).forEach(w=>wsigs[w.id]=wsig(w));ssig=JSON.stringify([S.cats,S.rules,S.access,S.ai,S.accounts,S.owner,S.fixed,S.fixDone,S.recv,S.pay,S.learn,S.savings,S.shared,S.bal,S.yoff])}
+function initSigs(){sigs={};S.tx.forEach(t=>sigs[t.id]=sig(t));tsigs={};(S.todo||[]).forEach(t=>tsigs[t.id]=tsig(t));wsigs={};(S.wo||[]).forEach(w=>wsigs[w.id]=wsig(w));ssig=JSON.stringify([S.cats,S.rules,S.access,S.ai,S.accounts,S.owner,S.fixed,S.fixDone,S.recv,S.pay,S.learn,S.savings,S.shared,S.bal,S.yoff,S.budgets,S.push])}
 function stamp(){
   const now=Date.now(),ids=new Set();
   for(const t of S.tx){ids.add(t.id);const j=sig(t);if(sigs[t.id]!==j){t.u=now;sigs[t.id]=j}}
@@ -834,7 +835,7 @@ function stamp(){
   for(const id of Object.keys(wsigs))if(!wids.has(id)){S.wtomb.push({id,u:now});delete wsigs[id]}
   const tids=new Set();for(const t of S.todo){tids.add(t.id);const j=tsig(t);if(tsigs[t.id]!==j){t.u=now;tsigs[t.id]=j}}
   for(const id of Object.keys(tsigs))if(!tids.has(id)){S.ttomb.push({id,u:now});delete tsigs[id]}
-  const ss=JSON.stringify([S.cats,S.rules,S.access,S.ai,S.accounts,S.owner,S.fixed,S.fixDone,S.recv,S.pay,S.learn,S.savings,S.shared,S.bal,S.yoff]);if(ss!==ssig){S.su=now;ssig=ss}
+  const ss=JSON.stringify([S.cats,S.rules,S.access,S.ai,S.accounts,S.owner,S.fixed,S.fixDone,S.recv,S.pay,S.learn,S.savings,S.shared,S.bal,S.yoff,S.budgets,S.push]);if(ss!==ssig){S.su=now;ssig=ss}
 }
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let saveTimer;
@@ -1546,6 +1547,7 @@ function screenSpeech(){
   if($('#modalBg')){const h=$('#modalBg h3');return (h?h.textContent+'. ':'')+'Ein Fenster ist geöffnet. Sag „schließen“, um zurückzugehen.'}
   if(view==='todo')return todoSpeech(todoDay);
   if(view==='brief')return briefSpeech();
+  if(view==='review')return reviewSpeech();
   if(view==='notes'){const n=notes();return n.length?`Du hast ${n.length===1?'eine Notiz':n.length+' Notizen'}. Die neuesten: ${sayList(n.sort((a,b)=>(b.c||0)-(a.c||0)).slice(0,3).map(x=>x.text.slice(0,90)))}.`:'Dein Gedächtnis ist noch leer.'}
   if(view==='uni')return uniSpeech();
   if(view==='proj')return projSpeech();
@@ -1587,6 +1589,7 @@ function voiceCommand(raw,conversational){
   if(mk&&!/^(einen termin|ein todo|eine aufgabe)\b/.test(mk[1])){const n=noteAdd(O(mk[1]));return conversational?'Okay, hab ich mir gemerkt.':say('Gemerkt')}
   if(/^(gedächtnis|notizen|meine notizen|was weißt du alles)( öffnen| zeigen| anzeigen)?$/.test(t)){go('notes');const n=notes().length;return conversational?(n?`Ich habe ${n===1?'eine Notiz':n+' Notizen'} gespeichert.`:'Ich habe mir noch nichts gemerkt.'):say('Gedächtnis')}
   if(conversational&&aiKey()&&/(was (weißt|weisst) du (über|zu|von)|was (hab|habe) ich (mir )?(zu|über) .* (notiert|gemerkt|aufgeschrieben)|hab ich (mir )?(was|etwas) (notiert|gemerkt)|erinnerst du dich)/.test(t))return null;
+  if(/^(wochenrückblick|rückblick|wochenbilanz|wie war (meine|die) woche)( öffnen| zeigen)?$/.test(t)){go('review');return conversational?reviewSpeech():say('Wochenrückblick')}
   /* Tages-Overview */
   if(/^(tagesübersicht|tages-overview|briefing|morgenbriefing|tagesbriefing|guten morgen|mein tag|fass( mir)? (meinen|den) tag zusammen|was steht heute alles an|überblick über (heute|den tag))$/.test(t)||(/^(overview|übersicht)( öffnen| zeigen| anzeigen)?$/.test(t)&&!(view==='month'||view==='day'||view==='year'))){go('brief');return conversational?briefSpeech():say('Overview')}
   /* Bildschirm vorlesen */
@@ -1802,6 +1805,95 @@ function inboxSection(){const l=inboxItems(),rec=(S.todo||[]).filter(x=>x.kind==
 function bindInbox(){const b=$('#ibRun');if(b)b.onclick=()=>inboxRun(true);
   document.querySelectorAll('[data-ibx]').forEach(x=>x.onclick=()=>{const it=(S.todo||[]).find(v=>v.id===x.dataset.ibx);if(!it||!confirm('Eintrag aus der Inbox verwerfen?'))return;
     for(const f of it.files||[])ghBin(f.path).then(d=>ghDel(f.path,d.sha)).catch(()=>{});S.todo=S.todo.filter(v=>v.id!==it.id);save();render()})}
+/* ============ Push-Benachrichtigungen: Gerät anmelden (Web Push), Einstellungen; gesendet wird von der GitHub Action „Erinnerungen“ ============ */
+const pushPref=()=>({events:1,todos:1,due:1,morning:'07:30',review:1,budget:1,...(S.push||{})});
+const setPushPref=o=>{S.push={...pushPref(),...o};save()};
+const b64uToBytes=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+let swReg=null;
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').then(r=>{swReg=r}).catch(e=>console.warn('SW',e));
+const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+async function pushEnable(){
+  if(!cfg())throw new Error('Dafür muss der Sync eingerichtet sein.');
+  if(!pushSupported())throw new Error(/iPhone|iPad/.test(navigator.userAgent)&&!isStandalone()?'Auf dem iPhone gehen Benachrichtigungen nur in der App vom Home-Bildschirm (Teilen → Zum Home-Bildschirm).':'Dieser Browser unterstützt keine Push-Benachrichtigungen.');
+  const perm=await Notification.requestPermission();if(perm!=='granted')throw new Error('Benachrichtigungen wurden nicht erlaubt – in den Systemeinstellungen freigeben.');
+  const v=await ghFile('push/vapid.json');if(!v||!v.json.public)throw new Error('Der Push-Dienst ist noch nicht eingerichtet: bitte zuerst den Schlüssel DATA_TOKEN im App-Repo hinterlegen und die Action „Erinnerungen“ einmal laufen lassen.');
+  const reg=swReg||await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(sub&&localStorage.getItem('1percent-push-key')!==v.json.public){try{await sub.unsubscribe()}catch(e){}sub=null}
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uToBytes(v.json.public)});
+  localStorage.setItem('1percent-push-key',v.json.public);
+  const j=sub.toJSON(),label=/iPhone/.test(navigator.userAgent)?'iPhone':/iPad/.test(navigator.userAgent)?'iPad':/Mac/.test(navigator.userAgent)?'Mac':'Gerät';
+  const cur=(await ghFile('push/subs.json'));const l=((cur&&cur.json)||[]).filter(s=>s.endpoint!==j.endpoint);
+  l.push({endpoint:j.endpoint,keys:j.keys,label,added:todayISO()});await ghWrite('push/subs.json',l,'Cortana: Gerät für Benachrichtigungen angemeldet');
+  localStorage.setItem('1percent-push-on','1');
+  reg.showNotification('Cortana',{body:'Benachrichtigungen sind auf diesem Gerät aktiv ✓',icon:'icon-192.png'});
+}
+async function pushDisable(){try{const reg=swReg||await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
+  if(sub){const ep=sub.endpoint;await sub.unsubscribe();const cur=await ghFile('push/subs.json');if(cur)await ghWrite('push/subs.json',(cur.json||[]).filter(s=>s.endpoint!==ep),'Cortana: Gerät abgemeldet')}}catch(e){console.warn(e)}
+  localStorage.removeItem('1percent-push-on')}
+/* Nachricht über die Warteschlange schicken (die Action stellt sie beim nächsten Lauf zu) */
+async function pushQueue(item){if(!cfg())return;try{const cur=await ghFile('push/queue.json'),l=(cur&&cur.json)||[];if(l.some(x=>x.id===item.id))return;l.push(item);await ghWrite('push/queue.json',l,'Cortana: Benachrichtigung vorgemerkt')}catch(e){console.warn(e)}}
+function pushSection(){const p=pushPref(),on=localStorage.getItem('1percent-push-on')==='1';
+  const t=(k,l)=>`<label class="row" style="gap:10px;align-items:center;margin:4px 0"><input type="checkbox" data-pp="${k}" ${p[k]?'checked':''} style="width:20px;height:20px"> ${l}</label>`;
+  return `<h4>Benachrichtigungen</h4>
+  <p class="muted">Cortana meldet sich von selbst: Termine kurz vorher, ToDos mit Uhrzeit, morgens ein Überblick, abends was morgen fällig ist, Budget-Warnungen und sonntags dein Wochenrückblick. Gesendet wird alle 15 Minuten (GitHub kann sich ein paar Minuten verspäten).</p>
+  <div class="row"><button type="button" id="pu_on" class="${on?'':'primary'}">${on?'Auf diesem Gerät neu anmelden':'Auf diesem Gerät aktivieren'}</button>${on?'<button type="button" id="pu_off">Abmelden</button>':''}</div>
+  <div style="margin-top:8px">${t('events','Termine (ca. 30 Min vorher)')}${t('todos','ToDos mit Uhrzeit')}${t('due','Uni & Projekte: abends, was morgen fällig ist')}${t('budget','Budget-Warnungen (80 % / 100 %)')}${t('review','Wochenrückblick (sonntags ab 19 Uhr)')}
+    <label class="row" style="gap:10px;align-items:center;margin:4px 0"><input type="checkbox" data-pp="morningOn" ${p.morning?'checked':''} style="width:20px;height:20px"> Morgen-Überblick um <input type="time" id="pu_m" value="${esc(p.morning||'07:30')}" style="width:110px"></label></div>
+  <div id="pu_msg" class="muted" style="margin:8px 0"></div>`}
+function bindPush(){const m=$('#pu_msg');if(!m)return;
+  if($('#pu_on'))$('#pu_on').onclick=async()=>{m.textContent='Melde an …';try{await pushEnable();m.textContent='✓ Aktiv – eine Test-Benachrichtigung ist unterwegs.'}catch(e){m.textContent='⚠ '+e.message}};
+  if($('#pu_off'))$('#pu_off').onclick=async()=>{await pushDisable();openData()};
+  document.querySelectorAll('[data-pp]').forEach(c=>c.onchange=()=>{const k=c.dataset.pp;if(k==='morningOn')setPushPref({morning:c.checked?($('#pu_m').value||'07:30'):''});else setPushPref({[k]:c.checked?1:0})});
+  if($('#pu_m'))$('#pu_m').onchange=e=>{if(pushPref().morning)setPushPref({morning:e.target.value})};
+}
+/* ============ Budgets pro Kategorie (Monat) ============ */
+const budgetSpent=(cat,m)=>-S.tx.filter(t=>t.date.startsWith(m)&&t.category===cat&&t.amount<0&&!isXfer(t)).reduce((a,t)=>a+t.amount,0);
+function budgetRows(m){return Object.entries(S.budgets||{}).filter(([c,v])=>v>0).map(([c,v])=>({cat:c,limit:+v,spent:budgetSpent(c,m)})).sort((a,b)=>b.spent/b.limit-a.spent/a.limit)}
+function budgetCard(m){const r=budgetRows(m);
+  return `<h2>Budgets</h2><div class="card">${r.length?r.map(x=>{const p=x.spent/x.limit,col=p>=1?'#ff6b6b':p>=.8?'#ffcf6e':catColor(x.cat,EXP);
+    return `<div class="bar"><div class="name"><span class="dot" style="background:${catColor(x.cat,EXP)}"></span>${esc(catLabel(x.cat))}</div><div class="track"><div class="fill" style="width:${Math.min(100,p*100)}%;background:${col}"></div></div><div class="amt">${fmt(x.spent).replace(/^-/,'')} / ${fmt(x.limit)}</div></div>`}).join(''):'<p class="muted">Noch keine Budgets – leg monatliche Grenzen pro Kategorie fest.</p>'}
+    <div class="row" style="margin-top:8px"><button type="button" id="budEdit" style="width:auto">Budgets bearbeiten</button></div></div>`}
+function budgetEdit(){const cats=S.cats.filter(c=>catType(c)===EXP&&!c.transfer).map(c=>c.name);
+  modal(`<h3>Monatliche Budgets</h3><p class="muted">Leer lassen = kein Budget. Cortana warnt bei 80 % und 100 %.</p>
+    <div class="budgrid">${cats.map(c=>`<label>${esc(catLabel(c))}<input type="number" min="0" step="10" inputmode="decimal" data-bud="${esc(c)}" value="${(S.budgets||{})[c]||''}" placeholder="–"></label>`).join('')}</div>
+    <div class="row" style="margin-top:12px"><button class="primary" id="bud_s">Speichern</button><button id="bud_c" type="button">Abbrechen</button></div>`);
+  $('#bud_c').onclick=closeModal;
+  $('#bud_s').onclick=()=>{const b={};document.querySelectorAll('[data-bud]').forEach(i=>{const v=parseFloat(String(i.value).replace(',','.'));if(v>0)b[i.dataset.bud]=v});S.budgets=b;save();closeModal();render();budgetCheck()}}
+/* Warnung einmal je Kategorie/Monat/Stufe – lokal sofort als Hinweis, aufs Handy über die Push-Warteschlange */
+function budgetCheck(){const m=todayISO().slice(0,7);let seen={};try{seen=JSON.parse(localStorage.getItem('1percent-budget-seen')||'{}')}catch(e){}
+  for(const r of budgetRows(m)){const p=r.spent/r.limit,lvl=p>=1?100:p>=.8?80:0;if(!lvl)continue;const k=`${m}:${r.cat}:${lvl}`;if(seen[k])continue;seen[k]=1;
+    const title=lvl===100?`💸 Budget ${catLabel(r.cat)} überschritten`:`💸 Budget ${catLabel(r.cat)} zu ${Math.round(p*100)} %`,body=`${fmt(r.spent).replace(/^-/,'')} von ${fmt(r.limit)} im ${monthLabel(m)}`;
+    toast(title+' – '+body);pushQueue({id:'b:'+k,kind:'budget',title,body,url:'?v=month'})}
+  try{localStorage.setItem('1percent-budget-seen',JSON.stringify(seen))}catch(e){}}
+/* ============ Wochenrückblick ============ */
+function weekData(){const t=todayISO(),dow=(new Date(t+'T12:00').getDay()+6)%7,from=shiftDay(t,-dow),to=shiftDay(from,6),pf=shiftDay(from,-7),pt=shiftDay(from,-1),nf=shiftDay(to,1),nt=shiftDay(to,7);
+  const inR=(d,a,b)=>d&&d>=a&&d<=b,ds=ms=>ms?new Date(ms).toISOString().slice(0,10):'';
+  const td=(S.todo||[]).filter(x=>!x.kind&&x.src!=='gcal'),doneT=td.filter(x=>x.done&&inR(ds(x.done),from,to)),openT=td.filter(x=>!x.done&&x.date<=t);
+  const cards=(S.todo||[]).filter(x=>x.kind==='uni'||x.kind==='pcard'),doneC=cards.filter(x=>x.col==='fertig'&&inR(ds(x.done),from,to));
+  const wos=S.wo.filter(w=>isWorkout(w)&&w.ts&&inR(w.ts.slice(0,10),from,to)),mus=[...new Set(wos.flatMap(w=>w.muscles||[]))];
+  const wk=S.tx.filter(x=>inR(x.date,from,to)),pwk=S.tx.filter(x=>inR(x.date,pf,pt)),sw=sums(wk),sp=sums(pwk);
+  const g={};for(const x of wk)if(x.amount<0&&!isXfer(x)){const k=catLabel(x.category);g[k]=(g[k]||0)+x.amount}const top=Object.entries(g).sort((a,b)=>a[1]-b[1]).slice(0,3);
+  const nEv=(S.todo||[]).filter(x=>x.src==='gcal'&&inR(x.date,nf,nt)),nDue=cards.filter(x=>x.col!=='fertig'&&x.due&&x.due<=nt).sort(uniSort);
+  const nn=notes().filter(n=>inR(n.date,from,to)).length;
+  return {from,to,doneT,openT,doneC,wos,mus,sw,sp,top,nEv,nDue,nn}}
+function reviewView(){const w=weekData(),f=d=>new Date(d+'T12:00').toLocaleDateString('de-DE',{day:'numeric',month:'short'});
+  const card=(t,b)=>`<section class="card bcard"><div class="bhead"><h3>${t}</h3></div>${b}</section>`;
+  return `<div class="period"><span class="ptitle">Wochenrückblick</span></div><p class="muted" style="text-align:center;margin:2px 0 10px">${f(w.from)} – ${f(w.to)}</p>
+  <p style="text-align:center"><button type="button" id="rRead" class="primary" style="width:auto">▶ Vorlesen</button></p>
+  <div class="bgrid">${card('Geschafft',`<div class="bkpis"><div><small>ToDos erledigt</small><b>${w.doneT.length}</b></div><div><small>Karten erledigt</small><b>${w.doneC.length}</b></div><div><small>Trainings</small><b>${w.wos.length}</b></div></div>${w.doneC.length?`<ul class="blist">${w.doneC.slice(0,5).map(x=>`<li><span>✓ ${esc(x.text)}</span>${fachChip(x.fach)}</li>`).join('')}</ul>`:''}`)}
+  ${card('Liegen geblieben',w.openT.length?`<ul class="blist">${w.openT.slice(0,6).map(x=>`<li><span>${esc(x.text)}</span><small>${dateDE(x.date)}</small></li>`).join('')}</ul>${w.openT.length>6?`<p class="muted">… und ${w.openT.length-6} weitere</p>`:''}`:'<p class="muted">Nichts liegen geblieben 🎉</p>')}
+  ${card('Geld diese Woche',`<div class="bkpis"><div><small>Ausgaben</small><b>${fmt(w.sw.exp)}</b><small>Vorwoche ${fmt(w.sp.exp)}</small></div><div><small>Einnahmen</small><b>${fmt(w.sw.inc)}</b></div></div>${w.top.length?`<ul class="blist">${w.top.map(([k,v])=>`<li><span>${esc(k)}</span><small>${fmt(v)}</small></li>`).join('')}</ul>`:''}`)}
+  ${card('Training',w.wos.length?`<p>${w.wos.length} Einheit${w.wos.length===1?'':'en'}: ${esc(w.wos.map(x=>x.title||'Training').join(', '))}</p><p class="muted">Trainiert: ${esc(w.mus.map(k=>MUSCLES[k]||k).join(', '))}</p>`:'<p class="muted">Diese Woche kein Training.</p>')}
+  ${card('Nächste Woche',`<div class="bkpis"><div><small>Termine</small><b>${w.nEv.length}</b></div><div><small>Fällig</small><b>${w.nDue.length}</b></div></div>${w.nDue.length?`<ul class="blist">${w.nDue.slice(0,5).map(x=>`<li><span>${esc(x.text)}</span>${fachChip(x.fach)}${uniDue(x.due)}</li>`).join('')}</ul>`:''}`)}</div>`}
+function reviewSpeech(){const w=weekData(),o=['Dein Wochenrückblick.'];
+  const n=(k,a,b)=>k===1?a:k+' '+b,got=[w.doneT.length&&n(w.doneT.length,'ein ToDo','ToDos'),w.doneC.length&&n(w.doneC.length,'eine Karte','Karten')].filter(Boolean);
+  o.push((got.length?`Diese Woche hast du ${sayList(got)} erledigt`:'Diese Woche hast du nichts abgehakt')+(w.wos.length?` und ${w.wos.length===1?'einmal':w.wos.length+'-mal'} trainiert`:'')+'.');
+  if(w.openT.length)o.push(`Liegen geblieben ${w.openT.length===1?'ist eine Aufgabe':'sind '+w.openT.length+' Aufgaben'}${w.openT.length<=3?': '+sayList(w.openT.map(x=>x.text)):''}.`);
+  o.push(`Ausgegeben hast du ${euro(w.sw.exp)}${w.sp.exp?`, in der Woche davor waren es ${euro(w.sp.exp)}`:''}.`+(w.top.length?` Am meisten für ${sayList(w.top.map(([k])=>k))}.`:''));
+  o.push(`Nächste Woche ${w.nEv.length===0?'stehen keine Termine':w.nEv.length===1?'steht ein Termin':'stehen '+w.nEv.length+' Termine'} an`+(w.nDue.length?`, und fällig ${w.nDue.length===1?'ist':'sind'} ${sayList(w.nDue.slice(0,3).map(x=>x.text))}`:'')+'.');
+  return o.join(' ')}
 /* ============ Overview: die wichtigsten Dinge des Tages auf einen Blick (Termine, ToDos, Uni, Projekte, Geld, Training) ============ */
 function briefData(){
   const t=todayISO(),now=nowLocal().slice(11,16),m=t.slice(0,7),in7=shiftDay(t,7);
@@ -1837,6 +1929,7 @@ function briefView(){
   <p class="muted" style="text-align:center;margin:2px 0 10px">${greet} · ${new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</p>
   ${inboxItems().length?inboxSection():''}
   <p style="text-align:center"><button type="button" id="bRead" class="primary" style="width:auto">▶ Vorlesen</button></p>
+  ${(()=>{const r=budgetRows(b.t.slice(0,7)).filter(x=>x.spent/x.limit>=.8);return r.length?`<div class="warn" style="margin:8px 0">💸 ${r.map(x=>`${esc(catLabel(x.cat))}: ${Math.round(x.spent/x.limit*100)} % vom Budget`).join(' · ')}</div>`:''})()}
   <div class="bgrid">${card('ev','Termine heute','todo',evs)}${card('td','ToDos','todo',tds)}${card('due','Bald fällig · Uni & Projekte','uni',dues)}${card('fin','Finanzen','fin',fin)}${card('tr','Training & Körper','workout',tr)}</div>`;
 }
 function bindBrief(){
@@ -1902,6 +1995,7 @@ function render(){
   if(view==='hub'){app.innerHTML=hubView();bindHub();document.body.classList.remove('wo','td');['#btnWorkout','#btnTodo','#btnUni','#btnProj','#btnFinance','#btnSettings'].forEach(q=>{const b=$(q);if(b)b.classList.remove('active')});updateSyncStatus();return}
   try{Orb.hub(null)}catch(e){}
   {const gu=$('#btnUni');if(gu)gu.classList.toggle('active',view==='uni');const gp=$('#btnProj');if(gp)gp.classList.toggle('active',view==='proj')}document.body.classList.toggle('uni',view==='uni'||view==='proj');
+  if(view==='review'){app.innerHTML=banner+reviewView();bindView();document.body.classList.remove('wo','td');updateSyncStatus();const rr=$('#rRead');if(rr)rr.onclick=()=>{unlockAudio();speak(reviewSpeech())};return}
   if(view==='notes'){app.innerHTML=banner+notesView();bindView();bindNotes();document.body.classList.remove('wo','td');updateSyncStatus();['#btnWorkout','#btnTodo','#btnUni','#btnProj','#btnFinance'].forEach(q=>{const x=$(q);if(x)x.classList.remove('active')});return}
   if(view==='brief'){app.innerHTML=banner+briefView();bindView();bindBrief();document.body.classList.remove('wo','td');updateSyncStatus();['#btnWorkout','#btnTodo','#btnUni','#btnProj','#btnFinance'].forEach(q=>{const x=$(q);if(x)x.classList.remove('active')});const bs6=$('#bannerSync');if(bs6)bs6.onclick=openData;return}
   if(view==='proj'){app.innerHTML=banner+projView();bindView();bindProj();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs5=$('#bannerSync');if(bs5)bs5.onclick=openData;return}
@@ -2767,6 +2861,7 @@ function monthView(){
   ${flowCard(all)}
   <h2>Ausgaben nach Kategorie</h2>
   <div class="card">${catBars(all)}</div>
+  ${!isDay&&curMonth===todayISO().slice(0,7)||Object.keys(S.budgets||{}).length&&!isDay?budgetCard(curMonth):''}
   <h2>Einnahmen nach Kategorie</h2>
   <div class="card">${catBars(all,INC)}</div>
   <h2>Buchungen (${list.length})</h2>
@@ -3085,7 +3180,7 @@ function settingsView(){
   <div class="card fixcard">${(S.learn||[]).length?S.learn.map((l,i)=>`<div class="fixrow"><div class="fixmain"><div class="fixname">${esc(l.k)}</div><div class="muted">${l.t===INC?'Einnahme':'Ausgabe'} → ${esc(l.c)}</div></div><button type="button" class="upx" data-ld="${i}" aria-label="Zuordnung ${esc(l.k)} vergessen">✕</button></div>`).join(''):'<p class="muted">Noch nichts gelernt.</p>'}</div>
   <p class="muted" style="text-align:center;margin-top:28px">Cortana · Version ${APP_VERSION}</p>`;
 }
-function bindView(){
+function bindView(){{const be=$('#budEdit');if(be)be.onclick=budgetEdit}
   const on=(id,ev,fn)=>{const e=$(id);if(e)e.addEventListener(ev,fn)};
   on('#pm','click',()=>{if(view==='day')curDay=shiftDay(curDay,-1);else curMonth=shiftMonth(curMonth,-1);render()});
   on('#nm','click',()=>{if(view==='day')curDay=shiftDay(curDay,1);else curMonth=shiftMonth(curMonth,1);render()});
@@ -3808,7 +3903,7 @@ const ASST_TOOLS=[
  {name:'search_notes',description:'Durchsucht die Notizen im Gedächtnis des Nutzers. Nutze es bei Fragen wie „was weißt du über …“, „was hab ich mir zu … notiert“ oder wenn persönliches Wissen helfen könnte.',input_schema:{type:'object',required:['query'],properties:{query:{type:'string'}}}},
  {name:'update_note',description:'Ändert eine Notiz (id aus search_notes) oder löscht sie mit delete:true.',input_schema:{type:'object',required:['id'],properties:{id:{type:'string'},text:{type:'string'},tags:{type:'array',items:{type:'string'}},pin:{type:'boolean'},delete:{type:'boolean'}}}},
  {name:'navigate',description:'Öffnet eine Ansicht der App auf dem Bildschirm des Nutzers. Nutze es immer, wenn er etwas sehen, öffnen, anzeigen oder hingehen möchte. Kombinierbar mit Suche, Kategorie- und Konto-Filter und der Overview (Diagramme).',
-  input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','overview','gedaechtnis','finanzen_monat','finanzen_tag','finanzen_jahr','todos','uni','projekte','training','einstellungen','sync_daten']},
+  input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','overview','wochenrueckblick','gedaechtnis','finanzen_monat','finanzen_tag','finanzen_jahr','todos','uni','projekte','training','einstellungen','sync_daten']},
    month:{type:'string',description:'YYYY-MM'},day:{type:'string',description:'YYYY-MM-DD'},year:{type:'integer'},search:{type:'string',description:'Suchtext für die Buchungsliste; leer = Suche zurücksetzen'},
    project:{type:'string',description:'bei view=projekte: Name des Projekts, dessen Board geöffnet wird'},category:{type:'string',description:'Kategorie-Filter; leer = alle'},account:{type:'string',description:'Konto-Filter; leer = alle Konten'},overview:{type:'boolean',description:'Overview mit Diagrammen öffnen'}}}},
  {name:'add_rule',description:'Legt eine Stichwort-Regel für künftige Importe an (Beschreibung enthält Stichwort → Kategorie).',
@@ -3953,6 +4048,7 @@ function navRun(a){
   if(v==='start'){goHome();return {ok:true,view:'start'}}
   if(v==='todos'){todoDay=a.day&&/^\d{4}-\d\d-\d\d$/.test(a.day)?a.day:now;view='todo';render();scrollTo(0,0);return {ok:true,view:'todos',day:todoDay}}
   if(v==='training'){woSel=a.day&&/^\d{4}-\d\d-\d\d$/.test(a.day)?a.day:now;view='workout';render();scrollTo(0,0);return {ok:true,view:'training',day:woSel}}
+  if(v==='wochenrueckblick'){view='review';render();scrollTo(0,0);return {ok:true,zusammenfassung:reviewSpeech()}}
   if(v==='gedaechtnis'){noteQ=typeof a.search==='string'?a.search:'';view='notes';render();scrollTo(0,0);return {ok:true,view:'gedaechtnis'}}
   if(v==='overview'){view='brief';render();scrollTo(0,0);return {ok:true,view:'overview',zusammenfassung:briefSpeech()}}
   if(v==='projekte'){const p=a.project?projFind(a.project):null;projSel=p?p.id:null;view='proj';render();scrollTo(0,0);return {ok:true,view:'projekte',projekt:p?p.text:undefined}}
@@ -4312,8 +4408,8 @@ function serMonth(m){
   return `{\n "tx": [${jlines(tx)}],\n "tomb": [${jlines(tb)}]\n}\n`;
 }
 /* Felder, die diese App-Version nicht kennt (aus einer neueren Version), bleiben beim Speichern erhalten */
-const SETTINGS_KEYS=new Set(['u','catsV','cats','rules','access','ai','accounts','owner','fixed','fixDone','recv','pay','learn','savings','shared','bal','yoff']);
-const serSettings=()=>JSON.stringify({...(S.sx||{}),u:S.su||0,catsV:S.catsV||0,cats:S.cats,rules:S.rules,access:S.access||null,ai:S.ai||null,accounts:S.accounts,owner:S.owner||'',fixed:S.fixed||[],fixDone:S.fixDone||{},recv:S.recv||[],pay:S.pay||[],learn:S.learn||[],savings:S.savings||[],shared:S.shared||[],bal:S.bal||{},yoff:S.yoff||[]},null,1)+'\n';
+const SETTINGS_KEYS=new Set(['u','catsV','cats','rules','access','ai','accounts','owner','fixed','fixDone','recv','pay','learn','savings','shared','bal','yoff','budgets','push']);
+const serSettings=()=>JSON.stringify({...(S.sx||{}),u:S.su||0,catsV:S.catsV||0,cats:S.cats,rules:S.rules,access:S.access||null,ai:S.ai||null,accounts:S.accounts,owner:S.owner||'',fixed:S.fixed||[],fixDone:S.fixDone||{},recv:S.recv||[],pay:S.pay||[],learn:S.learn||[],savings:S.savings||[],shared:S.shared||[],bal:S.bal||{},yoff:S.yoff||[],budgets:S.budgets||{},push:S.push||{}},null,1)+'\n';
 const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
 function b64e(s){const b=new TextEncoder().encode(s);let o='';for(let i=0;i<b.length;i+=8192)o+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(o)}
 
@@ -4368,7 +4464,7 @@ function mergeFile(name,content){
   if(name==='todos.json')return mergeTodos(d);
   if(name==='settings.json'){
     {const x={};for(const k in d)if(!SETTINGS_KEYS.has(k))x[k]=d[k];S.sx=x}
-    if((d.u||0)>(S.su||0)&&Array.isArray(d.cats)&&Array.isArray(d.rules)){S.cats=d.cats;S.rules=d.rules;S.access=d.access||S.access;S.ai=d.ai===undefined?S.ai:d.ai;if(Array.isArray(d.accounts))S.accounts=d.accounts;if(typeof d.owner==='string')S.owner=d.owner;if(Array.isArray(d.fixed))S.fixed=d.fixed;if(d.fixDone&&typeof d.fixDone==='object')S.fixDone=d.fixDone;if(Array.isArray(d.recv))S.recv=d.recv;if(Array.isArray(d.pay))S.pay=d.pay;if(Array.isArray(d.learn))S.learn=d.learn;if(Array.isArray(d.savings))S.savings=d.savings;if(Array.isArray(d.shared))S.shared=d.shared;if(d.bal&&typeof d.bal==='object')S.bal=d.bal;if(Array.isArray(d.yoff))S.yoff=d.yoff;S.su=d.u;ssig=JSON.stringify([S.cats,S.rules,S.access,S.ai,S.accounts,S.owner,S.fixed,S.fixDone,S.recv,S.pay,S.learn,S.savings,S.shared,S.bal,S.yoff]);S.catsV=d.catsV||0;if(S.catsV<CATS_V){S.su=d.u;migrateCats()}return true}
+    if((d.u||0)>(S.su||0)&&Array.isArray(d.cats)&&Array.isArray(d.rules)){S.cats=d.cats;S.rules=d.rules;S.access=d.access||S.access;S.ai=d.ai===undefined?S.ai:d.ai;if(Array.isArray(d.accounts))S.accounts=d.accounts;if(typeof d.owner==='string')S.owner=d.owner;if(Array.isArray(d.fixed))S.fixed=d.fixed;if(d.fixDone&&typeof d.fixDone==='object')S.fixDone=d.fixDone;if(Array.isArray(d.recv))S.recv=d.recv;if(Array.isArray(d.pay))S.pay=d.pay;if(Array.isArray(d.learn))S.learn=d.learn;if(Array.isArray(d.savings))S.savings=d.savings;if(Array.isArray(d.shared))S.shared=d.shared;if(d.bal&&typeof d.bal==='object')S.bal=d.bal;if(Array.isArray(d.yoff))S.yoff=d.yoff;if(d.budgets&&typeof d.budgets==='object')S.budgets=d.budgets;if(d.push&&typeof d.push==='object')S.push=d.push;S.su=d.u;ssig=JSON.stringify([S.cats,S.rules,S.access,S.ai,S.accounts,S.owner,S.fixed,S.fixDone,S.recv,S.pay,S.learn,S.savings,S.shared,S.bal,S.yoff,S.budgets,S.push]);S.catsV=d.catsV||0;if(S.catsV<CATS_V){S.su=d.u;migrateCats()}return true}
     return false;
   }
   return mergeIn(d.tx||[],d.tomb||[]);
@@ -4659,6 +4755,7 @@ function openData(){
   <div id="ai_msg" class="muted" style="margin:8px 0">${aiKey()?'✓ Claude ist eingerichtet.':''}</div>
   ${aiKey()?`<div class="field" style="margin:10px 0 4px"><label for="ai_mode">Modell</label><select id="ai_mode"><option value="spar" ${aiMode()==='spar'?'selected':''}>Sparsam – Claude Haiku (Standard, ca. 0,1–0,5 US-Cent pro Auszug)</option><option value="genau" ${aiMode()==='genau'?'selected':''}>Genauer – Claude Sonnet (ca. 20× teurer)</option></select></div>
   <p class="muted" style="margin:4px 0 0">Claude-Kosten diesen Monat auf diesem Gerät: <b>${fmtUsd(aiCostMonth().usd)}</b> (${aiCostMonth().n} Anfrage${aiCostMonth().n===1?'':'n'}, geschätzt aus den gemeldeten Tokens).</p>`:''}
+  ${pushSection()}
   ${gcSection()}
   ${spSection()}
   <h4>Stimme – ElevenLabs</h4>
@@ -4726,7 +4823,7 @@ function openData(){
   };
   if($('#ai_mode'))$('#ai_mode').onchange=e=>{S.ai={...S.ai,mode:e.target.value};aiModel=null;save();toast(e.target.value==='genau'?'Claude Sonnet: genauer, aber teurer':'Claude Haiku: sparsam')};
   if($('#ai_del'))$('#ai_del').onclick=()=>{if(confirm('Claude-Schlüssel entfernen? Er wird auch auf deinen anderen Geräten entfernt.')){S.ai=S.ai&&S.ai.el?{el:S.ai.el}:null;save();openData()}};
-  bindVoiceSettings();bindGovee();bindGcal();bindSpotify();if($('#wk_on')){$('#wk_on').onchange=e=>{unlockAudio();micPrepare();wakeSet(e.target.checked)};wakeUI()}
+  bindVoiceSettings();bindGovee();bindGcal();bindSpotify();bindPush();if($('#wk_on')){$('#wk_on').onchange=e=>{unlockAudio();micPrepare();wakeSet(e.target.checked)};wakeUI()}
   $('#d_exp').onclick=()=>download('1percent-daten.json',JSON.stringify({tx:S.tx.map(normTx),cats:S.cats,rules:S.rules},null,2),'application/json');
   $('#d_csv').onclick=()=>download('1percent.csv','Datum;Beschreibung;Betrag;Kategorie;Konto;Notiz\n'+[...S.tx].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>[dateDE(t.date),`"${t.desc.replace(/"/g,'""')}"`,t.amount.toFixed(2).replace('.',','),t.category,t.account||'',`"${(t.note||'').replace(/"/g,'""')}"`].join(';')).join('\n'),'text/csv;charset=utf-8');
   $('#d_imp').onclick=()=>$('#d_file').click();
@@ -4785,6 +4882,8 @@ startAccess();
 if(cfg())syncNow().then(()=>publishAccess()).catch(()=>{});
 if(cfg()){bankReturn();loadBank()}
 spReturn();
+(()=>{const v=new URLSearchParams(location.search).get('v');if(!v)return;history.replaceState(null,'',location.pathname);const map={brief:'brief',review:'review',todo:'todo',uni:'uni',month:'month',notes:'notes'};if(map[v]&&!isLocked()){if(v==='todo')todoDay=todayISO();if(v==='month')curMonth=todayISO().slice(0,7);view=map[v];render()}})();
+setTimeout(budgetCheck,8000);
 setTimeout(()=>inboxRun(false),6000);setInterval(()=>{if(!document.hidden)inboxRun(false)},5*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncNow();checkUpdate();if(!$('#modalBg')&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))){const y=scrollY;render();scrollTo(0,y)}}});
 checkUpdate();setInterval(checkUpdate,10*60000);
