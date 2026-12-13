@@ -650,6 +650,43 @@ body.wake-on .hubhint{color:#7fb0ff}
 @media(max-width:400px){header .icon-btn{width:31px!important}}
 .cfrow{margin-top:8px;gap:8px}.cfrow button{width:auto}.cfcard{border:1px solid rgba(255,190,90,.5)!important}
 .hubvoice .cfrow{justify-content:center}
+/* ===== Startseite als Hauptmenü (inspiriert von Spiele-Titelbildschirmen): Liste links, Kern rechts ===== */
+body.hub #app{min-height:calc(100vh - 70px);position:relative}
+.hm-head{position:fixed;left:7vw;top:clamp(90px,15vh,150px);z-index:3;pointer-events:none}
+.hm-title{font:800 clamp(34px,5vw,64px)/1 var(--disp,Orbitron),sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#eaf3ff;text-shadow:0 0 30px rgba(80,150,255,.55),0 0 2px #9fd0ff}
+.hm-greet{margin-top:10px;font:600 15px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#7f97c4}
+.hm-menu{position:fixed;left:7vw;top:clamp(230px,36vh,340px);z-index:3;display:flex;flex-direction:column;gap:4px;width:min(420px,40vw)}
+.hm-item,.hm-item:hover{background:transparent!important;border:0!important;border-left:2px solid transparent!important;border-radius:0!important;box-shadow:none!important;width:100%;text-align:left;min-height:0!important;height:auto!important;text-transform:none!important}
+.hm-item{box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:10px 18px 10px 20px;position:relative;
+  border-left:2px solid transparent;opacity:0;transform:translateX(-24px);animation:hmIn .5s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(var(--i)*55ms + 80ms);transition:background .18s,border-color .18s,padding .18s}
+@keyframes hmIn{to{opacity:1;transform:none}}
+.hm-label{font:700 clamp(19px,2vw,25px)/1.1 var(--disp,Orbitron),sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a9bcdf;transition:color .18s,text-shadow .18s}
+.hm-sub{font:600 13.5px var(--sans);letter-spacing:.06em;color:#5f739b;max-height:0;overflow:hidden;opacity:0;transition:max-height .2s,opacity .2s}
+.hm-item.on,.hm-item:focus-visible{background:linear-gradient(90deg,rgba(70,140,255,.3),rgba(70,140,255,.08) 70%,transparent)!important;border-left-color:#8fd0ff!important;padding-left:26px!important;outline:none}
+.hm-item.on .hm-label,.hm-item:focus-visible .hm-label{color:#f2f8ff;text-shadow:0 0 18px rgba(110,180,255,.8)}
+.hm-item.on .hm-sub,.hm-item:focus-visible .hm-sub{max-height:24px;opacity:1;color:#9fb8e4}
+.hm-item.on::after{content:"";position:absolute;right:10px;top:50%;width:7px;height:7px;border-top:2px solid #8fd0ff;border-right:2px solid #8fd0ff;transform:translateY(-50%) rotate(45deg)}
+.hm-card{position:fixed;right:5vw;top:clamp(90px,14vh,140px);z-index:3;min-width:230px;padding:14px 18px;border:1px solid rgba(120,170,255,.28);border-radius:14px;
+  background:linear-gradient(160deg,rgba(14,28,62,.72),rgba(6,12,30,.6));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 0 30px -10px rgba(80,150,255,.6)}
+.hm-time{font:700 34px/1 var(--disp,Orbitron),sans-serif;letter-spacing:.08em;color:#eaf3ff;margin-bottom:8px}
+.hm-row{display:flex;justify-content:space-between;gap:14px;font:600 14px var(--sans);color:#7f97c4;margin-top:4px}.hm-row b{color:#dce8ff}
+.hm-next{font:600 14px var(--sans);color:#a9bcdf;margin-top:2px;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-hint{position:fixed;left:7vw;right:7vw;bottom:max(22px,env(safe-area-inset-bottom));z-index:3;text-align:left!important;margin:0!important;font:600 12.5px var(--sans)!important;letter-spacing:.14em!important;color:#5f739b!important}
+.hm-hint kbd{display:inline-block;min-width:18px;padding:1px 6px;margin:0 3px;border:1px solid rgba(140,180,255,.4);border-radius:5px;font:700 11px var(--sans);color:#a9bcdf;text-align:center}
+.hm-wake{color:#5fe0c0}
+body.hub header h1{visibility:hidden}
+.hm-menu,.hm-item,.hm-card{pointer-events:auto}
+.hm-item .hm-label,.hm-item .hm-sub{display:block}
+body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
+@media(max-width:859px){
+  .hm-head{left:22px;top:86px}.hm-title{font-size:30px}.hm-greet{font-size:12.5px}
+  .hm-card{display:none}
+  .hm-menu{left:14px;right:14px;width:auto;top:auto;bottom:calc(54px + env(safe-area-inset-bottom));gap:2px}
+  .hm-item{padding:8px 14px!important}.hm-item.on,.hm-item:focus-visible{padding-left:18px!important}.hm-label{font-size:17px}.hm-sub{font-size:12.5px}
+  .hm-hint{left:22px;right:22px;font-size:11px!important}
+  body.hub .hubvoice{left:14px;right:14px;max-width:none;bottom:auto;top:150px}
+}
+@media(max-width:859px) and (max-height:740px){.hm-item{padding:6px 14px}.hm-label{font-size:15px}}
 </style>
 
 </head>
@@ -672,7 +709,7 @@ body.wake-on .hubhint{color:#7fb0ff}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-08.23';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-13.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1362,7 +1399,7 @@ const WAKE_GRAMMAR=["kort anna","kurt anna","korte anna","hey kort anna","hey ku
 const wake={want:false,run:false,loading:false,model:null,rec:null,stream:null,ac:null,node:null,hits:0,cool:0};
 const wakeWanted=()=>{try{return localStorage.getItem('1percent-wake')==='1'}catch(e){return false}};
 function wakeSet(v){try{localStorage.setItem('1percent-wake',v?'1':'0')}catch(e){}wake.want=v;if(v)wakeStart();else wakeStop();wakeUI()}
-function wakeUI(){document.body.classList.toggle('wake-on',wake.run);const h=$('.hubhint');if(h)h.textContent=wake.run?'Sag „Cortana“ · Drehen · Knoten antippen':'Drehen · Knoten antippen · Mitte: Sprache';
+function wakeUI(){document.body.classList.toggle('wake-on',wake.run);const h=$('.hubhint');if(h&&!h.classList.contains('hm-hint'))h.textContent=wake.run?'Sag „Cortana“ · Drehen · Knoten antippen':'Drehen · Knoten antippen · Mitte: Sprache';{const hw=$('.hm-wake');if(hw)hw.remove();const hh=$('.hm-hint');if(hh&&wake.run)hh.insertAdjacentHTML('afterbegin','<span class="hm-wake">● Sag „Cortana“ · </span>')}
   const m=$('#wk_msg');if(m)m.textContent=wake.loading?'Lade Sprachmodell (einmalig ca. 45 MB) …':wake.run?'✓ Cortana hört auf „Cortana“.':wake.want?'Tippe einmal irgendwo in die App, um das Zuhören zu starten.':''}
 function wakeLib(){return window.Vosk?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='vendor/vosk.js';s.onload=res;s.onerror=()=>rej(new Error('Vosk konnte nicht geladen werden'));document.head.appendChild(s)})}
 async function wakeStart(){
@@ -1641,15 +1678,35 @@ function hubNodes(){
     {label:'Einstellungen',sub:'',go:go('settings')}
   ];
 }
+let hubSel=0;
+function hubNext(){const t=todayISO(),now=nowLocal().slice(11,16);
+  const l=(S.todo||[]).filter(x=>!x.kind&&!x.done&&x.src==='gcal'&&x.time&&(x.date>t||(x.date===t&&x.time>=now))).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];
+  if(!l)return null;return {text:l.text,when:(l.date===t?'Heute':l.date===shiftDay(t,1)?'Morgen':new Date(l.date+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'}))+' · '+l.time}}
 function hubView(){
   const h=new Date().getHours(),greet=h<5?'Gute Nacht':h<11?'Guten Morgen':h<18?'Guten Tag':'Guten Abend';
   const d=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
-  const ns=hubNodes();
-  return `<div class="hubui"><div class="hubgreet">${greet}</div><div class="hubdate">${esc(d)}</div></div>
-  <div class="hubhint">Drehen · Knoten antippen · Mitte: Sprache</div>
-  <div class="hubnav" role="navigation" aria-label="Bereiche">${ns.map((n,i)=>`<button type="button" data-hub="${i}">${esc(n.label)}</button>`).join('')}</div>`;
+  const ns=hubNodes();hubSel=Math.min(hubSel,ns.length-1);const nx=hubNext(),m=todayISO().slice(0,7),sm=sums(S.tx.filter(x=>x.date.startsWith(m)));
+  const touch=matchMedia('(pointer:coarse)').matches;
+  return `<div class="hm-head"><div class="hm-title">Cortana</div><div class="hm-greet">${greet} · ${esc(d)}</div></div>
+  <aside class="hm-card" aria-label="Status">
+    <div class="hm-time" id="hmTime">${nowLocal().slice(11,16)}</div>
+    <div class="hm-row"><span>Saldo ${esc(monthLabel(m).replace(/ \d{4}$/,''))}</span><b class="${sm.net<0?'neg':'pos'}">${fmt(sm.net)}</b></div>
+    ${nx?`<div class="hm-row"><span>Nächster Termin</span><b>${esc(nx.when)}</b></div><div class="hm-next">${esc(nx.text)}</div>`:''}
+  </aside>
+  <nav class="hm-menu" role="menu" aria-label="Hauptmenü">${ns.map((n,i)=>`<button type="button" role="menuitem" class="hm-item${i===hubSel?' on':''}" data-hub="${i}" style="--i:${i}">
+      <span class="hm-label">${esc(n.label)}</span>${n.sub?`<span class="hm-sub">${esc(n.sub)}</span>`:''}</button>`).join('')}</nav>
+  <div class="hubhint hm-hint">${touch?'Tippen zum Öffnen · Kern antippen: Sprache':'<kbd>↑</kbd><kbd>↓</kbd> Auswählen · <kbd>↵</kbd> Öffnen · <kbd>Leertaste</kbd> Sprache'}</div>`;
 }
-function bindHub(){const ns=hubNodes();Orb.hub(ns);Orb.onCenter=voiceNav;wakeUI();document.querySelectorAll('[data-hub]').forEach(b=>b.onclick=()=>Orb.open(+b.dataset.hub))}
+function hubFocus(i){const ns=document.querySelectorAll('.hm-item');if(!ns.length)return;hubSel=(i+ns.length)%ns.length;ns.forEach((b,k)=>b.classList.toggle('on',k===hubSel));ns[hubSel].focus({preventScroll:true})}
+let hubClock=null;
+function bindHub(){const ns=hubNodes();Orb.hub([]);Orb.onCenter=voiceNav;wakeUI();
+  document.querySelectorAll('[data-hub]').forEach(b=>{b.onclick=()=>{hubSel=+b.dataset.hub;ns[hubSel].go()};b.onmouseenter=()=>hubFocus(+b.dataset.hub)});
+  clearInterval(hubClock);hubClock=setInterval(()=>{const e=$('#hmTime');if(!e){clearInterval(hubClock);return}e.textContent=nowLocal().slice(11,16)},15000);
+}
+document.addEventListener('keydown',e=>{if(view!=='hub'||$('#modalBg')||document.body.classList.contains('asst-open')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;
+  if(e.key==='ArrowDown'){e.preventDefault();hubFocus(hubSel+1)}else if(e.key==='ArrowUp'){e.preventDefault();hubFocus(hubSel-1)}
+  else if(e.key==='Enter'&&!(document.activeElement&&document.activeElement.classList.contains('hm-item'))){e.preventDefault();hubNodes()[hubSel].go()}
+  else if(e.key===' '&&!(document.activeElement&&document.activeElement.tagName==='BUTTON')){e.preventDefault();voiceNav()}});
 function render(){
   followToday();
   ownerCatchUp();sharedCatchUp();
@@ -2640,7 +2697,8 @@ const Orb=(()=>{let cv,cx,raf=0,bokeh=[],rings=[],spokes=[],circ=[],NEU=[],EDG=[
   const rot=(x,y,z,tx,tz)=>{const y1=y*Math.cos(tx)-z*Math.sin(tx),z1=y*Math.sin(tx)+z*Math.cos(tx);return[x*Math.cos(tz)-y1*Math.sin(tz),x*Math.sin(tz)+y1*Math.cos(tz),z1]};
   const AM=(a,g=175,b=70)=>`rgba(${Math.round(b*.9)},${Math.round(g*.95)},255,${Math.max(0,Math.min(1,a)).toFixed(3)})`; /* Blau-Töne (Parameter wie früher bei Gold) */
   function size(){dpr=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
-  function geo(){const hub=!!nodes,top=W<700?150:170,bot=W<700?130:160,av=Math.max(200,H-top-bot),s=hub?Math.min(W*.44,av/2*.86):Math.min(W,H)*(W<700?.44:.38);let sc=s,ox=W/2,oy=hub?top+av/2:H*.5;
+  function geo(){if(nodes&&!nodes.length){const wide=W>=860;let sc=wide?Math.min(H*.29,W*.2):Math.min(W*.4,H*.2),ox=wide?W*.7:W/2,oy=wide?H*.53:Math.max(250,H*.36);return{s:sc,ox,oy}}
+    const hub=!!nodes,top=W<700?150:170,bot=W<700?130:160,av=Math.max(200,H-top-bot),s=hub?Math.min(W*.44,av/2*.86):Math.min(W,H)*(W<700?.44:.38);let sc=s,ox=W/2,oy=hub?top+av/2:H*.5;
     if(zoom){const k=Math.min(1,(performance.now()-zoom.t0)/450),e=k*k*(3-2*k);sc=s*(1+e*2.6);ox=W/2-(zoom.x-W/2)*e*2.6;oy=oy-(zoom.y-oy)*e*2.6}
     return{s:sc,ox,oy}}
   function proj(p,g){const c=Math.cos(yaw),sn=Math.sin(yaw),t=.35+pitch,ct=Math.cos(t),st=Math.sin(t);
