@@ -39,12 +39,33 @@ Unter *Einstellungen → Bankverbindung* verbindest du Commerzbank und N26. Die 
 
 Benötigt: Secret `EB_KEY` (privater Schlüssel der Enable-Banking-App) und `bank/config.json` mit `{"app_id": "…"}` im Daten-Repo. Die Freigabe muss je nach Bank alle 90–180 Tage erneuert werden; 1P erinnert 10 Tage vorher.
 
+## Second Brain: Gedächtnis, Inbox, Erinnerungen
+
+**Gedächtnis** (Menüpunkt): Notizen mit Stichworten, Suche und Anheften. Sag „Cortana, merk dir …“ – Cortana nimmt angeheftete und zur Frage passende Notizen automatisch in den Kontext. Darunter steht das **Gesprächsgedächtnis**: die letzten Fragen und Antworten (`data/chat.json`, geräteübergreifend, 14 Tage als Kontext, „Verlauf löschen“ im Gedächtnis).
+
+**Inbox / Teilen-Menü „An Cortana“** (iPhone, Scriptable): `scriptable/An Cortana.js` in Scriptable anlegen → Skript-Einstellungen (ⓘ) → *Share Sheet Inputs*: Text, URLs, Bilder, Dateien aktivieren. Danach in jeder App *Teilen → Scriptable → An Cortana*. Text, Links, Screenshots und PDFs landen im Daten-Repo (`inbox/`), Cortana sortiert sie beim Öffnen und alle 5 Minuten mit Claude ein (ToDo, Termin, Uni-/Projektkarte, Buchung oder Notiz). Der GitHub-Token wird beim ersten Start abgefragt und im iPhone-Schlüsselbund abgelegt.
+
+**Push-Erinnerungen:** Die Action `Erinnerungen` (`.github/workflows/notify.yml`, `tools/notify.py`) läuft alle 15 Minuten im öffentlichen App-Repo und liest das private Daten-Repo über das Secret **`DATA_TOKEN`** (Fine-grained-Token, nur `1percent-data`, *Contents: Read and write*). Beim ersten Lauf legt sie die VAPID-Schlüssel in `push/vapid.json` an. Gesendet werden: Termine ca. 30 Min vorher, ToDos mit Uhrzeit, Morgen-Überblick, abends was morgen fällig ist, Budget-Warnungen (80 %/100 %) und sonntags ab 19 Uhr der Wochenrückblick. Pro Gerät unter *Einstellungen → Benachrichtigungen* aktivieren – auf dem iPhone nur in der App vom Home-Bildschirm. Die Logs enthalten keine persönlichen Daten.
+
+**Budgets:** monatliches Limit pro Ausgaben-Kategorie (Monatsansicht → *Budgets bearbeiten*), Fortschrittsbalken in der Monatsansicht und Hinweis in der Overview. **Wochenrückblick:** eigene Ansicht (`?v=review`, „Cortana, Wochenrückblick“).
+
+## Google Kalender & Gmail
+
+Ein Google-Apps-Script unter deinem Konto (`tools/cortana-kalender.gs`, Code inkl. Schlüssel über *Einstellungen → Google Kalender & Gmail* kopieren) nimmt Anfragen mit deinem persönlichen Schlüssel an. Kalender: Termine lesen, anlegen, verschieben, löschen. Gmail: suchen, lesen, Entwürfe, senden, archivieren. **Senden und Löschen nur nach deinem Ja**; nach dem Lesen von Mails oder einer Web-Suche braucht jede ändernde Aktion ein Ja, damit Anweisungen in fremden Texten nichts auslösen.
+
+Aktualisieren (z. B. für Gmail): neuen Code ins Skript einfügen → Funktion `setup` einmal ausführen und erlauben → *Bereitstellungen verwalten* → Stift → *Neue Version*. Die URL bleibt gleich.
+
+## Sprache & Sicherheit
+
+- **Streaming:** Cortana beginnt zu sprechen, sobald der erste Satz der Antwort da ist (ElevenLabs, Satz für Satz vorab angefragt).
+- **App-Sperre:** *Einstellungen → App-Sperre* richtet Touch ID / Face ID pro Gerät ein (WebAuthn, Plattform-Authentifikator, Prüfung des UV-Flags). Gesperrt hört Cortana nicht aufs Wake-Word. Die Sperre schützt die Oberfläche, verschlüsselt aber nicht die Daten im Browser.
+
 ## Aufbau
 
 | Repo | Sichtbarkeit | Inhalt |
 |---|---|---|
 | `1percent` (dieses Repo) | öffentlich | nur die App – **keine** Finanzdaten, **keine** Zugangsdaten |
-| Daten-Repo (jede Person ein eigenes, z. B. `1percent-data`) | **privat** | `data/YYYY-MM.json`, `data/settings.json`, `data/workouts.json`, `data/todos.json` |
+| Daten-Repo (jede Person ein eigenes, z. B. `1percent-data`) | **privat** | `data/YYYY-MM.json`, `data/settings.json`, `data/workouts.json`, `data/todos.json`, `data/chat.json`, `inbox/`, `push/` |
 
 ## Einrichtung (pro Person, einmalig)
 
@@ -138,5 +159,7 @@ Unten rechts öffnet **✦ Assistent** einen Chat, in dem du deine Buchungen nac
 
 - Der Token liegt nur im `localStorage` des jeweiligen Browsers und ist durch die Fine-grained-Berechtigung auf das Daten-Repo beschränkt.
 - Mit Claude: Screenshots, PDFs, die zu kategorisierenden Buchungstexte und – beim Assistenten – die Buchungen, die er für deine Anfrage sucht, werden an die Anthropic-API geschickt (direkt aus deinem Browser, mit deinem Schlüssel).
+- Gmail-Inhalte, die Cortana für dich liest, gehen an Claude; das Google-Skript läuft unter deinem Konto und nimmt nur Anfragen mit deinem Schlüssel an.
+- Push: Die GitHub Action schickt nur Titel und kurze Texte über die Push-Dienste von Apple/Google, verschlüsselt (Web Push).
 - Beim Training geht der gesprochene bzw. getippte Text an Claude. Die Spracherkennung selbst übernimmt der Browser (bei Chrome/Safari über den Dienst des Browser-Herstellers).
 - Ohne Claude: Für PDF-/Screenshot-Import werden bei Bedarf `pdf.js` und `tesseract.js` von einem CDN nachgeladen (die Dateien selbst bleiben lokal).
