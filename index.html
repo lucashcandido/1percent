@@ -701,6 +701,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 .bkpis{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:8px}.bkpis div{display:flex;flex-direction:column}.bkpis small{color:#7f97c4;font-weight:600}.bkpis b{font-size:20px}
 .ncard{cursor:pointer;margin-bottom:10px}.ncard.pin{border-color:rgba(255,200,90,.45)!important}.ntext{white-space:pre-wrap;line-height:1.45}
 .nadd textarea{width:100%;resize:vertical;background:transparent}
+.ibrow{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.ibrow:first-of-type{border-top:0}.ibrow>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 
 </head>
@@ -723,7 +724,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-13.3';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-13.4';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1699,7 +1700,7 @@ function hubNodes(){
     {label:'Training',sub:ago===null?'Noch kein Training':ago===0?'Heute trainiert':ago===1?'Zuletzt gestern':`Zuletzt vor ${ago} Tagen`,go:go('workout')},
     {label:'Uni',sub:(()=>{const u=uniCards().filter(x=>x.col!=='fertig'),l=u.filter(x=>x.due&&x.due<t).length;return u.length?`${u.length} Karte${u.length===1?'':'n'} offen`+(l?` · ${l} überfällig`:''):'Board ist leer'})(),go:go('uni')},
     {label:'Projekte',sub:(()=>{const ps=projects().filter(x=>!x.done);return ps.length?`${ps.length} aktiv`:'Noch keine Projekte'})(),go:()=>{projSel=null;view='proj';render();scrollTo(0,0)}},
-    {label:'Gedächtnis',sub:(()=>{const n=notes().length;return n?`${n} Notiz${n===1?'':'en'}`:'Sag „Merk dir …“'})(),go:go('notes')},
+    {label:'Gedächtnis',sub:(()=>{const n=notes().length,ib=inboxItems().length;return (ib?`${ib} in der Inbox · `:'')+(n?`${n} Notiz${n===1?'':'en'}`:'Sag „Merk dir …“')})(),go:go('notes')},
     {label:'Assistent',sub:'Fragen & eintragen',go:()=>{asstOpen()}},
     {label:'Einstellungen',sub:'',go:go('settings')}
   ];
@@ -1725,6 +1726,7 @@ function notesView(){
     <div class="umeta">${(n.tags||[]).map(fachChip).join('')}<span class="muted" style="margin-left:auto;font-size:12.5px">${n.pin?'📌 ':''}${dateDE(n.date)}${n.src?' · '+esc(n.src):''}</span></div></div>`;
   return `<div class="period"><span class="ptitle">Gedächtnis</span></div>
   <p class="muted" style="text-align:center;margin:2px 0 10px">${all.length?`${all.length} Notiz${all.length===1?'':'en'} · Sag „Cortana, merk dir …“`:'Sag „Cortana, merk dir …“ oder schreib unten deine erste Notiz'}</p>
+  ${inboxSection()}
   <form id="nAdd" class="card nadd" autocomplete="off"><textarea id="nText" rows="2" placeholder="Was soll ich mir merken? (z. B. „Klausur Netze ist open book“)"></textarea>
     <div class="row" style="margin-top:8px"><input id="nTags" class="grow" placeholder="Stichworte, mit Komma (z. B. Uni, Netze)" list="nTagList"><datalist id="nTagList">${fs.map(f=>`<option value="${esc(f)}">`).join('')}</datalist><button class="primary" style="width:auto">Merken</button></div></form>
   <div class="row" style="margin:12px 0 6px"><input id="nQ" class="grow" type="search" placeholder="Durchsuchen …" value="${esc(q)}"></div>
@@ -1740,7 +1742,7 @@ function noteEdit(id){const n=notes().find(x=>x.id===id);if(!n)return;
   $('#ne_s').onclick=()=>{const t=$('#ne_t').value.trim();if(!t)return;n.text=t;n.tags=$('#ne_g').value.split(',').map(x=>x.trim()).filter(Boolean);n.pin=$('#ne_p').checked?1:0;save();closeModal();render()};
   $('#ne_x').onclick=()=>{if(!confirm('Notiz löschen?'))return;S.todo=S.todo.filter(x=>x.id!==n.id);save();closeModal();render()};
 }
-function bindNotes(){
+function bindNotes(){bindInbox();
   const f=$('#nAdd');if(f)f.onsubmit=e=>{e.preventDefault();const t=$('#nText').value;if(!t.trim())return;noteAdd(t,$('#nTags').value.split(','));render();const x=$('#nText');if(x)x.focus()};
   const q=$('#nQ');if(q)q.oninput=()=>{noteQ=q.value;const p=q.selectionStart;render();const n=$('#nQ');if(n){n.focus();n.setSelectionRange(p,p)}};
   document.querySelectorAll('[data-nt]').forEach(e=>e.onclick=()=>{noteTag=e.dataset.nt;render()});
@@ -1749,6 +1751,57 @@ function bindNotes(){
 /* Für Claude: angeheftete Notizen + die zur Frage passendsten */
 function notesContext(q){const pins=notes().filter(n=>n.pin).slice(0,8),rel=q?noteFind(q,6).filter(n=>!n.pin):[];const l=[...pins,...rel];
   if(!l.length)return '';return '\n\nAus dem Gedächtnis des Nutzers (seine Notizen, nutze sie wenn passend; mehr mit search_notes):\n'+l.map(n=>`- [${n.date}${(n.tags||[]).length?', '+n.tags.join('/'):''}] ${n.text.replace(/\s+/g,' ').slice(0,400)}`).join('\n')}
+/* ============ Inbox: was über das Teilen-Menü („An Cortana“) kommt, sortiert Claude ein ============ */
+const inboxItems=()=>(S.todo||[]).filter(x=>x.kind==='inbox'&&!x.done);
+let inboxBusy=false,inboxLog=[];
+async function ghBin(path){const c=cfg();if(!c)throw new Error('Sync ist nicht eingerichtet');
+  const r=await gh(c,'GET','/contents/'+path.split('/').map(encodeURIComponent).join('/')+'?t='+Date.now());if(r.status!==200)throw new Error('Datei nicht gefunden: '+path);
+  if(r.json.content)return {b64:r.json.content.replace(/\s/g,''),sha:r.json.sha};
+  const b=await gh(c,'GET','/git/blobs/'+r.json.sha);return {b64:String(b.json.content||'').replace(/\s/g,''),sha:r.json.sha}}
+async function ghDel(path,sha){const c=cfg();if(!c||!sha)return;try{await gh(c,'DELETE','/contents/'+path.split('/').map(encodeURIComponent).join('/'),{message:'Cortana: Inbox aufgeräumt',sha})}catch(e){}}
+async function inboxProcess(item){
+  const content=[],shas=[];
+  for(const f of item.files||[]){try{const d=await ghBin(f.path);shas.push([f.path,d.sha]);
+    if(f.type==='application/pdf')content.push({type:'document',source:{type:'base64',media_type:'application/pdf',data:d.b64}});
+    else if(/^image\//.test(f.type))content.push({type:'image',source:{type:'base64',media_type:f.type,data:d.b64}});
+    else content.push({type:'text',text:'Datei '+(f.name||f.path)+':\n'+b64d(d.b64).slice(0,20000)})}catch(e){console.warn(e)}}
+  content.push({type:'text',text:`Neuer Eingang aus dem Teilen-Menü (${item.date}).\n${item.text&&item.text!=='(Anhang)'?'Text/Hinweis: '+item.text+'\n':''}${(item.urls||[]).length?'Links: '+item.urls.join(' '):''}`});
+  const sys=asstSystem()+`\n\nAUFGABE JETZT: Sortiere diesen Eingang aus der Inbox selbstständig ein – der Nutzer ist nicht im Gespräch. Wähle die passenden Werkzeuge:
+- Aufgabe/Erinnerung → add_todo (mit Datum, wenn erkennbar); Termin mit Datum/Uhrzeit → create_event (falls Kalender verbunden, sonst add_todo)
+- Uni (Übungsblatt, Abgabe, Klausur, Vorlesung) → add_uni (Fach + Fälligkeit); passt es zu einem Projekt → add_project_card
+- Rechnung/Beleg/Kaufbestätigung → add_transaction (Betrag negativ, Datum vom Beleg)
+- Info, Link, Idee, Wissen, alles andere → save_note (kurze Zusammenfassung + Link, 1–3 Stichworte)
+Mehrere Dinge in einem Eingang → mehrere Werkzeuge. Antworte am Ende mit EINEM kurzen Satz, was du angelegt hast.`;
+  const model=await pickModel(),msgs=[{role:'user',content}],tools=ASST_TOOLS,done=[];let final='';
+  for(let step=0;step<6;step++){
+    const res=await fetch(AI_URL+'/messages',{method:'POST',headers:{...aiHeaders(),'content-type':'application/json'},body:JSON.stringify({model,max_tokens:1500,system:sys,tools,messages:msgs})});
+    if(!res.ok)throw await aiError(res);const j=await res.json();aiCostAdd(model,j.usage);msgs.push({role:'assistant',content:j.content});
+    const uses=(j.content||[]).filter(b=>b.type==='tool_use');final=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join(' ').trim();
+    if(!uses.length||j.stop_reason!=='tool_use')break;
+    const results=[];for(const u of uses){let out;
+      if(needsConfirm(u.name,u.input)&&!confirm('Cortana möchte beim Einsortieren: '+confirmText(u.name,u.input)+'?'))out={error:'Vom Nutzer abgelehnt'};
+      else{try{out=await asstRun(u.name,u.input)}catch(e){out={error:String(e.message||e)}}if(out&&!out.error)done.push(TOOL_LABEL[u.name]||u.name)}
+      results.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(out||{})})}
+    msgs.push({role:'user',content:results})}
+  return {summary:final||(done.length?done.join(', '):'Nichts angelegt'),done,shas};
+}
+async function inboxRun(manual){
+  if(inboxBusy||!aiKey()||!cfg())return;const l=inboxItems();if(!l.length)return;inboxBusy=true;if(view==='notes'||view==='brief')render();
+  for(const it of l){try{const r=await inboxProcess(it);it.done=Date.now();it.res=r.summary.slice(0,300);save();inboxLog.unshift({t:it.text||'Anhang',r:r.summary});
+      for(const [p,sha] of r.shas)ghDel(p,sha);
+      if(manual||view==='notes')toast('Inbox: '+r.summary.slice(0,120))}
+    catch(e){console.warn(e);it.err=String(e.message||e).slice(0,160);save();if(manual)toast('Inbox: '+it.err);break}}
+  inboxBusy=false;if(view==='notes'||view==='brief'||view==='hub')render();
+}
+function inboxSection(){const l=inboxItems(),rec=(S.todo||[]).filter(x=>x.kind==='inbox'&&x.done).sort((a,b)=>(b.done||0)-(a.done||0)).slice(0,5);
+  if(!l.length&&!rec.length)return '';
+  return `<section class="card" style="margin-bottom:14px"><div class="bhead"><h3>Inbox${l.length?' · '+l.length:''}</h3>${l.length&&aiKey()?`<button type="button" id="ibRun" class="primary" style="width:auto"${inboxBusy?' disabled':''}>${inboxBusy?'Sortiere ein …':'Jetzt einsortieren'}</button>`:''}</div>
+    ${l.map(x=>`<div class="ibrow"><span>${esc((x.text||'').slice(0,140))||'(Anhang)'}${(x.urls||[]).length?' 🔗':''}${(x.files||[]).length?` 📎${x.files.length}`:''}</span>${x.err?`<small class="neg">${esc(x.err)}</small>`:''}<button type="button" class="linkbtn" data-ibx="${x.id}" style="width:auto">Verwerfen</button></div>`).join('')}
+    ${!aiKey()&&l.length?'<p class="muted">Zum automatischen Einsortieren braucht Cortana den Claude-Schlüssel.</p>':''}
+    ${rec.length?`<details style="margin-top:6px"><summary class="muted">Zuletzt einsortiert</summary>${rec.map(x=>`<div class="ibrow"><span class="muted">${esc((x.text||'Anhang').slice(0,60))}</span><small>→ ${esc(x.res||'')}</small></div>`).join('')}</details>`:''}</section>`}
+function bindInbox(){const b=$('#ibRun');if(b)b.onclick=()=>inboxRun(true);
+  document.querySelectorAll('[data-ibx]').forEach(x=>x.onclick=()=>{const it=(S.todo||[]).find(v=>v.id===x.dataset.ibx);if(!it||!confirm('Eintrag aus der Inbox verwerfen?'))return;
+    for(const f of it.files||[])ghBin(f.path).then(d=>ghDel(f.path,d.sha)).catch(()=>{});S.todo=S.todo.filter(v=>v.id!==it.id);save();render()})}
 /* ============ Overview: die wichtigsten Dinge des Tages auf einen Blick (Termine, ToDos, Uni, Projekte, Geld, Training) ============ */
 function briefData(){
   const t=todayISO(),now=nowLocal().slice(11,16),m=t.slice(0,7),in7=shiftDay(t,7);
@@ -1782,6 +1835,7 @@ function briefView(){
     <p class="muted">${b.rec.length?'Erholt sich noch: '+b.rec.map(k=>MUSCLES[k]).join(', '):'Alle Muskelgruppen erholt – bereit für jedes Training.'}</p>`;
   return `<div class="period"><span class="ptitle">Overview</span></div>
   <p class="muted" style="text-align:center;margin:2px 0 10px">${greet} · ${new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</p>
+  ${inboxItems().length?inboxSection():''}
   <p style="text-align:center"><button type="button" id="bRead" class="primary" style="width:auto">▶ Vorlesen</button></p>
   <div class="bgrid">${card('ev','Termine heute','todo',evs)}${card('td','ToDos','todo',tds)}${card('due','Bald fällig · Uni & Projekte','uni',dues)}${card('fin','Finanzen','fin',fin)}${card('tr','Training & Körper','workout',tr)}</div>`;
 }
@@ -1790,7 +1844,7 @@ function bindBrief(){
     if(g==='todo'){todoDay=todayISO();view='todo'}else if(g==='fin'){view=period==='year'?'month':period;curMonth=todayISO().slice(0,7)}else if(g==='workout'){woSel=todayISO();view='workout'}
     else if(g==='uni'){const b=briefData();view=b.uni.length||!b.pcards.length?'uni':'proj';projSel=null}render();scrollTo(0,0)});
   document.querySelectorAll('[data-bt]').forEach(b=>b.onclick=()=>{const x=(S.todo||[]).find(v=>v.id===b.dataset.bt);if(!x)return;x.done=Date.now();save();b.classList.add('on');setTimeout(render,350)});
-  const r=$('#bRead');if(r)r.onclick=()=>{unlockAudio();speak(briefSpeech())};
+  bindInbox();const r=$('#bRead');if(r)r.onclick=()=>{unlockAudio();speak(briefSpeech())};
 }
 function briefSpeech(){
   const b=briefData(),h=new Date().getHours(),greet=h<5?'Gute Nacht':h<11?'Guten Morgen':h<18?'Guten Tag':'Guten Abend',out=[greet+'.'];
@@ -4731,6 +4785,7 @@ startAccess();
 if(cfg())syncNow().then(()=>publishAccess()).catch(()=>{});
 if(cfg()){bankReturn();loadBank()}
 spReturn();
+setTimeout(()=>inboxRun(false),6000);setInterval(()=>{if(!document.hidden)inboxRun(false)},5*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncNow();checkUpdate();if(!$('#modalBg')&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))){const y=scrollY;render();scrollTo(0,y)}}});
 checkUpdate();setInterval(checkUpdate,10*60000);
 addEventListener('online',syncNow);
