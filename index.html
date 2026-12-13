@@ -699,6 +699,8 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 .bchk{width:22px!important;height:22px!important;min-width:22px;padding:0!important;border-radius:50%!important;border:2px solid #6f8fd0!important;background:transparent!important}
 .bchk.on{background:#5fe0c0!important;border-color:#5fe0c0!important}
 .bkpis{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:8px}.bkpis div{display:flex;flex-direction:column}.bkpis small{color:#7f97c4;font-weight:600}.bkpis b{font-size:20px}
+.ncard{cursor:pointer;margin-bottom:10px}.ncard.pin{border-color:rgba(255,200,90,.45)!important}.ntext{white-space:pre-wrap;line-height:1.45}
+.nadd textarea{width:100%;resize:vertical;background:transparent}
 </style>
 
 </head>
@@ -721,7 +723,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-13.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-13.3';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -821,7 +823,7 @@ function migrateCats(){
    So lassen sich Änderungen von mehreren Geräten sauber zusammenführen. */
 function sig(t){return JSON.stringify([t.date,t.desc,t.amount,t.category,t.note||'',t.account||'',t.pend?1:0,t.rb||''])}
 function wsig(w){return JSON.stringify([w.ts,w.title||'',w.muscles||[],w.ex||[],w.note||'',w.kind||'',w.m||null])}
-function tsig(t){return JSON.stringify([t.date,t.text,!!t.done,t.c||0,t.kind||'',t.rep||'',t.time||'',t.col||'',t.fach||'',t.due||'',t.note||'',t.ord||0])}
+function tsig(t){return JSON.stringify([t.date,t.text,!!t.done,t.c||0,t.kind||'',t.rep||'',t.time||'',t.col||'',t.fach||'',t.due||'',t.note||'',t.ord||0,t.tags||[],t.pin||0,t.title||''])}
 function initSigs(){sigs={};S.tx.forEach(t=>sigs[t.id]=sig(t));tsigs={};(S.todo||[]).forEach(t=>tsigs[t.id]=tsig(t));wsigs={};(S.wo||[]).forEach(w=>wsigs[w.id]=wsig(w));ssig=JSON.stringify([S.cats,S.rules,S.access,S.ai,S.accounts,S.owner,S.fixed,S.fixDone,S.recv,S.pay,S.learn,S.savings,S.shared,S.bal,S.yoff])}
 function stamp(){
   const now=Date.now(),ids=new Set();
@@ -1543,6 +1545,7 @@ function screenSpeech(){
   if($('#modalBg')){const h=$('#modalBg h3');return (h?h.textContent+'. ':'')+'Ein Fenster ist geöffnet. Sag „schließen“, um zurückzugehen.'}
   if(view==='todo')return todoSpeech(todoDay);
   if(view==='brief')return briefSpeech();
+  if(view==='notes'){const n=notes();return n.length?`Du hast ${n.length===1?'eine Notiz':n.length+' Notizen'}. Die neuesten: ${sayList(n.sort((a,b)=>(b.c||0)-(a.c||0)).slice(0,3).map(x=>x.text.slice(0,90)))}.`:'Dein Gedächtnis ist noch leer.'}
   if(view==='uni')return uniSpeech();
   if(view==='proj')return projSpeech();
   if(view==='workout')return woSpeech();
@@ -1577,6 +1580,12 @@ function voiceCommand(raw,conversational){
   if(conversational&&aiKey()&&/(recherchier|im internet|online nach|google|such(e)? (mir )?(im netz|online|im web)|nachrichten|news|wetter|wie spät ist es in|wer ist|wer war|was ist ein|wann ist|wann hat|wo ist|öffnungszeiten|wie viel kostet)/.test(t))return null;
   /* Termine eintragen/verschieben/absagen versteht Claude */
   if(conversational&&aiKey()&&!/wasser|\bkg\b|kilo|gewicht|training|gegessen|geschlafen/.test(t)&&/(\btrag\b.*\bein\b|eintragen|\btermin\b.*\b(an|erstell|mach|leg|eintrag|verschieb|lösch|absag)|\bverschieb|\bsag\b.*\bab\b|absagen|\bplan\b.*\bein\b|\bblock\b.*\b(kalender|zeit)|in (den|meinen) kalender|wann (habe|hab) ich (zeit|frei)|bin ich .* frei)/.test(t))return null;
+  /* Gedächtnis: „Merk dir …“ speichert sofort */
+  const mk=t.match(/^(?:cortana )?(?:merk(?:e)? dir|bitte merk(?:e)? dir|notier(?:e)?(?: dir)?|schreib dir auf|speicher(?:e)?(?: dir)?|notiz)[:,]? (?:dass |das )?(.+)$/);
+  if(mk&&!/^(einen termin|ein todo|eine aufgabe)\b/.test(mk[1])&&conversational&&aiKey()&&/^dass |^das /.test(t.replace(/^.*?(dir|notiz|auf)[:,]? /,'')))return null;  /* Nebensätze formuliert Claude sauber um */
+  if(mk&&!/^(einen termin|ein todo|eine aufgabe)\b/.test(mk[1])){const n=noteAdd(O(mk[1]));return conversational?'Okay, hab ich mir gemerkt.':say('Gemerkt')}
+  if(/^(gedächtnis|notizen|meine notizen|was weißt du alles)( öffnen| zeigen| anzeigen)?$/.test(t)){go('notes');const n=notes().length;return conversational?(n?`Ich habe ${n===1?'eine Notiz':n+' Notizen'} gespeichert.`:'Ich habe mir noch nichts gemerkt.'):say('Gedächtnis')}
+  if(conversational&&aiKey()&&/(was (weißt|weisst) du (über|zu|von)|was (hab|habe) ich (mir )?(zu|über) .* (notiert|gemerkt|aufgeschrieben)|hab ich (mir )?(was|etwas) (notiert|gemerkt)|erinnerst du dich)/.test(t))return null;
   /* Tages-Overview */
   if(/^(tagesübersicht|tages-overview|briefing|morgenbriefing|tagesbriefing|guten morgen|mein tag|fass( mir)? (meinen|den) tag zusammen|was steht heute alles an|überblick über (heute|den tag))$/.test(t)||(/^(overview|übersicht)( öffnen| zeigen| anzeigen)?$/.test(t)&&!(view==='month'||view==='day'||view==='year'))){go('brief');return conversational?briefSpeech():say('Overview')}
   /* Bildschirm vorlesen */
@@ -1690,10 +1699,56 @@ function hubNodes(){
     {label:'Training',sub:ago===null?'Noch kein Training':ago===0?'Heute trainiert':ago===1?'Zuletzt gestern':`Zuletzt vor ${ago} Tagen`,go:go('workout')},
     {label:'Uni',sub:(()=>{const u=uniCards().filter(x=>x.col!=='fertig'),l=u.filter(x=>x.due&&x.due<t).length;return u.length?`${u.length} Karte${u.length===1?'':'n'} offen`+(l?` · ${l} überfällig`:''):'Board ist leer'})(),go:go('uni')},
     {label:'Projekte',sub:(()=>{const ps=projects().filter(x=>!x.done);return ps.length?`${ps.length} aktiv`:'Noch keine Projekte'})(),go:()=>{projSel=null;view='proj';render();scrollTo(0,0)}},
+    {label:'Gedächtnis',sub:(()=>{const n=notes().length;return n?`${n} Notiz${n===1?'':'en'}`:'Sag „Merk dir …“'})(),go:go('notes')},
     {label:'Assistent',sub:'Fragen & eintragen',go:()=>{asstOpen()}},
     {label:'Einstellungen',sub:'',go:go('settings')}
   ];
 }
+/* ============ Gedächtnis: Notizen, die Cortana sich merkt („Merk dir …“), durchsuchbar und bei jeder Frage an Claude im Kontext.
+   Gespeichert in S.todo mit kind:'note' (gleicher Sync über todos.json). ============ */
+let noteQ='',noteTag='*';
+const notes=()=>(S.todo||[]).filter(x=>x.kind==='note');
+const noteTags=()=>[...new Set(notes().flatMap(n=>n.tags||[]))].sort((a,b)=>a.localeCompare(b,'de'));
+const nWords=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss').split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!/^(der|die|das|und|oder|ich|mir|mich|mein|meine|was|wie|wer|wann|ist|sind|hab|habe|hat|ein|eine|einen|dem|den|des|zu|zum|zur|mit|von|fur|auf|aus|bei|nicht|noch|auch|nur|dass|wenn|dann|soll|kann|cortana|bitte|notiert|notiz|notizen|merk|weisst|weiss)$/.test(w));
+function noteScore(n,q){const qs=nWords(q);if(!qs.length)return 0;const hay=nWords((n.title||'')+' '+n.text+' '+(n.tags||[]).join(' '));let s=0;
+  for(const w of qs){if(hay.includes(w))s+=2;else if(hay.some(h=>h.startsWith(w.slice(0,Math.max(4,w.length-2)))||w.startsWith(h.slice(0,Math.max(4,h.length-2)))))s+=1}return s}
+function noteFind(q,max){return notes().map(n=>[n,noteScore(n,q)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]||(b[0].c||0)-(a[0].c||0)).slice(0,max||8).map(x=>x[0])}
+function noteAdd(text,tags,pin){const t=String(text||'').trim();if(!t)return null;
+  const tg=[...new Set((tags||[]).map(x=>String(x).trim()).filter(Boolean))];
+  const n={id:uid(),kind:'note',date:todayISO(),text:t.charAt(0).toUpperCase()+t.slice(1),tags:tg,pin:pin?1:0,done:0,c:Date.now()};S.todo.push(n);save();return n}
+function notesView(){
+  const all=notes(),q=noteQ.trim(),tg=noteTag,fs=noteTags();
+  let l=all.filter(n=>tg==='*'||(n.tags||[]).includes(tg));
+  l=q?l.map(n=>[n,noteScore(n,q)+(n.text.toLowerCase().includes(q.toLowerCase())?3:0)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(x=>x[0]):l.sort((a,b)=>(b.pin||0)-(a.pin||0)||(b.c||0)-(a.c||0));
+  const item=n=>`<div class="card ncard${n.pin?' pin':''}" data-ne="${n.id}" role="button" tabindex="0">
+    <div class="ntext">${mdLite(n.text)}</div>
+    <div class="umeta">${(n.tags||[]).map(fachChip).join('')}<span class="muted" style="margin-left:auto;font-size:12.5px">${n.pin?'📌 ':''}${dateDE(n.date)}${n.src?' · '+esc(n.src):''}</span></div></div>`;
+  return `<div class="period"><span class="ptitle">Gedächtnis</span></div>
+  <p class="muted" style="text-align:center;margin:2px 0 10px">${all.length?`${all.length} Notiz${all.length===1?'':'en'} · Sag „Cortana, merk dir …“`:'Sag „Cortana, merk dir …“ oder schreib unten deine erste Notiz'}</p>
+  <form id="nAdd" class="card nadd" autocomplete="off"><textarea id="nText" rows="2" placeholder="Was soll ich mir merken? (z. B. „Klausur Netze ist open book“)"></textarea>
+    <div class="row" style="margin-top:8px"><input id="nTags" class="grow" placeholder="Stichworte, mit Komma (z. B. Uni, Netze)" list="nTagList"><datalist id="nTagList">${fs.map(f=>`<option value="${esc(f)}">`).join('')}</datalist><button class="primary" style="width:auto">Merken</button></div></form>
+  <div class="row" style="margin:12px 0 6px"><input id="nQ" class="grow" type="search" placeholder="Durchsuchen …" value="${esc(q)}"></div>
+  ${fs.length?`<div class="mchips pick ufilter">${['*',...fs].map(f=>`<span class="mchip${tg===f?' on':''}" data-nt="${esc(f)}" role="button" tabindex="0">${f==='*'?'Alle':esc(f)}</span>`).join('')}</div>`:''}
+  <div class="nlist">${l.map(item).join('')||`<p class="muted" style="text-align:center">${q?'Nichts gefunden.':'Noch keine Notizen.'}</p>`}</div>`;
+}
+function noteEdit(id){const n=notes().find(x=>x.id===id);if(!n)return;
+  modal(`<h3>Notiz</h3><div class="field"><textarea id="ne_t" rows="6" style="width:100%">${esc(n.text)}</textarea></div>
+    <div class="field"><label for="ne_g">Stichworte</label><input id="ne_g" value="${esc((n.tags||[]).join(', '))}"></div>
+    <label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="ne_p" ${n.pin?'checked':''} style="width:20px;height:20px"> Anheften – Cortana hat diese Notiz immer im Kopf</label>
+    <div class="row" style="margin-top:12px"><button class="primary" id="ne_s">Speichern</button><button id="ne_x" type="button">Löschen</button><button id="ne_c" type="button">Abbrechen</button></div>`);
+  $('#ne_c').onclick=closeModal;
+  $('#ne_s').onclick=()=>{const t=$('#ne_t').value.trim();if(!t)return;n.text=t;n.tags=$('#ne_g').value.split(',').map(x=>x.trim()).filter(Boolean);n.pin=$('#ne_p').checked?1:0;save();closeModal();render()};
+  $('#ne_x').onclick=()=>{if(!confirm('Notiz löschen?'))return;S.todo=S.todo.filter(x=>x.id!==n.id);save();closeModal();render()};
+}
+function bindNotes(){
+  const f=$('#nAdd');if(f)f.onsubmit=e=>{e.preventDefault();const t=$('#nText').value;if(!t.trim())return;noteAdd(t,$('#nTags').value.split(','));render();const x=$('#nText');if(x)x.focus()};
+  const q=$('#nQ');if(q)q.oninput=()=>{noteQ=q.value;const p=q.selectionStart;render();const n=$('#nQ');if(n){n.focus();n.setSelectionRange(p,p)}};
+  document.querySelectorAll('[data-nt]').forEach(e=>e.onclick=()=>{noteTag=e.dataset.nt;render()});
+  document.querySelectorAll('[data-ne]').forEach(e=>{e.onclick=ev=>{if(ev.target.closest('a'))return;noteEdit(e.dataset.ne)};e.onkeydown=ev=>{if(ev.key==='Enter')noteEdit(e.dataset.ne)}});
+}
+/* Für Claude: angeheftete Notizen + die zur Frage passendsten */
+function notesContext(q){const pins=notes().filter(n=>n.pin).slice(0,8),rel=q?noteFind(q,6).filter(n=>!n.pin):[];const l=[...pins,...rel];
+  if(!l.length)return '';return '\n\nAus dem Gedächtnis des Nutzers (seine Notizen, nutze sie wenn passend; mehr mit search_notes):\n'+l.map(n=>`- [${n.date}${(n.tags||[]).length?', '+n.tags.join('/'):''}] ${n.text.replace(/\s+/g,' ').slice(0,400)}`).join('\n')}
 /* ============ Overview: die wichtigsten Dinge des Tages auf einen Blick (Termine, ToDos, Uni, Projekte, Geld, Training) ============ */
 function briefData(){
   const t=todayISO(),now=nowLocal().slice(11,16),m=t.slice(0,7),in7=shiftDay(t,7);
@@ -1793,6 +1848,7 @@ function render(){
   if(view==='hub'){app.innerHTML=hubView();bindHub();document.body.classList.remove('wo','td');['#btnWorkout','#btnTodo','#btnUni','#btnProj','#btnFinance','#btnSettings'].forEach(q=>{const b=$(q);if(b)b.classList.remove('active')});updateSyncStatus();return}
   try{Orb.hub(null)}catch(e){}
   {const gu=$('#btnUni');if(gu)gu.classList.toggle('active',view==='uni');const gp=$('#btnProj');if(gp)gp.classList.toggle('active',view==='proj')}document.body.classList.toggle('uni',view==='uni'||view==='proj');
+  if(view==='notes'){app.innerHTML=banner+notesView();bindView();bindNotes();document.body.classList.remove('wo','td');updateSyncStatus();['#btnWorkout','#btnTodo','#btnUni','#btnProj','#btnFinance'].forEach(q=>{const x=$(q);if(x)x.classList.remove('active')});return}
   if(view==='brief'){app.innerHTML=banner+briefView();bindView();bindBrief();document.body.classList.remove('wo','td');updateSyncStatus();['#btnWorkout','#btnTodo','#btnUni','#btnProj','#btnFinance'].forEach(q=>{const x=$(q);if(x)x.classList.remove('active')});const bs6=$('#bannerSync');if(bs6)bs6.onclick=openData;return}
   if(view==='proj'){app.innerHTML=banner+projView();bindView();bindProj();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs5=$('#bannerSync');if(bs5)bs5.onclick=openData;return}
   if(view==='uni'){app.innerHTML=banner+uniView();bindView();bindUni();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs4=$('#bannerSync');if(bs4)bs4.onclick=openData;return}
@@ -3694,8 +3750,11 @@ const ASST_TOOLS=[
  {name:'delete_health_entry',description:'Löscht einen Wasser-, Gewichts-, Schlaf- oder Mahlzeit-Eintrag (id aus health_day). Nur auf ausdrücklichen Wunsch.',input_schema:{type:'object',required:['id'],properties:{id:{type:'string'}}}},
  {name:'spotify',description:'Steuert Spotify auf den Geräten des Nutzers (Spotify Connect). Aktionen: play (query = Lied, Künstler, Album oder Playlist; eigene Playlists werden zuerst gesucht; type optional), resume, pause, next, previous, volume (delta in Prozentpunkten oder volume absolut), shuffle (on), status, devices, transfer (device).',
   input_schema:{type:'object',required:['action'],properties:{action:{type:'string',enum:['play','resume','pause','next','previous','volume','shuffle','status','devices','transfer']},query:{type:'string'},type:{type:'string',enum:['track','artist','album','playlist']},delta:{type:'integer'},volume:{type:'integer'},on:{type:'boolean'},device:{type:'string',description:'Gerätename oder Mac/iPhone'}}}},
+ {name:'save_note',description:'Speichert etwas im Gedächtnis des Nutzers (Fakten, Ideen, Infos, Vorlieben). Nutze es, wenn er „merk dir“, „notier“ sagt oder eine dauerhaft nützliche Info nennt, die er behalten will. Text als vollständigen, für sich verständlichen Satz.',input_schema:{type:'object',required:['text'],properties:{text:{type:'string'},tags:{type:'array',items:{type:'string'},description:'1–3 kurze Stichworte, z. B. Uni, Netze, Ausblick'},pin:{type:'boolean',description:'immer im Kontext halten (nur für sehr wichtige Dauer-Infos)'}}}},
+ {name:'search_notes',description:'Durchsucht die Notizen im Gedächtnis des Nutzers. Nutze es bei Fragen wie „was weißt du über …“, „was hab ich mir zu … notiert“ oder wenn persönliches Wissen helfen könnte.',input_schema:{type:'object',required:['query'],properties:{query:{type:'string'}}}},
+ {name:'update_note',description:'Ändert eine Notiz (id aus search_notes) oder löscht sie mit delete:true.',input_schema:{type:'object',required:['id'],properties:{id:{type:'string'},text:{type:'string'},tags:{type:'array',items:{type:'string'}},pin:{type:'boolean'},delete:{type:'boolean'}}}},
  {name:'navigate',description:'Öffnet eine Ansicht der App auf dem Bildschirm des Nutzers. Nutze es immer, wenn er etwas sehen, öffnen, anzeigen oder hingehen möchte. Kombinierbar mit Suche, Kategorie- und Konto-Filter und der Overview (Diagramme).',
-  input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','overview','finanzen_monat','finanzen_tag','finanzen_jahr','todos','uni','projekte','training','einstellungen','sync_daten']},
+  input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','overview','gedaechtnis','finanzen_monat','finanzen_tag','finanzen_jahr','todos','uni','projekte','training','einstellungen','sync_daten']},
    month:{type:'string',description:'YYYY-MM'},day:{type:'string',description:'YYYY-MM-DD'},year:{type:'integer'},search:{type:'string',description:'Suchtext für die Buchungsliste; leer = Suche zurücksetzen'},
    project:{type:'string',description:'bei view=projekte: Name des Projekts, dessen Board geöffnet wird'},category:{type:'string',description:'Kategorie-Filter; leer = alle'},account:{type:'string',description:'Konto-Filter; leer = alle Konten'},overview:{type:'boolean',description:'Overview mit Diagrammen öffnen'}}}},
  {name:'add_rule',description:'Legt eine Stichwort-Regel für künftige Importe an (Beschreibung enthält Stichwort → Kategorie).',
@@ -3724,6 +3783,10 @@ function asstRun(name,a){
   if(name==='list_body_fat'){const pr=kfaProfile();return {profil:{geschlecht:pr.sex,geburtsjahr:pr.by},messungen:kfaList().map(w=>({id:w.id,datum:w.ts.slice(0,10),prozent:w.m.bf,falten_mm:w.m.s&&Object.keys(w.m.s).length?w.m.s:undefined,quelle:w.m.src,kg:w.m.kg}))}}
   if(/^(log_workout|update_workout|log_water|log_weight|log_sleep|log_meal|health_day|delete_health_entry)$/.test(name))return woToolRun(name,a);
   if(name==='spotify'){if(!spReady())return {error:'Spotify ist nicht verbunden – Sync & Daten → Spotify'};if(/^(play|resume|next|previous|transfer)$/.test(a.action))conv.keepMusic=true;return spAction(a).catch(e=>({error:e.message}))}
+  if(name==='save_note'){const n=noteAdd(a.text,a.tags,a.pin);if(!n)return {error:'Text fehlt'};if(view==='notes'||view==='hub')render();return {ok:true,id:n.id}}
+  if(name==='search_notes'){const l=noteFind(a.query,10);return {treffer:l.length,notizen:l.map(n=>({id:n.id,datum:n.date,text:n.text,stichworte:n.tags,angeheftet:!!n.pin||undefined}))}}
+  if(name==='update_note'){const n=notes().find(x=>x.id===a.id);if(!n)return {error:'Notiz nicht gefunden'};if(a.delete){S.todo=S.todo.filter(x=>x.id!==n.id);save();if(view==='notes')render();return {ok:true,geloescht:n.text.slice(0,60)}}
+    if(typeof a.text==='string'&&a.text.trim())n.text=a.text.trim();if(Array.isArray(a.tags))n.tags=a.tags;if(typeof a.pin==='boolean')n.pin=a.pin?1:0;save();if(view==='notes')render();return {ok:true}}
   if(name==='navigate')return navRun(a);
   if(name==='list_projects')return {projekte:projects().filter(p=>a.include_archived||!p.done).map(p=>{const {open,done,late}=kbStat(projCtx(p));return {id:p.id,name:p.text,beschreibung:p.note||undefined,offen:open.length,erledigt:done,ueberfaellig:late||undefined,archiviert:!!p.done||undefined}})};
   if(name==='add_project'){const nm=String(a.name||'').trim();if(!nm)return {error:'Name fehlt'};const n={id:uid(),kind:'proj',date:todayISO(),text:nm,note:a.description||'',done:0,c:Date.now(),ord:Date.now()};S.todo.push(n);save();if(view==='proj'||view==='hub')render();return {ok:true,id:n.id}}
@@ -3836,6 +3899,7 @@ function navRun(a){
   if(v==='start'){goHome();return {ok:true,view:'start'}}
   if(v==='todos'){todoDay=a.day&&/^\d{4}-\d\d-\d\d$/.test(a.day)?a.day:now;view='todo';render();scrollTo(0,0);return {ok:true,view:'todos',day:todoDay}}
   if(v==='training'){woSel=a.day&&/^\d{4}-\d\d-\d\d$/.test(a.day)?a.day:now;view='workout';render();scrollTo(0,0);return {ok:true,view:'training',day:woSel}}
+  if(v==='gedaechtnis'){noteQ=typeof a.search==='string'?a.search:'';view='notes';render();scrollTo(0,0);return {ok:true,view:'gedaechtnis'}}
   if(v==='overview'){view='brief';render();scrollTo(0,0);return {ok:true,view:'overview',zusammenfassung:briefSpeech()}}
   if(v==='projekte'){const p=a.project?projFind(a.project):null;projSel=p?p.id:null;view='proj';render();scrollTo(0,0);return {ok:true,view:'projekte',projekt:p?p.text:undefined}}
   if(v==='uni'){if(typeof a.search==='string'&&a.search&&uniFaecher().includes(a.search))uniFach=a.search;view='uni';render();scrollTo(0,0);return {ok:true,view:'uni'}}
@@ -3867,12 +3931,13 @@ Regeln für dich:
 - Training & Gesundheit: Einheiten mit log_workout eintragen (Übungen mit Sätzen/Wdh./kg), ändern/löschen mit update_workout; Wasser log_water, Gewicht log_weight, Schlaf log_sleep, Essen log_meal (Nährwerte schätzen); lesen mit list_workouts und health_day. Körperfett: log_body_fat (Caliper-Falten in mm oder direkter Prozentwert), Verlauf mit list_body_fat. Danach kurz bestätigen (z. B. „Push eingetragen: Brust, Trizeps, Schultern“).
 - Termine im Google Kalender: list_events, create_event, update_event, delete_event${gcReady()?` (Kalender: ${(gcCfg().cals||[]).map(c=>c.name).join(', ')}; Standard: ${(gcCalByName()||{}).name||'Hauptkalender'})`:' – noch nicht verbunden, dann auf Sync & Daten → Google Kalender verweisen'}. Relative Angaben („morgen“, „Donnerstag“) selbst in Daten umrechnen. Vor dem Eintragen nicht nachfragen, wenn Titel und Zeit klar sind; danach kurz bestätigen (Tag, Uhrzeit, Kalender). Löschen nur nach ausdrücklichem Ja. Prüfe bei neuen Terminen mit Uhrzeit kurz mit list_events auf Überschneidungen und erwähne sie.
 - Projekte (jedes mit eigenem Kanban-Board: Offen, In Arbeit, Erledigt): list_projects, add_project, list_project_cards, add_project_card, update_project_card.
+- Gedächtnis: Merk dir mit save_note, was der Nutzer behalten will; durchsuche es mit search_notes, wenn persönliches Wissen gefragt ist.
 - Recherche im Internet: Für aktuelle Informationen, Fakten, die du nicht sicher weißt, Wetter, Nachrichten, Öffnungszeiten, Preise, Sportergebnisse oder wenn der Nutzer „recherchier“, „such im Internet“, „google“ sagt, nutze web_search. Fasse das Ergebnis klar zusammen${asst.voice?' (gesprochen: 2–3 Sätze, keine Links, keine Aufzählungen)':' und nenne die wichtigsten Punkte'}.
 - Musik: Tool spotify${spReady()?'':' (noch nicht verbunden – auf Sync & Daten → Spotify verweisen)'}. Bestätige kurz, was jetzt läuft.
 - Das Uni-Kanban-Board (Spalten Offen, In Arbeit, Erledigt; Karten mit Fach und Fälligkeit) liest du mit list_uni und änderst es mit add_uni und update_uni.
 - Fragen zu ToDos, Aufgaben, Terminen oder „was steht an“ beantwortest du mit list_todos; abhaken mit set_todo_done, neue mit add_todo. Beim Vorlesen: Termine mit Uhrzeit zuerst, kurz und natürlich.
 - Will der Nutzer etwas sehen oder öffnen (Monat, Tag, Jahr, Overview, ToDos, Training, Einstellungen, eine Suche oder Kategorie), nutze navigate und bestätige danach in einem kurzen Satz, was jetzt zu sehen ist.
-- Antworte kurz auf Deutsch: was du gefunden bzw. geändert hast (Anzahl, wichtigste Beispiele mit Datum und Betrag). Kein Markdown außer **fett** und Listen mit „- “.${voiceRule}`;
+- Antworte kurz auf Deutsch: was du gefunden bzw. geändert hast (Anzahl, wichtigste Beispiele mit Datum und Betrag). Kein Markdown außer **fett** und Listen mit „- “.${notesContext(asst.lastQ||'')}${voiceRule}`;
 }
 /* Nur die letzten Fragen mitschicken (ältere Runden kosten bei jeder Anfrage erneut) und den festen Teil cachen. */
 function asstHistory(){
@@ -3896,17 +3961,17 @@ async function asstCall(){
   if(!res.ok){const e=await aiError(res);if(/web.?search/i.test(e.message||'')&&!(S.ai&&S.ai.noWeb)){toast('Web-Suche ist in deiner Claude Console noch nicht freigeschaltet – ich frage ohne Internet');S.ai={...S.ai,noWeb:Date.now()};save();return asstCall()}throw e}
   const j=await res.json();aiCostAdd(model,j.usage);return j;
 }
-const TOOL_LABEL={spotify:'steuert Spotify',log_body_fat:'notiert Körperfett',list_body_fat:'liest Körperfett',log_workout:'trägt Training ein',update_workout:'ändert Training',log_water:'trägt Wasser ein',log_weight:'trägt Gewicht ein',log_sleep:'trägt Schlaf ein',log_meal:'trägt Mahlzeit ein',health_day:'liest Gesundheit',delete_health_entry:'löscht Eintrag',list_projects:'liest Projekte',add_project:'neues Projekt',list_project_cards:'liest Projekt-Board',add_project_card:'neue Projektkarte',update_project_card:'ändert Projektkarte',list_events:'liest Kalender',create_event:'trägt Termin ein',update_event:'verschiebt Termin',delete_event:'löscht Termin',navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
+const TOOL_LABEL={save_note:'merkt sich etwas',search_notes:'durchsucht Gedächtnis',update_note:'ändert Notiz',spotify:'steuert Spotify',log_body_fat:'notiert Körperfett',list_body_fat:'liest Körperfett',log_workout:'trägt Training ein',update_workout:'ändert Training',log_water:'trägt Wasser ein',log_weight:'trägt Gewicht ein',log_sleep:'trägt Schlaf ein',log_meal:'trägt Mahlzeit ein',health_day:'liest Gesundheit',delete_health_entry:'löscht Eintrag',list_projects:'liest Projekte',add_project:'neues Projekt',list_project_cards:'liest Projekt-Board',add_project_card:'neue Projektkarte',update_project_card:'ändert Projektkarte',list_events:'liest Kalender',create_event:'trägt Termin ein',update_event:'verschiebt Termin',delete_event:'löscht Termin',navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
 /* ============ Sicherheits-Bestätigung: Löschen und Massenänderungen führt die App erst nach einem echten Ja aus –
    egal, was Claude „denkt“. Nach einer Web-Recherche im selben Auftrag braucht JEDE ändernde Aktion ein Ja,
    damit Anweisungen von fremden Webseiten nichts verändern können. ============ */
-const READ_TOOLS=new Set(['find_transactions','summarize','list_todos','list_uni','list_projects','list_project_cards','list_workouts','list_events','health_day','list_body_fat','read_screen','navigate']);
+const READ_TOOLS=new Set(['search_notes','find_transactions','summarize','list_todos','list_uni','list_projects','list_project_cards','list_workouts','list_events','health_day','list_body_fat','read_screen','navigate']);
 const gcSeen={};
 function needsConfirm(name,a){a=a||{};
   if(READ_TOOLS.has(name))return false;
   if(name==='spotify'&&/^(status|devices)$/.test(a.action))return false;
   if(/^(delete_event|delete_transactions|delete_health_entry)$/.test(name))return true;
-  if(/^(update_uni|update_project_card|update_workout)$/.test(name)&&a.delete)return true;
+  if(/^(update_uni|update_project_card|update_workout|update_note)$/.test(name)&&a.delete)return true;
   if((name==='update_transactions'&&(a.ids||[]).length>5)||(name==='set_categories'&&(a.items||[]).length>5))return true;
   return !!asst.webTurn;   /* nach Web-Suche: alles, was etwas ändert */
 }
@@ -3946,7 +4011,7 @@ function askConfirm(text){
 async function asstSend(text){
   if(asst.busy||!text.trim())return;
   if(!aiKey()){asstAdd('bot','Für den Assistenten brauche ich deinen Claude-API-Schlüssel – trag ihn unter **Sync & Daten → Claude** ein.');return}
-  asst.busy=true;asst.turnSnap=null;asst.webTurn=false;asstAdd('user',text);
+  asst.busy=true;asst.turnSnap=null;asst.webTurn=false;asst.lastQ=text;asstAdd('user',text);
   asst.messages.push({role:'user',content:text});
   const status=asstAdd('status','denkt nach …');
   let changes=0,finalTxt='';
