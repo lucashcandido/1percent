@@ -1,7 +1,9 @@
-/* Cortana ↔ Google Kalender (Google Apps Script, läuft unter deinem Google-Konto).
+/* Cortana ↔ Google Kalender & Gmail (Google Apps Script, läuft unter deinem Google-Konto).
    Einrichten: script.google.com → Neues Projekt → diesen Code einfügen → Speichern →
    Bereitstellen → Neue Bereitstellung → Typ „Web-App“ → Ausführen als „Ich“, Zugriff „Jeder“ → Bereitstellen →
    Zugriff autorisieren → die Web-App-URL in Cortana eintragen.
+   Aktualisieren (z. B. für Gmail): Code ersetzen → Speichern → oben die Funktion „setup“ wählen → Ausführen → Zugriff erlauben →
+   Bereitstellen → Bereitstellungen verwalten → Stift → Version „Neue Version“ → Bereitstellen (die URL bleibt gleich).
    Nur Anfragen mit dem richtigen Schlüssel werden ausgeführt. */
 const KEY = '%KEY%';
 
@@ -15,6 +17,8 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
 }
 function doGet() { return ContentService.createTextOutput('Cortana-Kalender läuft.'); }
+function setup() { CalendarApp.getDefaultCalendar(); GmailApp.getInboxUnreadCount(); } // einmal ausführen, um Kalender und Gmail zu erlauben
+const VERSION = 2;
 
 function cal_(id) {
   const c = id ? CalendarApp.getCalendarById(id) : CalendarApp.getDefaultCalendar();
@@ -35,7 +39,10 @@ function handle_(q) {
   const tz = q.tz || Session.getScriptTimeZone();
   const def = CalendarApp.getDefaultCalendar().getId();
   switch (q.action) {
-    case 'ping': return { ok: true, tz: tz, konto: def };
+    case 'ping': {
+      let gmail = false; try { GmailApp.getInboxUnreadCount(); gmail = true; } catch (e) {}
+      return { ok: true, tz: tz, konto: def, v: VERSION, gmail: gmail };
+    }
     case 'calendars':
       return { calendars: CalendarApp.getAllCalendars().map(c => ({ id: c.getId(), name: c.getName(), own: c.isOwnedByMe(), primary: c.getId() === def })) };
     case 'list': {
@@ -74,6 +81,47 @@ function handle_(q) {
       if (!e) throw new Error('Termin nicht gefunden');
       const info = ev_(e, c, tz); e.deleteEvent();
       return { ok: true, deleted: info };
+    }
+    /* ---------- Gmail ---------- */
+    case 'mail_count': return { unread: GmailApp.getInboxUnreadCount() };
+    case 'mail_list': {
+      const th = GmailApp.search(q.query || 'in:inbox', 0, Math.min(+q.max || 10, 25));
+      return { mails: th.map(t => {
+        const m = t.getMessages(), l = m[m.length - 1];
+        return { id: t.getId(), from: l.getFrom(), subject: t.getFirstMessageSubject(), date: fmt_(l.getDate(), tz),
+          unread: t.isUnread(), count: m.length, snippet: l.getPlainBody().replace(/\s+/g, ' ').slice(0, 220) };
+      }) };
+    }
+    case 'mail_read': {
+      const t = GmailApp.getThreadById(q.id);
+      if (!t) throw new Error('E-Mail nicht gefunden');
+      const m = t.getMessages();
+      return { id: t.getId(), subject: t.getFirstMessageSubject(), messages: m.slice(-4).map(x => ({
+        from: x.getFrom(), to: x.getTo(), date: fmt_(x.getDate(), tz),
+        body: x.getPlainBody().replace(/\n{3,}/g, '\n\n').slice(0, 5000),
+        attachments: x.getAttachments().map(a => a.getName()).slice(0, 10) })) };
+    }
+    case 'mail_draft': {
+      let d;
+      if (q.reply_to) { const t = GmailApp.getThreadById(q.reply_to); if (!t) throw new Error('E-Mail nicht gefunden'); d = t.createDraftReply(q.body || ''); }
+      else d = GmailApp.createDraft(q.to, q.subject || '', q.body || '');
+      const m = d.getMessage();
+      return { ok: true, draft: { id: d.getId(), to: m.getTo(), subject: m.getSubject() } };
+    }
+    case 'mail_send': {
+      if (q.draft_id) { const d = GmailApp.getDraft(q.draft_id); if (!d) throw new Error('Entwurf nicht gefunden'); const m = d.send(); return { ok: true, sent: { to: m.getTo(), subject: m.getSubject() } }; }
+      if (q.reply_to) { const t = GmailApp.getThreadById(q.reply_to); if (!t) throw new Error('E-Mail nicht gefunden'); t.reply(q.body || ''); return { ok: true, sent: { reply: t.getFirstMessageSubject() } }; }
+      if (!q.to) throw new Error('Empfänger fehlt');
+      GmailApp.sendEmail(q.to, q.subject || '', q.body || '');
+      return { ok: true, sent: { to: q.to, subject: q.subject } };
+    }
+    case 'mail_mark': {
+      const t = GmailApp.getThreadById(q.id);
+      if (!t) throw new Error('E-Mail nicht gefunden');
+      if (q.read === true) t.markRead(); if (q.read === false) t.markUnread();
+      if (q.archive) t.moveToArchive();
+      if (q.star === true) t.getMessages().slice(-1)[0].star(); if (q.star === false) t.getMessages().slice(-1)[0].unstar();
+      return { ok: true };
     }
   }
   throw new Error('Unbekannte Aktion');
