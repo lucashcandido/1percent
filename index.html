@@ -687,6 +687,18 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
   body.hub .hubvoice{left:14px;right:14px;max-width:none;bottom:auto;top:150px}
 }
 @media(max-width:859px) and (max-height:740px){.hm-item{padding:6px 14px}.hm-label{font-size:15px}}
+/* ===== Overview (Tageszusammenfassung) ===== */
+.bgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-top:14px}
+.bcard{cursor:pointer;transition:border-color .15s}.bcard:hover{border-color:rgba(120,170,255,.5)!important}
+.bhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.bhead h3{margin:0;font:700 13px var(--disp,var(--serif));letter-spacing:.16em;text-transform:uppercase;color:#a9c4ef}
+.bmore{color:#6f86b3;font-size:20px}
+.blist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.blist li{display:flex;align-items:center;gap:10px;min-width:0}.blist li>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.blist li small{color:#7f97c4;font-weight:600;white-space:nowrap;max-width:38%;overflow:hidden;text-overflow:ellipsis}.blist .ufach{flex:0 0 auto;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.blist .udue{flex:0 0 auto}.blist li.past{opacity:.45}
+.btime{min-width:62px;font:700 14px var(--disp,var(--serif));color:#9fd0ff;letter-spacing:.04em}
+.bchk{width:22px!important;height:22px!important;min-width:22px;padding:0!important;border-radius:50%!important;border:2px solid #6f8fd0!important;background:transparent!important}
+.bchk.on{background:#5fe0c0!important;border-color:#5fe0c0!important}
+.bkpis{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:8px}.bkpis div{display:flex;flex-direction:column}.bkpis small{color:#7f97c4;font-weight:600}.bkpis b{font-size:20px}
 </style>
 
 </head>
@@ -709,7 +721,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-13.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-13.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1530,6 +1542,7 @@ function hubSpeech(){
 function screenSpeech(){
   if($('#modalBg')){const h=$('#modalBg h3');return (h?h.textContent+'. ':'')+'Ein Fenster ist geöffnet. Sag „schließen“, um zurückzugehen.'}
   if(view==='todo')return todoSpeech(todoDay);
+  if(view==='brief')return briefSpeech();
   if(view==='uni')return uniSpeech();
   if(view==='proj')return projSpeech();
   if(view==='workout')return woSpeech();
@@ -1564,6 +1577,8 @@ function voiceCommand(raw,conversational){
   if(conversational&&aiKey()&&/(recherchier|im internet|online nach|google|such(e)? (mir )?(im netz|online|im web)|nachrichten|news|wetter|wie spät ist es in|wer ist|wer war|was ist ein|wann ist|wann hat|wo ist|öffnungszeiten|wie viel kostet)/.test(t))return null;
   /* Termine eintragen/verschieben/absagen versteht Claude */
   if(conversational&&aiKey()&&!/wasser|\bkg\b|kilo|gewicht|training|gegessen|geschlafen/.test(t)&&/(\btrag\b.*\bein\b|eintragen|\btermin\b.*\b(an|erstell|mach|leg|eintrag|verschieb|lösch|absag)|\bverschieb|\bsag\b.*\bab\b|absagen|\bplan\b.*\bein\b|\bblock\b.*\b(kalender|zeit)|in (den|meinen) kalender|wann (habe|hab) ich (zeit|frei)|bin ich .* frei)/.test(t))return null;
+  /* Tages-Overview */
+  if(/^(tagesübersicht|tages-overview|briefing|morgenbriefing|tagesbriefing|guten morgen|mein tag|fass( mir)? (meinen|den) tag zusammen|was steht heute alles an|überblick über (heute|den tag))$/.test(t)||(/^(overview|übersicht)( öffnen| zeigen| anzeigen)?$/.test(t)&&!(view==='month'||view==='day'||view==='year'))){go('brief');return conversational?briefSpeech():say('Overview')}
   /* Bildschirm vorlesen */
   if(/^(lies|lese|lies mir)( (das|es|alles|den bildschirm|die seite))?( (mal|bitte))? ?(vor)?$|^vorlesen$|^was (sehe ich|steht (hier|da)|ist hier|siehst du)|^(fass|fasse)( (das|es|alles))? zusammen$|^zusammenfassung$|^überblick$|^wie (sieht es|siehts) aus$/.test(t))return screenSpeech();
   if(/^(was|wann) (habe|hab) ich (heute |gestern |zuletzt |diese woche )?trainiert|^(mein |das )?(letztes |heutiges )?training vorlesen|^welche muskeln/.test(t)){woSel=/gestern/.test(t)?shiftDay(now,-1):now;
@@ -1669,6 +1684,7 @@ function hubNodes(){
   const ago=lw?Math.floor((Date.parse(t)-Date.parse(lw.ts.slice(0,10)))/864e5):null;
   const go=v=>()=>{if(v==='todo')todoDay=t;if(v==='workout')woSel=t;view=v;render();scrollTo(0,0)};
   return [
+    {label:'Overview',sub:'Dein Tag auf einen Blick',go:go('brief')},
     {label:'Finanzen',sub:'Saldo '+fmt(sm.net),go:go(period)},
     {label:'ToDos',sub:open?`${open} offen heute`+(late?` · ${late} älter`:''):(late?`${late} offen von früher`:'Heute alles erledigt'),go:go('todo')},
     {label:'Training',sub:ago===null?'Noch kein Training':ago===0?'Heute trainiert':ago===1?'Zuletzt gestern':`Zuletzt vor ${ago} Tagen`,go:go('workout')},
@@ -1677,6 +1693,61 @@ function hubNodes(){
     {label:'Assistent',sub:'Fragen & eintragen',go:()=>{asstOpen()}},
     {label:'Einstellungen',sub:'',go:go('settings')}
   ];
+}
+/* ============ Overview: die wichtigsten Dinge des Tages auf einen Blick (Termine, ToDos, Uni, Projekte, Geld, Training) ============ */
+function briefData(){
+  const t=todayISO(),now=nowLocal().slice(11,16),m=t.slice(0,7),in7=shiftDay(t,7);
+  const todos=(S.todo||[]).filter(x=>!x.kind);
+  const events=todos.filter(x=>x.src==='gcal'&&x.date===t).sort((a,b)=>String(a.time||'').localeCompare(String(b.time||'')));
+  const open=todoList(t).filter(x=>x.src!=='gcal'),done=todos.filter(x=>x.date===t&&x.done&&x.src!=='gcal').length;
+  const late=todos.filter(x=>x.src!=='gcal'&&!x.done&&x.date<t).sort((a,b)=>a.date.localeCompare(b.date));
+  const uni=uniCards().filter(x=>x.col!=='fertig'&&x.due&&x.due<=in7).sort(uniSort);
+  const pcards=projects().filter(p=>!p.done).flatMap(p=>kbCards(projCtx(p)).filter(x=>x.col!=='fertig'&&x.due&&x.due<=in7).map(x=>({...x,proj:p.text}))).sort(uniSort);
+  const mt=S.tx.filter(x=>x.date.startsWith(m)),sm=sums(mt),today=S.tx.filter(x=>x.date===t&&x.amount<0&&!isXfer(x)),spent=today.reduce((a,x)=>a+x.amount,0),pend=S.tx.filter(x=>x.pend).length;
+  const fixOpen=(S.fixed||[]).filter(f=>fixActive(f,m)&&!fixState(f,m).done);
+  const lw=S.wo.filter(w=>isWorkout(w)&&w.ts).sort((a,b)=>b.ts.localeCompare(a.ts))[0],ago=lw?Math.round((Date.parse(t)-Date.parse(lw.ts.slice(0,10)))/864e5):null;
+  const st=muscleState(),rec=MKEYS.filter(k=>st[k]&&st[k].lvl),fresh=MKEYS.filter(k=>!(st[k]&&st[k].lvl));
+  const water=dayOf('water',t).reduce((a,w)=>a+(w.m.ml||0),0),kcal=Math.round(dayOf('meal',t).reduce((a,w)=>a+(w.m.kcal||0),0));
+  return {t,now,events,open,done,late,uni,pcards,sm,spent,today,pend,fixOpen,lw,ago,rec,fresh,water,kcal};
+}
+function briefView(){
+  const b=briefData(),h=new Date().getHours(),greet=h<5?'Gute Nacht':h<11?'Guten Morgen':h<18?'Guten Tag':'Guten Abend';
+  const dueTxt=d=>d<b.t?`<span class="udue late">überfällig</span>`:uniDue(d);
+  const card=(id,title,go,body)=>`<section class="card bcard" data-bgo="${go}"><div class="bhead"><h3>${title}</h3><span class="bmore">›</span></div>${body}</section>`;
+  const evs=b.events.length?`<ul class="blist">${b.events.map(e=>`<li class="${e.time&&e.time<b.now?'past':''}"><b class="btime">${e.time||'ganztags'}</b><span>${esc(e.text)}</span>${e.cal?`<small>${esc(e.cal)}</small>`:''}</li>`).join('')}</ul>`:'<p class="muted">Keine Termine heute.</p>';
+  const tds=(b.open.length||b.late.length)?`<ul class="blist chk">${[...b.late.slice(0,3).map(x=>({x,late:1})),...b.open.slice(0,7).map(x=>({x}))].map(({x,late})=>`<li><button type="button" class="bchk" data-bt="${x.id}" aria-label="Erledigt: ${esc(x.text)}"></button><span>${esc(x.text)}</span>${late?`<small class="neg">${dateDE(x.date)}</small>`:x.time?`<small>${x.time}</small>`:''}</li>`).join('')}</ul>`
+    +(b.open.length>7?`<p class="muted">… und ${b.open.length-7} weitere</p>`:''):`<p class="muted">${b.done?`Alles erledigt – ${b.done} abgehakt ✓`:'Nichts offen für heute.'}</p>`;
+  const due=[...b.uni.map(x=>({x,tag:x.fach||'Uni'})),...b.pcards.map(x=>({x,tag:x.proj}))].sort((a,c)=>uniSort(a.x,c.x));
+  const dues=due.length?`<ul class="blist">${due.slice(0,6).map(({x,tag})=>`<li><span>${esc(x.text)}</span>${fachChip(tag)}${dueTxt(x.due)}</li>`).join('')}</ul>`:'<p class="muted">Nichts fällig in den nächsten 7 Tagen.</p>';
+  const fin=`<div class="bkpis"><div><small>Saldo ${esc(monthLabel(b.t.slice(0,7)).replace(/ \d{4}$/,''))}</small><b class="${b.sm.net<0?'neg':'pos'}">${fmt(b.sm.net)}</b></div><div><small>Heute ausgegeben</small><b>${fmt(b.spent)}</b></div></div>
+    ${b.today.length?`<ul class="blist">${b.today.slice(0,4).map(x=>`<li><span>${esc(x.desc)}</span><small>${fmt(x.amount)}</small></li>`).join('')}</ul>`:''}
+    ${b.fixOpen.length?`<p class="muted">${b.fixOpen.length} Fixkost${b.fixOpen.length===1?'':'en'} diesen Monat noch offen</p>`:''}${b.pend?`<p class="muted">${b.pend} vorgemerkte Buchung${b.pend===1?'':'en'}</p>`:''}`;
+  const tr=`<div class="bkpis"><div><small>Letztes Training</small><b>${b.lw?esc(b.lw.title||'Training'):'–'}</b><small>${b.ago===null?'':b.ago===0?'heute':b.ago===1?'gestern':`vor ${b.ago} Tagen`}</small></div>
+    <div><small>Wasser heute</small><b>${(b.water/1000).toLocaleString('de-DE',{maximumFractionDigits:2})} l</b></div>${b.kcal?`<div><small>Kalorien</small><b>${b.kcal}</b></div>`:''}</div>
+    <p class="muted">${b.rec.length?'Erholt sich noch: '+b.rec.map(k=>MUSCLES[k]).join(', '):'Alle Muskelgruppen erholt – bereit für jedes Training.'}</p>`;
+  return `<div class="period"><span class="ptitle">Overview</span></div>
+  <p class="muted" style="text-align:center;margin:2px 0 10px">${greet} · ${new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</p>
+  <p style="text-align:center"><button type="button" id="bRead" class="primary" style="width:auto">▶ Vorlesen</button></p>
+  <div class="bgrid">${card('ev','Termine heute','todo',evs)}${card('td','ToDos','todo',tds)}${card('due','Bald fällig · Uni & Projekte','uni',dues)}${card('fin','Finanzen','fin',fin)}${card('tr','Training & Körper','workout',tr)}</div>`;
+}
+function bindBrief(){
+  document.querySelectorAll('[data-bgo]').forEach(c=>c.onclick=e=>{if(e.target.closest('button'))return;const g=c.dataset.bgo;
+    if(g==='todo'){todoDay=todayISO();view='todo'}else if(g==='fin'){view=period==='year'?'month':period;curMonth=todayISO().slice(0,7)}else if(g==='workout'){woSel=todayISO();view='workout'}
+    else if(g==='uni'){const b=briefData();view=b.uni.length||!b.pcards.length?'uni':'proj';projSel=null}render();scrollTo(0,0)});
+  document.querySelectorAll('[data-bt]').forEach(b=>b.onclick=()=>{const x=(S.todo||[]).find(v=>v.id===b.dataset.bt);if(!x)return;x.done=Date.now();save();b.classList.add('on');setTimeout(render,350)});
+  const r=$('#bRead');if(r)r.onclick=()=>{unlockAudio();speak(briefSpeech())};
+}
+function briefSpeech(){
+  const b=briefData(),h=new Date().getHours(),greet=h<5?'Gute Nacht':h<11?'Guten Morgen':h<18?'Guten Tag':'Guten Abend',out=[greet+'.'];
+  const ev=b.events.filter(e=>!e.time||e.time>=b.now);
+  out.push(ev.length?`Heute ${ev.length===1?'steht noch ein Termin an':'stehen noch '+ev.length+' Termine an'}: ${sayList(ev.slice(0,4).map(e=>(e.time?`um ${e.time} `:'')+e.text))}.`:'Heute stehen keine Termine mehr an.');
+  out.push(b.open.length?`Offen ${b.open.length===1?'ist eine Aufgabe':'sind '+b.open.length+' Aufgaben'}${b.open.length<=3?': '+sayList(b.open.map(x=>x.text)):''}.`:'Für heute ist nichts mehr offen.');
+  if(b.late.length)out.push(`Von früheren Tagen ${b.late.length===1?'ist noch eine Aufgabe':'sind noch '+b.late.length+' Aufgaben'} offen.`);
+  const due=[...b.uni,...b.pcards].sort(uniSort);
+  if(due.length){const l=due.filter(x=>x.due<b.t).length;out.push(`Bald fällig: ${sayList(due.slice(0,3).map(x=>x.text+(x.due<b.t?', überfällig':x.due===b.t?', heute':x.due===shiftDay(b.t,1)?', morgen':'')))}.`+(l>1?` Insgesamt ${l} überfällig.`:''))}
+  out.push(`Diesen Monat bist du mit ${euro(b.sm.net)} im ${b.sm.net>=0?'Plus':'Minus'}${b.spent?`, heute hast du ${euro(b.spent)} ausgegeben`:''}.`);
+  out.push(b.lw?`Dein letztes Training war ${b.lw.title||'ein Training'} ${b.ago===0?'heute':b.ago===1?'gestern':'vor '+b.ago+' Tagen'}.`+(b.rec.length?` ${sayList(b.rec.slice(0,3).map(k=>MUSCLES[k]))} ${b.rec.length===1?'erholt':'erholen'} sich noch.`:' Alles ist erholt.'):'Du hast noch kein Training eingetragen.');
+  return out.join(' ');
 }
 let hubSel=0;
 function hubNext(){const t=todayISO(),now=nowLocal().slice(11,16);
@@ -1722,6 +1793,7 @@ function render(){
   if(view==='hub'){app.innerHTML=hubView();bindHub();document.body.classList.remove('wo','td');['#btnWorkout','#btnTodo','#btnUni','#btnProj','#btnFinance','#btnSettings'].forEach(q=>{const b=$(q);if(b)b.classList.remove('active')});updateSyncStatus();return}
   try{Orb.hub(null)}catch(e){}
   {const gu=$('#btnUni');if(gu)gu.classList.toggle('active',view==='uni');const gp=$('#btnProj');if(gp)gp.classList.toggle('active',view==='proj')}document.body.classList.toggle('uni',view==='uni'||view==='proj');
+  if(view==='brief'){app.innerHTML=banner+briefView();bindView();bindBrief();document.body.classList.remove('wo','td');updateSyncStatus();['#btnWorkout','#btnTodo','#btnUni','#btnProj','#btnFinance'].forEach(q=>{const x=$(q);if(x)x.classList.remove('active')});const bs6=$('#bannerSync');if(bs6)bs6.onclick=openData;return}
   if(view==='proj'){app.innerHTML=banner+projView();bindView();bindProj();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs5=$('#bannerSync');if(bs5)bs5.onclick=openData;return}
   if(view==='uni'){app.innerHTML=banner+uniView();bindView();bindUni();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs4=$('#bannerSync');if(bs4)bs4.onclick=openData;return}
   if(view==='todo'){app.innerHTML=banner+todoView();bindView();bindTodo();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs3=$('#bannerSync');if(bs3)bs3.onclick=openData;return}
@@ -3623,7 +3695,7 @@ const ASST_TOOLS=[
  {name:'spotify',description:'Steuert Spotify auf den Geräten des Nutzers (Spotify Connect). Aktionen: play (query = Lied, Künstler, Album oder Playlist; eigene Playlists werden zuerst gesucht; type optional), resume, pause, next, previous, volume (delta in Prozentpunkten oder volume absolut), shuffle (on), status, devices, transfer (device).',
   input_schema:{type:'object',required:['action'],properties:{action:{type:'string',enum:['play','resume','pause','next','previous','volume','shuffle','status','devices','transfer']},query:{type:'string'},type:{type:'string',enum:['track','artist','album','playlist']},delta:{type:'integer'},volume:{type:'integer'},on:{type:'boolean'},device:{type:'string',description:'Gerätename oder Mac/iPhone'}}}},
  {name:'navigate',description:'Öffnet eine Ansicht der App auf dem Bildschirm des Nutzers. Nutze es immer, wenn er etwas sehen, öffnen, anzeigen oder hingehen möchte. Kombinierbar mit Suche, Kategorie- und Konto-Filter und der Overview (Diagramme).',
-  input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','finanzen_monat','finanzen_tag','finanzen_jahr','todos','uni','projekte','training','einstellungen','sync_daten']},
+  input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','overview','finanzen_monat','finanzen_tag','finanzen_jahr','todos','uni','projekte','training','einstellungen','sync_daten']},
    month:{type:'string',description:'YYYY-MM'},day:{type:'string',description:'YYYY-MM-DD'},year:{type:'integer'},search:{type:'string',description:'Suchtext für die Buchungsliste; leer = Suche zurücksetzen'},
    project:{type:'string',description:'bei view=projekte: Name des Projekts, dessen Board geöffnet wird'},category:{type:'string',description:'Kategorie-Filter; leer = alle'},account:{type:'string',description:'Konto-Filter; leer = alle Konten'},overview:{type:'boolean',description:'Overview mit Diagrammen öffnen'}}}},
  {name:'add_rule',description:'Legt eine Stichwort-Regel für künftige Importe an (Beschreibung enthält Stichwort → Kategorie).',
@@ -3764,6 +3836,7 @@ function navRun(a){
   if(v==='start'){goHome();return {ok:true,view:'start'}}
   if(v==='todos'){todoDay=a.day&&/^\d{4}-\d\d-\d\d$/.test(a.day)?a.day:now;view='todo';render();scrollTo(0,0);return {ok:true,view:'todos',day:todoDay}}
   if(v==='training'){woSel=a.day&&/^\d{4}-\d\d-\d\d$/.test(a.day)?a.day:now;view='workout';render();scrollTo(0,0);return {ok:true,view:'training',day:woSel}}
+  if(v==='overview'){view='brief';render();scrollTo(0,0);return {ok:true,view:'overview',zusammenfassung:briefSpeech()}}
   if(v==='projekte'){const p=a.project?projFind(a.project):null;projSel=p?p.id:null;view='proj';render();scrollTo(0,0);return {ok:true,view:'projekte',projekt:p?p.text:undefined}}
   if(v==='uni'){if(typeof a.search==='string'&&a.search&&uniFaecher().includes(a.search))uniFach=a.search;view='uni';render();scrollTo(0,0);return {ok:true,view:'uni'}}
   if(v==='einstellungen'){view='settings';render();scrollTo(0,0);return {ok:true}}
@@ -3779,7 +3852,7 @@ function navRun(a){
 function asstSystem(){
   const dates=S.tx.map(t=>t.date).sort();
   const voiceRule=asst.voice?'\n\nWICHTIG – Sprachgespräch: Deine Antwort wird vorgelesen. Antworte natürlich gesprochen in 1–3 kurzen Sätzen, ohne Markdown, Listen, Tabellen, Emojis oder Links.':'';
-  return `Du bist Cortana, der persönliche Assistent des Nutzers (Finanzen, ToDos und Termine; Deutsch, Euro). Du verwaltest seine Buchungen und ToDos mit den Werkzeugen. Heute ist ${new Date(todayISO()+'T12:00').toLocaleDateString('de-DE',{weekday:'long'})}, ${todayISO()}; in der App ist gerade ${view==='hub'?'die Startseite':view==='uni'?'das Uni-Board':view==='proj'?(projSel&&projects().find(x=>x.id===projSel)?'das Board des Projekts '+projects().find(x=>x.id===projSel).text:'die Projektübersicht'):view==='todo'?'die ToDo-Ansicht ('+todoDay+')':view==='workout'?'das Training ('+woSel+')':view==='settings'?'die Einstellungen':view==='year'?'das Jahr '+curYear:view==='day'?'der Tag '+curDay:'der Monat '+curMonth} geöffnet${filter.acc!=='*'?` (Konto-Filter: ${filter.acc||NO_ACC})`:''}.
+  return `Du bist Cortana, der persönliche Assistent des Nutzers (Finanzen, ToDos und Termine; Deutsch, Euro). Du verwaltest seine Buchungen und ToDos mit den Werkzeugen. Heute ist ${new Date(todayISO()+'T12:00').toLocaleDateString('de-DE',{weekday:'long'})}, ${todayISO()}; in der App ist gerade ${view==='hub'?'die Startseite':view==='brief'?'die Tages-Overview':view==='uni'?'das Uni-Board':view==='proj'?(projSel&&projects().find(x=>x.id===projSel)?'das Board des Projekts '+projects().find(x=>x.id===projSel).text:'die Projektübersicht'):view==='todo'?'die ToDo-Ansicht ('+todoDay+')':view==='workout'?'das Training ('+woSel+')':view==='settings'?'die Einstellungen':view==='year'?'das Jahr '+curYear:view==='day'?'der Tag '+curDay:'der Monat '+curMonth} geöffnet${filter.acc!=='*'?` (Konto-Filter: ${filter.acc||NO_ACC})`:''}.
 Es gibt ${S.tx.length} Buchungen${dates.length?` von ${dates[0]} bis ${dates[dates.length-1]}`:''}.
 Ausgaben-Kategorien: ${S.cats.filter(c=>catType(c)===EXP).map(c=>c.name).join(', ')}.
 Einnahmen-Kategorien: ${S.cats.filter(c=>catType(c)===INC).map(c=>c.name).join(', ')}.
