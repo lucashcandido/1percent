@@ -55,6 +55,15 @@ Ein Google-Apps-Script unter deinem Konto (`tools/cortana-kalender.gs`, Code ink
 
 Aktualisieren (z. B. für Gmail): neuen Code ins Skript einfügen → Funktion `setup` einmal ausführen und erlauben → *Bereitstellungen verwalten* → Stift → *Neue Version*. Die URL bleibt gleich.
 
+## Outlook (privates Microsoft-Konto)
+
+Cortana liest und beantwortet Outlook-Mails über Microsoft Graph (hat Vorrang vor Gmail). Weil Microsoft reinen Web-Apps nur 24 h gibt, hält eine GitHub Action die Anmeldung als vertraulicher Client (90 Tage, verlängert sich bei Nutzung):
+
+- Einmalige Anmeldung in Cortana → Code landet in `outlook/request.json` → Workflow `Outlook` im Daten-Repo löst ihn mit dem Client-Geheimnis ein (`tools/outlook.py`).
+- `outlook/token.json` enthält den kurzlebigen Zugang (≈1 h) und den Refresh-Token **verschlüsselt** (Schlüssel: Secret `MS_KEY`).
+- Die Erinnerungs-Action im App-Repo erneuert den Zugang alle 15 Min; ist er doch abgelaufen, stößt Cortana den Workflow selbst an.
+- Secrets `MS_SECRET` (Client-Geheimnis, max. 24 Monate gültig) und `MS_KEY` in **beiden** Repos.
+
 ## Sprache & Sicherheit
 
 - **Streaming:** Cortana beginnt zu sprechen, sobald der erste Satz der Antwort da ist (ElevenLabs, Satz für Satz vorab angefragt).

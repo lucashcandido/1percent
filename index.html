@@ -730,7 +730,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-15.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-15.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1168,41 +1168,55 @@ function bindSpotify(){const m=$('#sp_msg');if(!m)return;
   if($('#sp_test'))$('#sp_test').onclick=async()=>{m.textContent='Frage Spotify …';try{const n=await spNow();m.textContent=n.titel?`${n.laeuft?'▶':'⏸'} ${n.titel} – ${n.kuenstler} (${n.geraet})`:'Gerade läuft nichts.'}catch(e){m.textContent='⚠ '+e.message}};
   if($('#sp_del'))$('#sp_del').onclick=()=>{if(!confirm('Spotify trennen?'))return;const a={...(S.ai||{})};delete a.sp;S.ai=a;save();openData()};
 }
-/* ============ Outlook (privates Microsoft-Konto) über Microsoft Graph – Anmeldung per PKCE ohne geheimen Schlüssel.
-   Microsoft lässt Anmeldungen reiner Web-Apps nach 24 h auslaufen; Cortana erneuert sie beim Öffnen still per Weiterleitung,
-   solange du bei Microsoft angemeldet bleibst („Angemeldet bleiben“). ============ */
+/* ============ Outlook (privates Microsoft-Konto) über Microsoft Graph.
+   Die Anmeldung hält eine GitHub Action (vertraulicher Client mit Client-Geheimnis, 90 Tage, verlängert sich bei Nutzung):
+   Cortana meldet dich einmal an und gibt den Anmelde-Code über outlook/request.json an die Action im Daten-Repo.
+   Die Action legt einen kurzlebigen Zugang (≈1 h) in outlook/token.json ab und erneuert ihn alle 15 Min (Erinnerungs-Action);
+   den langlebigen Teil speichert sie nur verschlüsselt. ============ */
 const MS_AUTH='https://login.microsoftonline.com/consumers/oauth2/v2.0',MS_SCOPES='offline_access User.Read Mail.ReadWrite Mail.Send',MS_REDIRECT=SP_REDIRECT;
 const msCfg=()=>(S.ai&&S.ai.ms)||{};
 const setMs=o=>{S.ai={...(S.ai||{}),ms:{...msCfg(),...o}};save()};
-const msReady=()=>!!(msCfg().id&&msCfg().rt);
+let msTok=null;   /* Inhalt von outlook/token.json (nur im Speicher) */
+const msReady=()=>!!(msCfg().id&&msCfg().linked);
 const mailProv=()=>msReady()?'outlook':gcReady()&&gcCfg().gmail?'gmail':null;
-async function msLogin(silent){const id=msCfg().id;if(!id)throw new Error('Bitte zuerst die Anwendungs-ID eintragen');
+async function msLogin(){const id=msCfg().id;if(!id)throw new Error('Bitte zuerst die Anwendungs-ID eintragen');if(!cfg())throw new Error('Dafür muss der Sync eingerichtet sein.');
   const v=b64u(crypto.getRandomValues(new Uint8Array(48))),ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))),st='ms_'+b64u(crypto.getRandomValues(new Uint8Array(12)));
-  try{localStorage.setItem('1percent-ms-pkce',JSON.stringify({v,st,t:Date.now(),silent:!!silent,back:view}))}catch(e){}
-  const q={client_id:id,response_type:'code',redirect_uri:MS_REDIRECT,response_mode:'query',scope:MS_SCOPES,code_challenge:ch,code_challenge_method:'S256',state:st,...(silent?{prompt:'none',...(msCfg().hint?{login_hint:msCfg().hint}:{})}:{prompt:'select_account'})};
+  try{localStorage.setItem('1percent-ms-pkce',JSON.stringify({v,st,t:Date.now()}))}catch(e){}
+  const q={client_id:id,response_type:'code',redirect_uri:MS_REDIRECT,response_mode:'query',scope:MS_SCOPES,code_challenge:ch,code_challenge_method:'S256',state:st,prompt:'select_account'};
   location.href=MS_AUTH+'/authorize?'+Object.entries(q).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&')}
-async function msToken(body){const r=await fetch(MS_AUTH+'/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:Object.entries({client_id:msCfg().id,scope:MS_SCOPES,...body}).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&')});
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error==='invalid_grant'?'Outlook-Anmeldung abgelaufen – in den Einstellungen „Neu anmelden“':(j.error_description||j.error||'Microsoft '+r.status).split('\r\n')[0]),{code:j.error});
-  setMs({at:j.access_token,exp:Date.now()+(j.expires_in||3600)*1000-60000,...(j.refresh_token?{rt:j.refresh_token,rtAt:Date.now()}:{})});return j.access_token}
-async function msAt(){const c=msCfg();if(c.at&&c.exp>Date.now())return c.at;if(!c.rt)throw new Error('Outlook ist nicht verbunden');
-  try{return await msToken({grant_type:'refresh_token',refresh_token:c.rt})}catch(e){if(e.code==='invalid_grant')setMs({rt:'',at:''});throw e}}
-async function msApi(method,path,body,hdr){const at=await msAt();
-  const r=await fetch('https://graph.microsoft.com/v1.0'+path,{method,headers:{Authorization:'Bearer '+at,...(body?{'Content-Type':'application/json'}:{}),...(hdr||{})},body:body?JSON.stringify(body):undefined});
-  if(r.status===202||r.status===204)return {};const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error('Outlook: '+((j.error&&j.error.message)||r.status));return j}
-/* Rückkehr von der Microsoft-Anmeldung */
+const msWait=ms=>new Promise(r=>setTimeout(r,ms));
+/* Auf die Action warten: token.json neuer als t (oder mit Fehler) */
+async function msPoll(t,maxS){for(let i=0;i<maxS/4;i++){await msWait(i?4000:6000);const f=await ghFile('outlook/token.json').catch(()=>null);
+  if(f&&f.json&&f.json.t>=t){msTok=f.json;return f.json}}throw new Error('Die GitHub Action „Outlook“ antwortet nicht – sind die Secrets MS_SECRET und MS_KEY im Daten-Repo gesetzt?')}
+async function msRequest(o){const t=Date.now();await ghWrite('outlook/request.json',{id:'r'+t,t,...o},'Cortana: Outlook-Anfrage');return t}
 async function msReturn(){let q=null;try{q=JSON.parse(sessionStorage.getItem('1percent-ms-q'))}catch(e){}if(!q)return;try{sessionStorage.removeItem('1percent-ms-q')}catch(e){}
   let pk={};try{pk=JSON.parse(localStorage.getItem('1percent-ms-pkce'))||{}}catch(e){}
-  if(pk.back&&pk.back!=='settings'){view=pk.back;render()}
-  if(q.error||!q.code||pk.st!==q.state){if(pk.silent){setMs({silentFail:Date.now()});toast('Outlook: bitte in den Einstellungen kurz neu anmelden')}else toast(q.error?'Outlook-Anmeldung abgebrochen':'Outlook-Anmeldung passt nicht zusammen – bitte nochmal');return}
-  try{await msToken({grant_type:'authorization_code',code:q.code,redirect_uri:MS_REDIRECT,code_verifier:pk.v});localStorage.removeItem('1percent-ms-pkce');
-    if(!pk.silent){const me=await msApi('GET','/me?$select=displayName,userPrincipalName,mail');setMs({user:me.mail||me.userPrincipalName||me.displayName,hint:me.userPrincipalName||me.mail,silentFail:0});view='settings';render();openData();toast('✓ Outlook verbunden')}
-    else setMs({silentFail:0})}
-  catch(e){toast('Outlook: '+e.message)}}
-/* Beim Öffnen: Anmeldung erneuern, bevor die 24 h ablaufen (kurz zu Microsoft und zurück) */
-function msKeepAlive(){const c=msCfg();if(!c.id||!c.rt||appLocked||conv.on)return;
-  const age=Date.now()-(c.rtAt||0);if(age<20*3600e3)return;
-  if(c.silentFail&&Date.now()-c.silentFail<6*3600e3)return;
-  msToken({grant_type:'refresh_token',refresh_token:c.rt}).then(()=>{}).catch(()=>{if(Date.now()-(msCfg().rtAt||0)>23.5*3600e3)msLogin(true)})}
+  if(q.error||!q.code||pk.st!==q.state){toast(q.error?'Outlook-Anmeldung abgebrochen':'Outlook-Anmeldung passt nicht zusammen – bitte nochmal');return}
+  view='settings';render();openData();const m=()=>$('#ms_msg');const say=x=>{const e=m();if(e)e.textContent=x};
+  say('Verbinde über GitHub … (ca. 30–60 Sekunden)');toast('Outlook wird über GitHub verbunden …');
+  try{const t=await msRequest({kind:'code',code:q.code,verifier:pk.v,redirect:MS_REDIRECT});localStorage.removeItem('1percent-ms-pkce');
+    const j=await msPoll(t,120);if(j.err)throw new Error(j.err);
+    setMs({linked:1,user:j.user});openData();toast('✓ Outlook verbunden'+(j.user?' – '+j.user:''))}
+  catch(e){say('⚠ '+e.message);toast('Outlook: '+e.message)}}
+let msBusy=null;
+async function msAt(){
+  if(msTok&&msTok.at&&msTok.exp>Date.now()+60000)return msTok.at;
+  const f=await ghFile('outlook/token.json');msTok=f&&f.json;
+  if(msTok&&msTok.at&&msTok.exp>Date.now()+60000)return msTok.at;
+  if(msTok&&msTok.errCode==='invalid_grant'){setMs({linked:0});throw new Error('Die Outlook-Anmeldung ist abgelaufen – bitte in den Einstellungen neu verbinden.')}
+  if(!msTok||!msTok.rt)throw new Error('Outlook ist noch nicht verbunden.');
+  /* abgelaufen (z. B. GitHub-Zeitplan verspätet): die Action sofort anstoßen */
+  if(!msBusy)msBusy=(async()=>{try{const t=await msRequest({kind:'refresh'});const j=await msPoll(t,90);if(j.err&&!(j.at&&j.exp>Date.now()))throw new Error(j.err);return j.at}finally{msBusy=null}})();
+  return msBusy}
+async function msApi(method,path,body,hdr){const at=await msAt();
+  const r=await fetch('https://graph.microsoft.com/v1.0'+path,{method,headers:{Authorization:'Bearer '+at,...(body?{'Content-Type':'application/json'}:{}),...(hdr||{})},body:body?JSON.stringify(body):undefined});
+  if(r.status===401&&msTok){msTok.exp=0}
+  if(r.status===202||r.status===204)return {};const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error('Outlook: '+((j.error&&j.error.message)||r.status));return j}
+/* Beim Öffnen: Zugang schon mal holen, und falls er bald abläuft, die Action anstoßen – dann ist er da, wenn du fragst */
+function msKeepAlive(){if(!msReady()||!cfg())return;ghFile('outlook/token.json').then(f=>{msTok=f&&f.json;
+  if(msTok&&msTok.err&&msTok.errCode!=='invalid_grant'&&!(msTok.at&&msTok.exp>Date.now()))toast('Outlook: '+msTok.err);
+  if(msTok&&msTok.errCode==='invalid_grant'){setMs({linked:0});toast('Outlook: bitte in den Einstellungen neu verbinden')}
+  else if(msTok&&msTok.rt&&msTok.exp<Date.now()+15*60000)msAt().catch(()=>{})}).catch(()=>{})}
 const mailAddr=a=>String(a||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean).map(x=>({emailAddress:{address:(x.match(/<([^>]+)>/)||[0,x])[1]}}));
 const msFrom=m=>m&&m.from&&m.from.emailAddress?(m.from.emailAddress.name?m.from.emailAddress.name+' <'+m.from.emailAddress.address+'>':m.from.emailAddress.address):'';
 async function olTool(name,a){
@@ -1228,24 +1242,28 @@ async function olTool(name,a){
       if(Object.keys(p).length)await msApi('PATCH',`/me/messages/${id}`,p);if(a.archive)await msApi('POST',`/me/messages/${id}/move`,{destinationId:'archive'});return {ok:true,changed:1}}
   }catch(e){return {error:e.message}}
 }
-function msSection(){const c=msCfg();return `<h4>Outlook (privates Microsoft-Konto)</h4>
-  <p class="muted">Cortana liest, sortiert und beantwortet deine Outlook-Mails (Senden nur nach deinem Ja). Ist Outlook verbunden, nimmt Cortana Outlook statt Gmail.</p>
-  ${msReady()?`<p>✓ Verbunden${c.user?' als <b>'+esc(c.user)+'</b>':''}</p>${c.silentFail?'<p class="neg">⚠ Die automatische Erneuerung hat nicht geklappt – bitte „Neu anmelden“ und dabei „Angemeldet bleiben“ wählen.</p>':''}
+function msSection(){const c=msCfg(),t=msTok;return `<h4>Outlook (privates Microsoft-Konto)</h4>
+  <p class="muted">Cortana liest, sortiert und beantwortet deine Outlook-Mails (Senden nur nach deinem Ja). Ist Outlook verbunden, nimmt Cortana Outlook statt Gmail. Die Anmeldung hält eine GitHub Action – du meldest dich nur einmal an.</p>
+  ${msReady()?`<p>✓ Verbunden${c.user?' als <b>'+esc(c.user)+'</b>':''}</p>${t&&t.err?`<p class="neg">⚠ ${esc(t.err)}</p>`:''}
     <div class="row"><button id="ms_test" type="button">Ungelesene zählen</button><button id="ms_re" type="button">Neu anmelden</button><button id="ms_del" type="button">Trennen</button></div>`
-  :`${c.id&&!c.rt&&c.user?'<p class="neg">⚠ Die Anmeldung ist abgelaufen – bitte neu verbinden.</p>':''}<ol class="muted gcsteps">
-    <li>Öffne <a href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" rel="noopener">entra.microsoft.com → App-Registrierungen</a> und melde dich mit deinem Microsoft-Konto an. Falls Microsoft kein Verzeichnis findet, zuerst unter <a href="https://azure.microsoft.com/free/" target="_blank" rel="noopener">azure.microsoft.com/free</a> ein kostenloses Konto anlegen (Microsoft fragt dabei ggf. eine Karte zur Identitätsprüfung ab; Cortana kostet dort nichts).</li>
-    <li><b>Neue Registrierung</b> → Name <b>Cortana</b> → Kontotypen: <b>Nur persönliche Microsoft-Konten</b> → Umleitungs-URI: Plattform <b>Single-Page-Webanwendung (SPA)</b>, Adresse:<br><code style="user-select:all;word-break:break-all">${esc(MS_REDIRECT)}</code> <button type="button" id="ms_copy" style="width:auto;display:inline-block">Kopieren</button> → <b>Registrieren</b>.</li>
-    <li>Kein Geheimnis und keine Berechtigungen nötig – Cortana fragt beim Anmelden selbst nach „E-Mails lesen und senden“.</li>
-    <li>Die <b>Anwendungs-ID (Client-ID)</b> von der Übersicht kopieren und hier einfügen:</li></ol>
+  :`<ol class="muted gcsteps">
+    <li>Öffne <a href="https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" rel="noopener">entra.microsoft.com → App-Registrierungen</a> mit deinem Microsoft-Konto. Findet Microsoft kein Verzeichnis, zuerst unter <a href="https://azure.microsoft.com/free/" target="_blank" rel="noopener">azure.microsoft.com/free</a> ein kostenloses Konto anlegen.</li>
+    <li><b>Neue Registrierung</b> → Name <b>Cortana</b> → Kontotypen: <b>Nur persönliche Microsoft-Konten</b> → Umleitungs-URI: Plattform <b>Web</b>, Adresse:<br><code style="user-select:all;word-break:break-all">${esc(MS_REDIRECT)}</code> <button type="button" id="ms_copy" style="width:auto;display:inline-block">Kopieren</button> → <b>Registrieren</b>.</li>
+    <li><b>Zertifikate & Geheimnisse → Neuer geheimer Clientschlüssel</b> → Ablauf <b>24 Monate</b> → den <b>Wert</b> kopieren (nur jetzt sichtbar).</li>
+    <li>Im Repo <b>1percent-data</b> unter <a href="https://github.com/lucashcandido/1percent-data/settings/secrets/actions" target="_blank" rel="noopener">Settings → Secrets → Actions</a> zwei Secrets anlegen: <b>MS_SECRET</b> = der kopierte Wert, <b>MS_KEY</b> = ein langer Zufallsschlüssel <button type="button" id="ms_key" style="width:auto;display:inline-block">Schlüssel erzeugen & kopieren</button>. Dieselben zwei Secrets auch im Repo <a href="https://github.com/lucashcandido/1percent/settings/secrets/actions" target="_blank" rel="noopener">1percent</a> anlegen, damit der Zugang alle 15 Minuten von selbst frisch bleibt.</li>
+    <li>Die <b>Anwendungs-ID (Client-ID)</b> von der Übersicht hier einfügen:</li></ol>
     <div class="row"><input id="ms_id" class="grow" placeholder="Anwendungs-ID, z. B. 1a2b3c4d-…" value="${esc(c.id||'')}" autocomplete="off" spellcheck="false"><button id="ms_go" class="primary" type="button">Mit Outlook verbinden</button></div>`}
   <div id="ms_msg" class="muted" style="margin:8px 0"></div>`}
 function bindMs(){const m=$('#ms_msg');if(!m)return;
   if($('#ms_copy'))$('#ms_copy').onclick=async()=>{try{await navigator.clipboard.writeText(MS_REDIRECT);m.textContent='✓ Adresse kopiert'}catch(e){m.textContent=MS_REDIRECT}};
+  if($('#ms_key'))$('#ms_key').onclick=async()=>{const k=b64u(crypto.getRandomValues(new Uint8Array(32)));try{await navigator.clipboard.writeText(k);m.textContent='✓ Schlüssel kopiert – als MS_KEY in beiden Repos einfügen (er wird nirgends gespeichert).'}catch(e){m.innerHTML='Schlüssel (als MS_KEY einfügen): <code style="user-select:all">'+k+'</code>'}};
   if($('#ms_go'))$('#ms_go').onclick=async()=>{const id=$('#ms_id').value.trim();if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)){m.textContent='⚠ Die Anwendungs-ID sieht aus wie 1a2b3c4d-1234-…-… (36 Zeichen).';return}
-    setMs({id});m.textContent='Weiter zu Microsoft …';try{await syncNow()}catch(e){}msLogin(false).catch(e=>{m.textContent='⚠ '+e.message})};
-  if($('#ms_re'))$('#ms_re').onclick=()=>msLogin(false).catch(e=>{m.textContent='⚠ '+e.message});
+    if(!cfg()){m.textContent='⚠ Dafür muss der Sync eingerichtet sein.';return}
+    setMs({id});m.textContent='Weiter zu Microsoft …';try{await syncNow()}catch(e){}msLogin().catch(e=>{m.textContent='⚠ '+e.message})};
+  if($('#ms_re'))$('#ms_re').onclick=()=>msLogin().catch(e=>{m.textContent='⚠ '+e.message});
   if($('#ms_test'))$('#ms_test').onclick=async()=>{m.textContent='Frage Outlook …';try{const n=await mailCount(true);m.textContent=`✓ ${n} ungelesene Mail${n===1?'':'s'} im Posteingang`}catch(e){m.textContent='⚠ '+e.message}};
-  if($('#ms_del'))$('#ms_del').onclick=()=>{if(!confirm('Outlook trennen?'))return;const a={...(S.ai||{})};delete a.ms;S.ai=a;save();openData()};
+  if($('#ms_del'))$('#ms_del').onclick=async()=>{if(!confirm('Outlook trennen? Die gespeicherte Anmeldung im Daten-Repo wird gelöscht.'))return;const a={...(S.ai||{})};delete a.ms;S.ai=a;save();msTok=null;
+    try{await ghWrite('outlook/token.json',{v:1,t:Date.now(),err:'getrennt'},'Cortana: Outlook getrennt')}catch(e){}openData()};
 }
 async function mailCount(raise){try{if(mailProv()==='outlook'){const j=await msApi('GET','/me/mailFolders/inbox?$select=unreadItemCount');return gmUnread=j.unreadItemCount}return await gmCount()}catch(e){if(raise)throw e;return null}}
 async function spSpeak(fn){try{return await fn()}catch(e){return e.message}}
