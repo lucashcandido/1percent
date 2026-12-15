@@ -192,8 +192,54 @@ def p_ohnemakler(html, base):
     return out
 
 
+# ---------- ImmoScout über die Suchauftrags-Mails (eigenes Lese-Skript im Google-Konto, das die Mails bekommt) ----------
+def p_immoscout_mail(html, date_ms):
+    """Inserate aus einer ImmoScout-Suchauftragsmail. Erkennung über Links zu /expose/<id> (auch in Weiterleitungs-Links)."""
+    from urllib.parse import unquote
+    s = BeautifulSoup(html, "lxml"); groups = {}
+    for a in s.find_all("a", href=True):
+        m = re.search(r"expose(?:/|%2F)(\d{6,})", unquote(unquote(a["href"])))
+        if m: groups.setdefault(m.group(1), []).append(a)
+    out = []
+    for eid, links in groups.items():
+        # kleinsten Block finden, der nur dieses Inserat enthält
+        box = links[0]
+        while box.parent is not None and box.parent.name not in ("body", "html", "[document]"):
+            other = [x for x in box.parent.find_all("a", href=True) if (re.search(r"expose(?:/|%2F)(\d{6,})", unquote(unquote(x["href"]))) or [None, eid])[1] != eid]
+            if other: break
+            box = box.parent
+        strs = [clean(x) for x in box.stripped_strings if clean(x)]
+        title = max((clean(a.get_text(" ")) for a in links), key=len, default="") or next((x for x in strs if len(x) > 25), "")
+        price_s = next((x for x in strs if re.search(r"\d[\d.]*(,\d+)?\s*€", x)), "")
+        size_s = next((x for x in strs if re.search(r"\d[\d.,]*\s*m²", x)), "")
+        rooms_s = next((x for x in strs if re.search(r"\d+(,\d)?\s*(Zi\.|Zimmer)", x)), "")
+        loc = next((x for x in strs if re.search(r"\b\d{5}\b", x) and len(x) < 120), "") or next((x for x in strs if "," in x and len(x) < 90 and "€" not in x and "m²" not in x), "")
+        plz = (re.search(r"\b(\d{5})\b", loc) or [None, ""])[1]
+        parts = [p.strip() for p in re.sub(r"\b\d{5}\b", "", loc).split(",") if p.strip()]
+        district = parts[-2] if len(parts) >= 3 else parts[-1] if parts and not re.search(r"\d", parts[-1]) else ""
+        img = box.find("img", src=re.compile(r"^https://")) if hasattr(box, "find") else None
+        warm = "warm" in " ".join(strs).lower()
+        out.append(dict(id="is:" + eid, src="immoscout", url=f"https://www.immobilienscout24.de/expose/{eid}", title=title[:160],
+                        desc="", price=num(re.search(r"\d[\d.]*(,\d+)?\s*€", price_s).group(0)) if price_s else None,
+                        ptype="warm" if warm else "kalt" if "kalt" in " ".join(strs).lower() else "?",
+                        rooms=num((re.search(r"(\d+(?:,\d)?)\s*(?:Zi\.|Zimmer)", rooms_s) or [None, None])[1]),
+                        size=num((re.search(r"(\d[\d.,]*)\s*m²", size_s) or [None, None])[1]),
+                        district=district.replace("Hamburg", "").strip(" -") or district, plz=plz, street=parts[0] if len(parts) >= 3 else "",
+                        img=img["src"] if img and "pixel" not in img["src"] and "logo" not in img["src"].lower() else "", mail=date_ms))
+    return out
+
+
+def immoscout_mails(cfg):
+    r = requests.post(cfg["url"], data=json.dumps({"action": "immoscout", "key": cfg["key"], "days": 2}), timeout=60,
+                      headers={"Content-Type": "text/plain;charset=utf-8"})
+    try: j = r.json()
+    except ValueError: raise RuntimeError("Skript antwortet nicht als Web-App")
+    if j.get("error"): raise RuntimeError(j["error"])
+    return j.get("mails", [])
+
+
 PARSERS = {"immowelt": p_immowelt, "kleinanzeigen": p_kleinanzeigen, "wggesucht": p_wggesucht, "ohnemakler": p_ohnemakler}
-LABEL = {"immowelt": "Immowelt", "kleinanzeigen": "Kleinanzeigen", "wggesucht": "WG-Gesucht", "ohnemakler": "ohne-makler"}
+LABEL = {"immoscout": "ImmoScout (Mail)", "immowelt": "Immowelt", "kleinanzeigen": "Kleinanzeigen", "wggesucht": "WG-Gesucht", "ohnemakler": "ohne-makler"}
 
 
 # ---------- Filter (gleiche Logik wie in der App) ----------
@@ -256,6 +302,25 @@ def main():
         except Exception as e:
             status[key] = {"ok": 0, "err": type(e).__name__ + ": " + str(e)[:120]}
         print(f"{LABEL.get(key, key)}: {status[key].get('n', 0)} Treffer" + ("" if status[key]["ok"] else " – Fehler"))
+    ims = prof.get("immoscout") or {}
+    if ims.get("on") and ims.get("url") and ims.get("key"):
+        found = 0
+        try:
+            mails = immoscout_mails(ims)
+            sample, _ = get("random/immoscout-sample.json")
+            if mails and not sample:   # eine Beispiel-Mail (privat) ablegen, damit das Auslesen bei Bedarf angepasst werden kann
+                put("random/immoscout-sample.json", {"subject": mails[0].get("subject"), "html": mails[0].get("html", "")[:200000]}, None, "Cortana: ImmoScout-Beispielmail")
+            for m in mails:
+                for it in p_immoscout_mail(m.get("html", ""), m.get("date") or now):
+                    found += 1; prev = old.get(it["id"])
+                    if prev: it["first"] = prev.get("first", now)
+                    else: it["first"] = min(now, it.get("mail") or now); new.append(it)
+                    it["last"] = now
+                    old[it["id"]] = {**(prev or {}), **{k: v for k, v in it.items() if v not in (None, "")}}
+            status["immoscout"] = {"ok": 1, "n": found, "mails": len(mails)}
+        except Exception as e:
+            status["immoscout"] = {"ok": 0, "err": type(e).__name__ + ": " + str(e)[:120]}
+        print(f"ImmoScout (Mail): {found} Treffer" + ("" if status["immoscout"]["ok"] else " – Fehler"))
     cutoff = now - KEEP_DAYS * 86400000
     items = sorted((x for x in old.values() if x.get("last", 0) >= cutoff), key=lambda x: -x.get("first", 0))
     runs = ([{"t": now, "status": status, "new": len(new)}] + (data.get("runs") or []))[:48]
