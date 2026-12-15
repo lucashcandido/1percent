@@ -730,7 +730,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-15.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-15.3';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -4238,7 +4238,7 @@ Regeln für dich:
 /* Nur die letzten Fragen mitschicken (ältere Runden kosten bei jeder Anfrage erneut) und den festen Teil cachen. */
 function asstHistory(){
   const m=asst.messages;let starts=[];m.forEach((x,i)=>{if(x.role==='user'&&typeof x.content==='string')starts.push(i)});
-  const from=starts.length>3?starts[starts.length-3]:0,msgs=m.slice(from).map(x=>({...x}));
+  const from=starts.length>3?starts[starts.length-3]:0,msgs=m.slice(from).map(x=>({...x,...(Array.isArray(x.content)?{content:x.content.filter(b=>!(b.type==='thinking'&&!(b.thinking&&b.signature)))}:{})})).filter(x=>!Array.isArray(x.content)||x.content.length);
   const last=msgs[msgs.length-1];
   if(last){const c=typeof last.content==='string'?[{type:'text',text:last.content}]:last.content.map(b=>({...b}));const k=c.length-1;if(k>=0&&/^(text|tool_result|tool_use|image|document)$/.test(c[k].type))c[k]={...c[k],cache_control:{type:'ephemeral'}};last.content=c}
   return msgs;
@@ -4342,7 +4342,9 @@ async function aiStreamRead(res,onText){
     if(o.type==='message_start'){msg={...o.message,content:[]}}
     else if(o.type==='content_block_start'){blocks[o.index]={...o.content_block};if(/tool_use$/.test(o.content_block.type))js[o.index]=''}
     else if(o.type==='content_block_delta'){const b=blocks[o.index],d=o.delta;
-      if(d.type==='text_delta'){b.text=(b.text||'')+d.text;if(onText)try{onText(d.text)}catch(e){}}
+      if(d.type==='thinking_delta')b.thinking=(b.thinking||'')+(d.thinking||'');
+      else if(d.type==='signature_delta')b.signature=(b.signature||'')+(d.signature||'');
+      else if(d.type==='text_delta'){b.text=(b.text||'')+d.text;if(onText)try{onText(d.text)}catch(e){}}
       else if(d.type==='input_json_delta')js[o.index]+=d.partial_json||'';
       else if(d.type==='citations_delta')b.citations=[...(b.citations||[]),d.citation]}
     else if(o.type==='content_block_stop'){const b=blocks[o.index];if(b&&o.index in js){try{b.input=js[o.index]?JSON.parse(js[o.index]):{}}catch(e){b.input={}}}}
