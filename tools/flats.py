@@ -86,7 +86,12 @@ class Blocked(Exception): pass
 
 
 def fetch(url):
-    r = requests.get(url, headers=UA, timeout=30)
+    for i in range(2):  # ein zweiter Versuch bei Verbindungsfehlern
+        try:
+            r = requests.get(url, headers=UA, timeout=(10, 30)); break
+        except (requests.ConnectionError, requests.Timeout):
+            if i: raise
+            time.sleep(5)
     title = (re.search(r"<title[^>]*>(.*?)</title>", r.text[:20000], re.S | re.I) or [None, ""])[1].lower()
     if r.status_code in (401, 403, 429) or any(w in title for w in ("roboter", "bot check", "captcha", "access denied", "zugriff verweigert", "just a moment")):
         raise Blocked(str(r.status_code))

@@ -10,7 +10,7 @@ function doPost(e) {
   try {
     const q = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (!KEY || KEY.indexOf('%') === 0 || q.key !== KEY) throw new Error('Falscher Schlüssel');
-    if (q.action === 'ping') r = { ok: true, v: 1, konto: Gmail.Users.getProfile('me').emailAddress };
+    if (q.action === 'ping') r = { ok: true, v: 2, konto: Gmail.Users.getProfile('me').emailAddress };
     else if (q.action === 'immoscout') r = mails_(Math.min(Math.max(+q.days || 2, 1), 14), Math.min(+q.max || 40, 60));
     else throw new Error('Unbekannte Aktion');
   } catch (err) { r = { error: String((err && err.message) || err) }; }
@@ -24,11 +24,18 @@ function mails_(days, max) {
     const g = Gmail.Users.Messages.get('me', m.id, { format: 'full' });
     const h = (g.payload.headers || []).reduce(function (o, x) { o[x.name.toLowerCase()] = x.value; return o; }, {});
     if (!/immobilienscout24\.de/i.test(h.from || '')) return null;   // doppelt abgesichert
-    return { id: m.id, date: +g.internalDate, subject: h.subject || '', html: (part_(g.payload, 'text/html') || part_(g.payload, 'text/plain') || '').slice(0, 300000) };
+    let html = '';
+    try { html = part_(g.payload, 'text/html') || part_(g.payload, 'text/plain') || ''; } catch (err) { html = ''; }
+    return { id: m.id, date: +g.internalDate, subject: h.subject || '', html: html.slice(0, 300000) };
   }).filter(Boolean) };
 }
+function dec_(d) { // Der Gmail-Dienst liefert den Inhalt je nach Version als Byte-Liste oder als Base64-Text
+  if (typeof d !== 'string') return Utilities.newBlob(d).getDataAsString('UTF-8');
+  const s = d.replace(/-/g, '+').replace(/_/g, '/'); const pad = s + '===='.slice((s.length % 4) || 4);
+  return Utilities.newBlob(Utilities.base64Decode(pad)).getDataAsString('UTF-8');
+}
 function part_(p, type) {
-  if (p.mimeType === type && p.body && p.body.data) return Utilities.newBlob(Utilities.base64DecodeWebSafe(p.body.data)).getDataAsString('UTF-8');
+  if (p.mimeType === type && p.body && p.body.data) return dec_(p.body.data);
   for (const c of (p.parts || [])) { const r = part_(c, type); if (r) return r; }
   return '';
 }
