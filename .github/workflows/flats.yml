@@ -1,0 +1,28 @@
+# Random · Wohnungssuche: stündlich die Portale abfragen (tools/flats.py) und random/flats.json im Daten-Repo aktualisieren.
+name: Wohnungssuche
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+concurrency:
+  group: flats
+  cancel-in-progress: false
+jobs:
+  flats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - id: chk
+        run: if [ -n "$T" ]; then echo ok=1 >> "$GITHUB_OUTPUT"; else echo "Secret DATA_TOKEN fehlt."; fi
+        env: { T: "${{ secrets.DATA_TOKEN }}" }
+      - if: steps.chk.outputs.ok == '1'
+        uses: actions/checkout@v4
+      - if: steps.chk.outputs.ok == '1'
+        uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: tools/flats.py }
+      - if: steps.chk.outputs.ok == '1'
+        run: pip -q install requests beautifulsoup4 lxml
+      - if: steps.chk.outputs.ok == '1'
+        run: python tools/flats.py
+        env:
+          DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
