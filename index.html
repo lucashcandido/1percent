@@ -771,7 +771,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-16.5';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-16.6';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -2357,17 +2357,18 @@ function kabineView(){const back=`<div class="period"><button id="kbBack" class=
     let st,cls='';if(mine){st='✓ Gebucht: '+mine.room;cls='mine'}else if(past){st='vorbei';cls='past'}else if(!w){st='–'}else if(!best){st='alles belegt';cls='full'}else{st=+best===537?'06-142 frei':`06-142 belegt · frei: ${kbName(best)}`;cls='free'}
     if(pk&&!mine)st='✓ Ausgewählt: '+kbName(pk);
     return `<button type="button" class="kbslot ${cls}${pk?' pick':''}" data-kbs="${s}" ${cls!=='free'&&!pk?'disabled':''}><b>${s}–${e}</b><span>${esc(st)}</span></button>`}).join('');
-  const grp=kb.showGroups&&w?`<div class="kbgrid" style="grid-template-columns:96px repeat(6,1fr)"><span></span>${KB_TIMES.map(([s,e])=>`<span class="h">${s.slice(0,2)}–${e.slice(0,2)}</span>`).join('')}
-    ${KB_GROUPS.map(([c,n,info])=>`<span class="tm"><b>${n}</b><small>${info}</small></span>${KB_TIMES.map(([s,e])=>{const sl=kbSlot(c,d,s),mine=kbMine(d,s,c),k=d+'|'+s,pk=+kb.pick[k]===c,ok=sl&&sl.free&&!mine&&!kbPast(d,e);
-      return `<button type="button" class="kbcell${mine?' mine':pk?' pick':ok?' free':''}" ${ok||pk?`data-kbg="${c}|${s}"`:'disabled'}>${mine?'✓':pk?'✓':!sl||kbPast(d,e)?'–':sl.free?'frei':'voll'}</button>`}).join('')}`).join('')}</div>
-    <p class="muted" style="font-size:12.5px">Gruppenräume dürfen nur ab 3 Personen gebucht werden.</p>`:'';
+  const grid=list=>`<div class="kbgrid" style="grid-template-columns:96px repeat(6,1fr)"><span></span>${KB_TIMES.map(([s,e])=>`<span class="h">${s.slice(0,2)}–${e.slice(0,2)}</span>`).join('')}
+    ${list.map(([c,n,info])=>`<span class="tm"><b>${n}</b>${info?`<small>${info}</small>`:''}</span>${KB_TIMES.map(([s,e])=>{const sl=kbSlot(c,d,s),mine=kbMine(d,s,c),k=d+'|'+s,pk=+kb.pick[k]===c,ok=sl&&sl.free&&!mine&&!kbPast(d,e);
+      return `<button type="button" class="kbcell${mine?' mine':pk?' pick':ok?' free':''}" ${ok||pk?`data-kbg="${c}|${s}"`:'disabled'}>${mine?'✓':pk?'✓':!sl||kbPast(d,e)?'–':sl.free?'frei':'voll'}</button>`}).join('')}`).join('')}</div>`;
+  const cab=kb.showCabins&&w?grid(KB_CABINS.map(([c,n])=>[c,n,c===537?'Lieblingskabine':''])):'';
+  const grp=kb.showGroups&&w?grid(KB_GROUPS)+`<p class="muted" style="font-size:12.5px">Gruppenräume dürfen nur ab 3 Personen gebucht werden.</p>`:'';
   const n=Object.keys(kb.pick).length,up=((kb.data&&kb.data.bookings)||[]).filter(b=>b.date>=todayISO()).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
   return back+`<p class="muted" style="text-align:center;margin:2px 0 10px">Bibliothek MIN-Forum${w?` · Stand vor ${age<1?'weniger als 1':age} Min.`:''}${noCfg?' · <span class="neg">Deine Daten fehlen – ⚙</span>':''}</p>
   ${strip}
   <div class="card"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><b>${new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})}</b>
     <button type="button" id="kbRefresh" style="width:auto">${kb.busy==='week'?'Lädt …':w?'Aktualisieren':'Verfügbarkeit laden'}</button></div>
     ${w?`<div class="kbslots">${rows}</div>`:`<p class="muted">${kb.busy==='week'?'Frag das Buchungssystem ab … (ca. 30–60 Sekunden)':'Für diese Woche ist noch nichts geladen.'}</p>`}
-    ${w?`<div class="row" style="margin-top:10px"><button type="button" id="kbGrp" style="width:auto">${kb.showGroups?'Gruppenräume ausblenden':'Gruppenräume zeigen'}</button></div>${grp}`:''}
+    ${w?`<div class="row" style="margin-top:10px"><button type="button" id="kbCab" style="width:auto">${kb.showCabins?'Alle Kabinen ausblenden':'Alle Kabinen zeigen'}</button><button type="button" id="kbGrp" style="width:auto">${kb.showGroups?'Gruppenräume ausblenden':'Gruppenräume zeigen'}</button></div>${cab}${grp}`:''}
     <div class="row" style="margin-top:12px"><button type="button" class="primary" id="kbBook" ${n&&!kb.busy&&!noCfg?'':'disabled'} style="width:auto">${kb.busy==='book'?'Bucht …':n?`${n} Slot${n===1?'':'s'} buchen`:'Slots antippen, dann buchen'}</button>${n?'<button type="button" id="kbClear" style="width:auto">Auswahl löschen</button>':''}</div>
     <div id="kbMsg" class="muted" style="margin-top:8px">${esc(kb.msg||'')}</div></div>
   ${up.length?`<h2>Meine Buchungen</h2><div class="card">${up.map(b=>`<div class="fixrow"><div class="fixmain"><div class="fixname">${esc(b.room)}</div><div class="muted">${new Date(b.date+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'})} · ${b.start}–${b.end}</div></div></div>`).join('')}<p class="muted" style="font-size:12.5px;margin:8px 0 0">Stornieren geht über den Link in der Bestätigungsmail der Bibliothek.</p></div>`:''}`}
@@ -2376,7 +2377,7 @@ function bindKabine(){const on=(s,fn)=>{const e=$(s);if(e)e.onclick=fn};
   document.querySelectorAll('[data-kbday]').forEach(b=>b.onclick=()=>{kb.day=b.dataset.kbday;flRerender();if(!kbWeek(kb.day))kbFetch()});
   document.querySelectorAll('[data-kbs]').forEach(b=>b.onclick=()=>{const k=kb.day+'|'+b.dataset.kbs;if(kb.pick[k])delete kb.pick[k];else{const c=kbBest(kb.day,b.dataset.kbs);if(c)kb.pick[k]=c}flRerender()});
   document.querySelectorAll('[data-kbg]').forEach(b=>b.onclick=()=>{const [c,s]=b.dataset.kbg.split('|'),k=kb.day+'|'+s;if(+kb.pick[k]===+c)delete kb.pick[k];else kb.pick[k]=+c;flRerender()});
-  on('#kbGrp',()=>{kb.showGroups=!kb.showGroups;flRerender()});on('#kbClear',()=>{kb.pick={};flRerender()});
+  on('#kbGrp',()=>{kb.showGroups=!kb.showGroups;flRerender()});on('#kbCab',()=>{kb.showCabins=!kb.showCabins;flRerender()});on('#kbClear',()=>{kb.pick={};flRerender()});
   on('#kbRefresh',()=>kbFetch());on('#kbBook',()=>kbBookPicked());
 }
 async function kbFetch(){if(kb.busy)return;kb.busy='week';kb.msg='';flRerender();const d=kb.day;
