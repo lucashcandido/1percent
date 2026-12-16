@@ -214,23 +214,28 @@ def p_immoscout_mail(html, date_ms):
             if other: break
             box = box.parent
         strs = [clean(x) for x in box.stripped_strings if clean(x)]
-        title = max((clean(a.get_text(" ")) for a in links), key=len, default="") or next((x for x in strs if len(x) > 25), "")
-        price_s = next((x for x in strs if re.search(r"\d[\d.]*(,\d+)?\s*€", x)), "")
-        size_s = next((x for x in strs if re.search(r"\d[\d.,]*\s*m²", x)), "")
-        rooms_s = next((x for x in strs if re.search(r"\d+(,\d)?\s*(Zi\.|Zimmer)", x)), "")
-        loc = next((x for x in strs if re.search(r"\b\d{5}\b", x) and len(x) < 120), "") or next((x for x in strs if "," in x and len(x) < 90 and "€" not in x and "m²" not in x), "")
+        texts = [clean(a.get_text(" ")) for a in links]
+        loc = next((t for t in texts if re.fullmatch(r"[^,]{2,60}, [^,]{2,40}", t)), "") or next((x for x in strs if re.fullmatch(r"[^,€]{2,60}, [^,€]{2,40}", x)), "")
+        cand = [t for t in texts if t and t != loc and "einschätzen" not in t.lower() and len(t) > 3]
+        title = max(cand, key=len, default="") or next((x for x in strs if len(x) > 25 and "€" not in x), "")
+        # ImmoScout nennt in den Mails eine Spanne (±5 % um die Miete) – Mitte = tatsächliche Miete
+        rng = next((re.search(r"(\d[\d.]*)\s*[–-]\s*(\d[\d.]*)\s*€", x) for x in strs if re.search(r"(\d[\d.]*)\s*[–-]\s*(\d[\d.]*)\s*€", x)), None)
+        if rng:
+            lo, hi = num(rng.group(1)), num(rng.group(2)); price = round((lo + hi) / 2) if lo and hi else (lo or hi); prange = f"{rng.group(1)}–{rng.group(2)} €"
+        else:
+            ps = next((x for x in strs if re.search(r"\d[\d.]*(,\d+)?\s*€", x)), ""); price = num(re.search(r"\d[\d.]*(,\d+)?\s*€", ps).group(0)) if ps else None; prange = ""
+        size_s = next((x for x in strs if re.fullmatch(r"\d[\d.,]*\s*m²", x)), "") or next((x for x in strs if re.search(r"\d[\d.,]*\s*m²", x) and len(x) < 40), "")
+        rooms_s = next((x for x in strs if re.fullmatch(r"\d+(,\d)?\s*(Zi\.|Zimmer)", x)), "")
+        parts = [p.strip() for p in loc.split(",")]
+        district = parts[0] if len(parts) >= 2 else ""
         plz = (re.search(r"\b(\d{5})\b", loc) or [None, ""])[1]
-        parts = [p.strip() for p in re.sub(r"\b\d{5}\b", "", loc).split(",") if p.strip()]
-        district = parts[-2] if len(parts) >= 3 else parts[-1] if parts and not re.search(r"\d", parts[-1]) else ""
         img = box.find("img", src=re.compile(r"^https://")) if hasattr(box, "find") else None
-        warm = "warm" in " ".join(strs).lower()
-        out.append(dict(id="is:" + eid, src="immoscout", url=f"https://www.immobilienscout24.de/expose/{eid}", title=title[:160],
-                        desc="", price=num(re.search(r"\d[\d.]*(,\d+)?\s*€", price_s).group(0)) if price_s else None,
-                        ptype="warm" if warm else "kalt" if "kalt" in " ".join(strs).lower() else "?",
+        out.append(dict(id="is:" + eid, src="immoscout", url=f"https://www.immobilienscout24.de/expose/{eid}", title=(title or "Wohnung")[:160],
+                        desc="", price=price, prange=prange, ptype="warm" if "warm" in html.lower() else "?",
                         rooms=num((re.search(r"(\d+(?:,\d)?)\s*(?:Zi\.|Zimmer)", rooms_s) or [None, None])[1]),
                         size=num((re.search(r"(\d[\d.,]*)\s*m²", size_s) or [None, None])[1]),
-                        district=district.replace("Hamburg", "").strip(" -") or district, plz=plz, street=parts[0] if len(parts) >= 3 else "",
-                        img=img["src"] if img and "pixel" not in img["src"] and "logo" not in img["src"].lower() else "", mail=date_ms))
+                        district=re.sub(r"\s*\(?Hamburg\)?$", "", district).strip(), plz=plz, street="",
+                        img=img["src"] if img and not re.search(r"pixel|logo|placeholder", img["src"], re.I) else "", mail=date_ms))
     return out
 
 

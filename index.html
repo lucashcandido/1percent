@@ -750,7 +750,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-15.6';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-16.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -2101,7 +2101,7 @@ function flCard(x){const mk=fl.marks||{fav:{},hide:{}},isNew=x.first>flLastVisit
     <div class="flbody">
       <div class="fltop"><span class="flsrc">${esc(FL_PORTALS[x.src]||x.src)}</span>${isNew?'<span class="flnew">neu</span>':''}${x.top?'<span class="flsrc">TOP</span>':''}${x.private?'<span class="flsrc">privat</span>':''}<span class="muted flago">${flAgo(x.first)}</span></div>
       <a class="fltitle" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title||'Wohnung')}</a>
-      <div class="flfacts"><b>${x.price?flN(x.price)+' €':'Preis auf Anfrage'}</b>${x.price?`<small>${x.ptype==='kalt'?'kalt':x.ptype==='warm'?'warm':''}</small>`:''}${x.was?`<small class="muted"> (vorher ${flN(x.was)} €)</small>`:''}
+      <div class="flfacts"><b>${x.price?(x.prange?'ca. ':'')+flN(x.price)+' €':'Preis auf Anfrage'}</b>${x.price?`<small>${x.ptype==='kalt'?'kalt':x.ptype==='warm'?'warm':''}</small>`:''}${x.was?`<small class="muted"> (vorher ${flN(x.was)} €)</small>`:''}${x.prange?`<small class="muted" title="ImmoScout nennt in Mails nur eine Spanne"> (${esc(x.prange)})</small>`:''}
         ${x.rooms?`<span>${flN(x.rooms)} Zi.</span>`:''}${x.size?`<span>${flN(x.size)} m²</span>`:''}${ppm?`<span class="muted">${flN(ppm)} €/m²</span>`:''}</div>
       <div class="muted flloc">📍 ${esc([x.street,x.district,x.plz].filter(Boolean).join(' · ')||'–')}${x.avail?` · frei ab ${esc(x.avail)}`:''}${x.until?` bis ${esc(x.until)}`:''}</div>
       <div class="flact"><button type="button" class="flfav${mk.fav[x.id]?' on':''}" data-flfav="${esc(x.id)}" aria-label="Merken">${mk.fav[x.id]?'★':'☆'}</button><button type="button" data-flhide="${esc(x.id)}" aria-label="${mk.hide[x.id]?'Wieder einblenden':'Ausblenden'}">${mk.hide[x.id]?'↺':'✕'}</button><a class="btnlike" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Öffnen ↗</a></div>
