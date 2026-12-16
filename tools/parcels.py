@@ -96,8 +96,10 @@ def main():
         if not old.get("status") and info["status"] in ("OutForDelivery", "AvailableForPickup"): changes.append((x, info))
         S[x["id"]] = {**old, **info, "t": now, "err": ""}
     st["t"] = now
-    known = {x["id"] for x in ((lst or {}).get("items") or [])}
-    st["items"] = {k: v for k, v in S.items() if k in known}
+    # DHL-Bedingungen: Inhalte nur vorübergehend speichern → Statusdaten von erledigten Paketen sofort,
+    # von zugestellten nach 7 Tagen wieder löschen
+    live = {x["id"] for x in ((lst or {}).get("items") or []) if not x.get("archived")}
+    st["items"] = {k: v for k, v in S.items() if k in live and not (v.get("status") == "Delivered" and now - v.get("t", now) > 7 * 86400000)}
     put("random/parcels-status.json", st, sha, f"Cortana: Paketstatus ({n} Sendungen)")
     print(f"{n} Sendungen abgefragt, {len(changes)} Statuswechsel" + (" – Fehler" if st["err"] else ""))
     if changes:
