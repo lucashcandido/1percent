@@ -771,7 +771,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-16.6';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-18.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -3576,24 +3576,26 @@ const Orb=(()=>{let cv,cx,raf=0,bokeh=[],rings=[],spokes=[],circ=[],NEU=[],EDG=[
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const NODE_POS=[[0,.15,-1],[.95,.05,-.3],[-.95,.1,-.3],[.55,-.1,.83],[-.55,-.05,.83],[0,-.98,0],[0,.92,.4]].map(v=>{const l=Math.hypot(...v);return v.map(x=>x/l)});
   function build(){const R=Math.random;bokeh=[];rings=[];spokes=[];circ=[];
-    const NB=innerWidth<700?28:45;
+    const NB=innerWidth<700?14:22;
     for(let i=0;i<NB;i++){const u=R()*2-1,a=R()*6.283,rr=.25+Math.pow(R(),.7)*1.45,r=Math.sqrt(1-u*u);bokeh.push([Math.cos(a)*r*rr,u*rr*.75,Math.sin(a)*r*rr,R(),.6+R()*2.6])}
     /* Ringe: Radius, Neigung X/Z, Drehtempo, Strichmuster, Breite, Deckkraft, Skalenstriche */
     const defs=[[.15,0,0,.018,null,2.4,1,0],[.22,0,0,-.011,[3,4],1.3,.75,0],[.33,.18,.08,.007,null,1,.6,48],[.47,-.14,.28,-.005,[18,10],1.5,.65,0],
       [.61,.32,-.18,.0035,null,.8,.5,72],[.76,.1,.45,-.0028,[40,14,6,14],1.7,.6,0],[.9,-.36,.14,.0022,null,1.1,.42,120]];
-    for(const d of defs)rings.push({r:d[0],tx:d[1],tz:d[2],sp:d[3],dash:d[4],w:d[5],a:d[6]*(d[0]>.3?.4:1),ticks:d[7],ph:R()*6.283});   /* äußere Ringe zurückhaltend, damit das Netz wirkt */
+    void defs;   /* Ringe entfallen – nur noch das Netzwerk (wie im Plexus-Look) */
     /* Neuronales Netz: Neuronen in einer Kugelschale, Synapsen zu den nächsten Nachbarn, Anker für Kern und Menü-Knoten */
     NEU=[];EDG=[];ADJ=[];PUL=[];
-    const NN=innerWidth<700?90:150,ga=Math.PI*(3-Math.sqrt(5));
+    const NN=innerWidth<700?480:950,gauss=()=>{let u=0;for(let k=0;k<3;k++)u+=R();return (u-1.5)/1.5};
     NEU.push({p:[0,0,0],core:1,f:0,ph:0});
     for(const v of NODE_POS)NEU.push({p:v.slice(),hub:1,f:0,ph:R()*6.283});
-    for(let i=0;i<NN;i++){const y=1-(i+.5)/NN*2,rr=Math.sqrt(1-y*y),a=i*ga+R()*.4,rad=.34+Math.pow(R(),.8)*.95,j=.08;
-      NEU.push({p:[Math.cos(a)*rr*rad+(R()-.5)*j,y*rad*.92+(R()-.5)*j,Math.sin(a)*rr*rad+(R()-.5)*j],f:0,ph:R()*6.283,sz:.7+R()*.8})}
+    /* Plexus-Wolke: Punkte gaußförmig verteilt – innen dicht und hell, außen locker */
+    for(let i=0;i<NN;i++){let x,y,z,r;do{x=gauss();y=gauss();z=gauss();r=Math.hypot(x,y,z)}while(r>1.2||r<.05);
+      const s=.78+R()*.55;NEU.push({p:[x*s*1.1,y*s*.95,z*s*1.1],f:0,ph:R()*6.283,sz:R()<.07?1.5+R()*1.3:.4+Math.pow(R(),2)*1})}
     const d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2,has=new Set();
     const link=(i,j)=>{const k=i<j?i+'-'+j:j+'-'+i;if(i===j||has.has(k))return;has.add(k);EDG.push({a:i,b:j,h:0})};
-    NEU.forEach((n,i)=>{if(n.core)return;const k=n.hub?4:3,lim=n.hub?.7:.5;
+    NEU.forEach((n,i)=>{if(n.core)return;const k=n.hub?4:3,lim=n.hub?.7:.24;
       NEU.map((m,j)=>[j,d2(n.p,m.p)]).filter(([j,d])=>j!==i&&!NEU[j].core&&!(n.hub&&NEU[j].hub)&&d<lim*lim).sort((x,y)=>x[1]-y[1]).slice(0,k).forEach(([j])=>link(i,j))});
-    NEU.map((m,j)=>[j,Math.hypot(...m.p)]).filter(([j,r])=>!NEU[j].hub&&!NEU[j].core&&r<.62).sort((x,y)=>x[1]-y[1]).slice(0,9).forEach(([j])=>link(0,j));
+    NEU.map((m,j)=>[j,Math.hypot(...m.p)]).filter(([j,r])=>!NEU[j].hub&&!NEU[j].core&&r<.4).sort((x,y)=>x[1]-y[1]).slice(0,10).forEach(([j])=>link(0,j));
+    NEU.forEach(n=>{n.rc=Math.hypot(...n.p)});
     ADJ=NEU.map(()=>[]);EDG.forEach((e,k)=>{ADJ[e.a].push(k);ADJ[e.b].push(k)});
     /* Leucht-Sprite einmal vorzeichnen (schneller als Verläufe pro Punkt) */
     glow=document.createElement('canvas');glow.width=glow.height=64;const gx=glow.getContext('2d'),q=gx.createRadialGradient(32,32,0,32,32,32);
@@ -3628,15 +3630,17 @@ const Orb=(()=>{let cv,cx,raf=0,bokeh=[],rings=[],spokes=[],circ=[],NEU=[],EDG=[
     const NPr=NEU.map(n=>proj(n.p,g));
     for(let i=PUL.length-1;i>=0;i--){const u=PUL[i],k=(t-u.t0)/u.dur;if(k>=1){PUL.splice(i,1);const nn=NEU[u.to];nn.f=1;EDG[u.k].h=1;
       if(mv&&!nn.hub&&Math.random()<.42+act*.18){const ks=ADJ[u.to].filter(x=>x!==u.k);if(ks.length)fire(ks[Math.floor(Math.random()*ks.length)],u.to,t)}}}
-    cx.lineWidth=.7;
-    for(const e of EDG){const A=NPr[e.a],B=NPr[e.b],fr=front((A[2]+B[2])/2),al=(.06+.26*fr)*(nodes||!(NEU[e.a].hub||NEU[e.b].hub)?1:.35)+e.h*.45;
-      if(al<.02)continue;cx.strokeStyle=AM(al,205,120);cx.beginPath();cx.moveTo(A[0],A[1]);cx.lineTo(B[0],B[1]);cx.stroke();e.h*=.9}
+    cx.lineWidth=.6;const BIN=[[],[],[],[],[],[]];
+    for(const e of EDG){const A=NPr[e.a],B=NPr[e.b],fr=front((A[2]+B[2])/2),rc=Math.min(NEU[e.a].rc,NEU[e.b].rc),al=(.05+.2*fr)*(1.25-rc*.7)*(nodes||!(NEU[e.a].hub||NEU[e.b].hub)?1:.35);
+      if(e.h>.05){cx.strokeStyle=AM(al+e.h*.55,215,140);cx.beginPath();cx.moveTo(A[0],A[1]);cx.lineTo(B[0],B[1]);cx.stroke();e.h*=.9;continue}
+      if(al<.02)continue;BIN[Math.min(5,Math.floor(al/.06))].push(A,B)}
+    BIN.forEach((l,b)=>{if(!l.length)return;cx.strokeStyle=AM(b*.06+.03,200,120);cx.beginPath();for(let i=0;i<l.length;i+=2){cx.moveTo(l[i][0],l[i][1]);cx.lineTo(l[i+1][0],l[i+1][1])}cx.stroke()});
     const sc=g.s/260;
     for(const u of PUL){const k=Math.min(1,(t-u.t0)/u.dur),A=NPr[u.from],B=NPr[u.to],x=A[0]+(B[0]-A[0])*k,y=A[1]+(B[1]-A[1])*k,k2=Math.max(0,k-.22),x2=A[0]+(B[0]-A[0])*k2,y2=A[1]+(B[1]-A[1])*k2,fr=front(A[2]+(B[2]-A[2])*k);
       const lg=cx.createLinearGradient(x2,y2,x,y);lg.addColorStop(0,AM(0));lg.addColorStop(1,AM(.5+.5*fr,230,170));cx.strokeStyle=lg;cx.lineWidth=1.4;cx.beginPath();cx.moveTo(x2,y2);cx.lineTo(x,y);cx.stroke();
       const r=(5+fr*7)*sc;cx.globalAlpha=(.45+.55*fr)*(zoom?.4:1);cx.drawImage(glow,x-r,y-r,r*2,r*2);cx.globalAlpha=zoom?1-Math.min(1,(performance.now()-zoom.t0)/450)*.6:1}
-    NEU.forEach((n,i)=>{if(n.core||n.hub&&nodes)return;const p=NPr[i],fr=front(p[2]),tw=.75+.25*Math.sin(t/900+n.ph),r=((n.sz||1)*(2.6+fr*4)*(1+n.f*1.8))*sc*2.2;
-      const al=Math.min(1,(.28+.72*fr)*tw+n.f*.8);if(al<.03)return;cx.globalAlpha=al*(zoom?.4:1);cx.drawImage(glow,p[0]-r,p[1]-r,r*2,r*2);n.f*=.9});
+    NEU.forEach((n,i)=>{if(n.core||n.hub&&nodes)return;const p=NPr[i],fr=front(p[2]),tw=.7+.3*Math.sin(t/900+n.ph),r=((n.sz||1)*(2.2+fr*2.6)*(1+n.f*1.8))*sc*2;
+      const al=Math.min(1,(.3+.7*fr)*tw*(1.45-(n.rc||0)*.8)+n.f*.8);if(al<.03)return;cx.globalAlpha=al*(zoom?.4:1);cx.drawImage(glow,p[0]-r,p[1]-r,r*2,r*2);n.f*=.9});
     cx.globalAlpha=zoom?1-Math.min(1,(performance.now()-zoom.t0)/450)*.6:1;
     /* Ringe mit Leuchten und Skalenstrichen */
     for(const r of rings){const n=Math.max(80,Math.round(r.r*260)),path=[];
