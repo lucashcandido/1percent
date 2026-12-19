@@ -771,7 +771,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-19.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-19.3';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -2552,7 +2552,7 @@ function render(){
   if(view==='notes'){app.innerHTML=banner+notesView();bindView();bindNotes();document.body.classList.remove('wo','td');updateSyncStatus();['#btnWorkout','#btnTodo','#btnUni','#btnProj','#btnFinance'].forEach(q=>{const x=$(q);if(x)x.classList.remove('active')});return}
   if(view==='brief'){app.innerHTML=banner+briefView();bindView();bindBrief();document.body.classList.remove('wo','td');updateSyncStatus();['#btnWorkout','#btnTodo','#btnUni','#btnProj','#btnFinance'].forEach(q=>{const x=$(q);if(x)x.classList.remove('active')});const bs6=$('#bannerSync');if(bs6)bs6.onclick=openData;return}
   if(view==='proj'){app.innerHTML=banner+projView();bindView();bindProj();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs5=$('#bannerSync');if(bs5)bs5.onclick=openData;return}
-  if(view==='uni'){app.innerHTML=banner+uniView();bindView();bindUni();{const mc=$('#mdCfg');if(mc)mc.onclick=mdSetup}document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs4=$('#bannerSync');if(bs4)bs4.onclick=openData;return}
+  if(view==='uni'){app.innerHTML=banner+uniView();bindView();bindUni();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs4=$('#bannerSync');if(bs4)bs4.onclick=openData;return}
   if(view==='todo'){app.innerHTML=banner+todoView();bindView();bindTodo();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs3=$('#bannerSync');if(bs3)bs3.onclick=openData;return}
   if(view==='workout'){app.innerHTML=banner+workoutView();bindView();bindWorkout();document.body.classList.add('wo');updateSyncStatus();const gw=$('#btnWorkout');if(gw)gw.classList.add('active');const gs2=$('#btnSettings');if(gs2)gs2.classList.remove('active');const bs2=$('#bannerSync');if(bs2)bs2.onclick=openData;return}
   document.body.classList.remove('wo');{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}
@@ -3199,26 +3199,27 @@ const uniCards=()=>kbCards(UNI),uniFaecher=()=>kbTags(UNI),uniMove=(id,c)=>kbMov
 /* Moodle-Abgaben: Export-Adresse in config/moodle.json, Abgleich täglich im Daten-Repo (scripts/moodle_sync.py) */
 const md={cfg:null,st:null,loadedAt:0};
 async function mdLoad(){if(!cfg()||md.loading)return;md.loading=true;try{const [c,s]=await Promise.all([ghRaw('config/moodle.json'),ghRaw('data/moodle-status.json')]);md.cfg=c;md.st=s;md.loadedAt=Date.now()}catch(e){}finally{md.loading=false}}
-function mdLine(){if(!cfg())return '';if(!md.loadedAt){mdLoad().then(()=>{if(view==='uni'){const y=scrollY;render();scrollTo(0,y)}});return ''}
+function mdLine(){if(!cfg())return '';if(!md.loadedAt){mdLoad().then(()=>{if(view==='todo'){const y=scrollY;render();scrollTo(0,y)}});return ''}
   const on=md.cfg&&md.cfg.url,s=md.st;
   return `<p class="muted" style="text-align:center;margin:4px 0 0;font-size:13px">🎓 Moodle: ${on?(s&&s.ok===0?`<span class="neg">${esc(s.err||'Fehler')}</span>`:s&&s.ok?`${s.n} Fälligkeit${s.n===1?'':'en'} · aktualisiert ${flAgo(s.t)}`:'verbunden – erster Abgleich läuft (1–2 Min.)'):'nicht verbunden'} · <button type="button" class="linkbtn" id="mdCfg" style="width:auto">${on?'ändern':'verbinden'}</button></p>`}
+let impTab='klausur';
 function mdSetup(){const u=(md.cfg&&md.cfg.url)||'';
   modal(`<h3>Moodle-Abgaben automatisch übernehmen</h3>
-    <p class="muted">Cortana holt einmal täglich (morgens) deine Fälligkeiten aus Moodle und legt sie als Karten mit Datum in dein Uni-Board (Spalte „Offen“, Kurs als Fach). Was du erledigst oder löschst, bleibt so.</p>
+    <p class="muted">Cortana holt einmal täglich (morgens) deine Fälligkeiten aus Moodle und zeigt sie unter Important Dates im Tab „Uni Abgaben“ (mit Kurs und Link). Was du löschst, kommt nicht wieder.</p>
     <ol class="muted gcsteps"><li>In Moodle oben auf <b>Kalender</b> (bzw. Dashboard → Kalender) gehen.</li><li>Unten bzw. im Menü <b>„Kalender importieren oder exportieren“ → „Kalender exportieren“</b>.</li>
-      <li>Termine: <b>„Alle Kurse“</b> (bzw. „Ereignisse zu Kursen“) · Zeitraum: <b>„Kürzlich und in den nächsten 60 Tagen“</b>.</li><li><b>„Kalender-URL abrufen“</b> → die angezeigte Adresse kopieren und hier einfügen.</li></ol>
+      <li>Zu exportierende Termine: <b>„Alle Termine“</b> · Zeitdauer: <b>„Vergangene und nachfolgende 60 Tage“</b>.</li><li><b>„Kalender-URL abfragen“</b> → die angezeigte Adresse kopieren und hier einfügen.</li></ol>
     <div class="field"><label>Moodle-Kalender-Adresse</label><input id="md_u" value="${esc(u)}" placeholder="https://…/calendar/export_execute.php?userid=…&authtoken=…" spellcheck="false" autocomplete="off"></div>
     <p class="muted" style="font-size:12.5px">Die Adresse enthält einen persönlichen Schlüssel – sie wird nur in deinem privaten Daten-Repo gespeichert. Nicht weitergeben.</p>
     <div class="row"><button class="primary" id="md_s">Speichern</button>${u?'<button type="button" id="md_d">Trennen</button>':''}<button type="button" id="md_c">Abbrechen</button></div><div id="md_m" class="muted"></div>`,'sm');
   $('#md_c').onclick=closeModal;
   $('#md_s').onclick=async()=>{const v=$('#md_u').value.trim();if(!/^https:\/\/.+(export_execute\.php|\.ics|calendar)/i.test(v)){$('#md_m').textContent='⚠ Das sieht nicht nach einer Moodle-Kalender-Adresse aus (…/calendar/export_execute.php?…).';return}
     try{await ghWrite('config/moodle.json',{url:v,t:Date.now()},'Cortana: Moodle verbunden');md.cfg={url:v};md.st=null;closeModal();render();toast('✓ Gespeichert – die Abgaben erscheinen in 1–2 Minuten');
-      setTimeout(()=>{mdLoad().then(async()=>{if(typeof syncNow==='function')try{await syncNow()}catch(e){}if(view==='uni')render()})},120000)}catch(e){$('#md_m').textContent='⚠ '+e.message}};
+      setTimeout(()=>{mdLoad().then(async()=>{if(typeof syncNow==='function')try{await syncNow()}catch(e){}if(view==='todo')render()})},120000)}catch(e){$('#md_m').textContent='⚠ '+e.message}};
   if($('#md_d'))$('#md_d').onclick=async()=>{if(!confirm('Moodle trennen? Bereits übernommene Karten bleiben.'))return;try{await ghWrite('config/moodle.json',{url:'',t:Date.now()},'Cortana: Moodle getrennt');md.cfg=null;closeModal();render()}catch(e){$('#md_m').textContent='⚠ '+e.message}};
 }
 function uniView(){const {open,late}=kbStat(UNI);
   return `<div class="period"><span class="ptitle">Uni</span></div>
-  <p class="muted" style="text-align:center;margin:2px 0 0">${open.length?`${open.length} offen`+(late?` · <span class="neg">${late} überfällig</span>`:''):'Alles erledigt ✓'}</p>${mdLine()}${kbBoard(UNI)}`}
+  <p class="muted" style="text-align:center;margin:2px 0 0">${open.length?`${open.length} offen`+(late?` · <span class="neg">${late} überfällig</span>`:''):'Alles erledigt ✓'}</p>${kbBoard(UNI)}`}
 /* ---- Projekte: Übersicht aller Projekte, jedes mit eigenem Board ---- */
 let projSel=null,projArch=false;
 const projects=()=>(S.todo||[]).filter(x=>x.kind==='proj').sort((a,b)=>(a.ord||a.c||0)-(b.ord||b.c||0));
@@ -3367,14 +3368,16 @@ function suppTool(a){const name=String(a.name||'').trim();if(!name)return {error
    Gespeichert in S.todo mit kind:'imp' (gleicher Sync über todos.json). */
 function impNext(x,from){if(x.rep!=='y')return x.date;const y=+from.slice(0,4);let d=y+x.date.slice(4);if(d<from)d=(y+1)+x.date.slice(4);return d}
 function impSection(){
-  const t=todayISO(),l=S.todo.filter(x=>x.kind==='imp').map(x=>({x,next:impNext(x,t)}));
+  const t=todayISO(),all=S.todo.filter(x=>x.kind==='imp'),isAbg=x=>x.tab==='abg'||x.src==='moodle',l=all.filter(x=>impTab==='abg'?isAbg(x):!isAbg(x)).map(x=>({x,next:impNext(x,t)}));
+  const cnt=f=>all.filter(x=>f(x)&&impNext(x,t)>=t).length,nK=cnt(x=>!isAbg(x)),nA=cnt(isAbg);
   const up=l.filter(o=>o.next>=t).sort((a,b)=>a.next.localeCompare(b.next)||(a.x.time||'99').localeCompare(b.x.time||'99')),past=l.filter(o=>o.next<t).sort((a,b)=>b.next.localeCompare(a.next));
   const days=d=>{const n=dayDiff(d,t);return n===0?'heute':n===1?'morgen':`in ${n} Tagen`};
   const row=(o,isPast)=>{const age=o.x.rep==='y'&&o.x.y?(+o.next.slice(0,4))-o.x.y:0;return `<div class="fixrow improw${isPast?' done':''}${!isPast&&dayDiff(o.next,t)<=7?' soon':''}" data-imp="${o.x.id}" role="button" tabindex="0">
       <div class="impdate"><b>${o.next.slice(8)}</b><span>${new Date(o.next+'T12:00').toLocaleDateString('de-DE',{month:'short'})}</span></div>
-      <div class="fixmain"><div class="fixname">${esc(o.x.text)}${age>0?` <span class="muted">(${age})</span>`:''}</div><div class="muted">${new Date(o.next+'T12:00').toLocaleDateString('de-DE',{weekday:'long'})}, ${dateDE(o.next)}${o.x.time?`, ${o.x.time} Uhr`:''}${o.x.rep==='y'?' · jährlich':''}${isPast?'':' · '+days(o.next)}</div></div></div>`};
-  return `<h2>Important Dates ${up.length?`(${up.length})`:''}</h2>
-  <div class="card fixcard">${up.length?up.map(o=>row(o,false)).join(''):'<p class="muted" style="margin:0">Keine anstehenden Termine. Trag Geburtstage, Fristen oder Prüfungen ein.</p>'}
+      <div class="fixmain"><div class="fixname">${esc(o.x.text)}${age>0?` <span class="muted">(${age})</span>`:''}</div>${o.x.fach?`<div class="muted" style="font-size:12.5px">${esc(o.x.fach)}</div>`:''}<div class="muted">${new Date(o.next+'T12:00').toLocaleDateString('de-DE',{weekday:'long'})}, ${dateDE(o.next)}${o.x.time?`, ${o.x.time} Uhr`:''}${o.x.rep==='y'?' · jährlich':''}${isPast?'':' · '+days(o.next)}</div></div></div>`};
+  return `<h2>Important Dates ${nK+nA?`(${nK+nA})`:''}</h2>
+  <div class="seg" id="impSeg" style="margin-bottom:10px"><button type="button" data-imptab="klausur" class="${impTab!=='abg'?'on':''}">Klausuren${nK?` (${nK})`:''}</button><button type="button" data-imptab="abg" class="${impTab==='abg'?'on':''}">Uni Abgaben${nA?` (${nA})`:''}</button></div>
+  <div class="card fixcard">${impTab==='abg'?mdLine().replace('margin:4px 0 0','margin:0 0 8px;text-align:left'):''}${up.length?up.map(o=>row(o,false)).join(''):`<p class="muted" style="margin:0">${impTab==='abg'?'Keine anstehenden Abgaben.':'Keine anstehenden Termine. Trag Klausuren, Fristen oder Geburtstage ein.'}</p>`}
     ${past.length?`<details class="debtdone"><summary>Vergangen (${past.length})</summary>${past.map(o=>row(o,true)).join('')}</details>`:''}
     <div class="row" style="margin-top:10px"><button type="button" id="impAdd">+ Termin</button></div></div>`;
 }
@@ -3385,12 +3388,13 @@ function editImp(id){
     <div class="row"><div class="field grow"><label>Datum</label><input id="im_date" type="date" value="${x.date}"></div>
       <div class="field" style="width:110px"><label>Uhrzeit (optional)</label><input id="im_time" type="time" value="${x.time||''}"></div></div>
     <div class="row"><div class="field grow"><label>Wiederholung</label><select id="im_rep"><option value="" ${x.rep!=='y'?'selected':''}>einmalig</option><option value="y" ${x.rep==='y'?'selected':''}>jährlich</option></select></div></div>
+    ${x.link?`<p style="margin:-4px 0 12px"><a href="${esc(x.link)}" target="_blank" rel="noopener">In Moodle öffnen ↗</a>${x.fach?` <span class="muted">· ${esc(x.fach)}</span>`:''}</p>`:''}
     <p class="muted" style="margin:-4px 0 12px;font-size:12.5px">Bei jährlichen Terminen (z. B. Geburtstagen) zeigt die App auch das Alter, wenn du das Geburtsjahr als Datum einträgst.</p>
     <div class="row"><button class="primary" id="im_save">Speichern</button><button id="im_cancel">Abbrechen</button><span class="grow"></span>${id?'<button class="danger" id="im_del">Löschen</button>':''}</div>`,'sm');
   $('#im_cancel').onclick=closeModal;
   $('#im_save').onclick=()=>{const text=$('#im_text').value.trim(),date=$('#im_date').value,rep=$('#im_rep').value;if(!text||!date)return toast('Bitte Titel und Datum angeben');
     const o={text,date,rep,time:$('#im_time').value||'',y:rep==='y'&&+date.slice(0,4)<+todayISO().slice(0,4)?+date.slice(0,4):0};
-    if(id)Object.assign(x,o);else S.todo.push({id:uid(),kind:'imp',done:0,c:Date.now(),...o});save();closeModal();const y=scrollY;render();scrollTo(0,y)};
+    if(id)Object.assign(x,o);else S.todo.push({id:uid(),kind:'imp',done:0,c:Date.now(),...(impTab==='abg'?{tab:'abg'}:{}),...o});save();closeModal();const y=scrollY;render();scrollTo(0,y)};
   $('#im_text').onkeydown=e=>{if(e.key==='Enter')$('#im_save').click()};
   if(id)$('#im_del').onclick=()=>{S.todo=S.todo.filter(v=>v.id!==id);save();closeModal();render()};
 }
@@ -3409,7 +3413,8 @@ function editTodo(id){
 function bindTodo(){
   const keep=fn=>{const y=scrollY;fn();save();render();scrollTo(0,y)};
   const on=(id,fn)=>{const e=$(id);if(e)e.onclick=fn};
-  on('#impAdd',()=>editImp(null));on('#suppAdd',()=>editSupp(null));
+  on('#impAdd',()=>editImp(null));on('#mdCfg',mdSetup);
+  document.querySelectorAll('[data-imptab]').forEach(b=>b.onclick=()=>{impTab=b.dataset.imptab;const y=scrollY;render();scrollTo(0,y)});on('#suppAdd',()=>editSupp(null));
   document.querySelectorAll('[data-supp]').forEach(r=>{const go=()=>editSupp(r.dataset.supp);r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter')go()}});
   document.querySelectorAll('[data-imp]').forEach(r=>{const go=()=>editImp(r.dataset.imp);r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter')go()}});
   on('#tdPrev',()=>{todoDay=shiftDay(todoDay,-1);render()});
