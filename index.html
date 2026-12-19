@@ -652,21 +652,21 @@ body.wake-on .hubhint{color:#7fb0ff}
 .hubvoice .cfrow{justify-content:center}
 /* ===== Startseite als Hauptmenü (inspiriert von Spiele-Titelbildschirmen): Liste links, Kern rechts ===== */
 body.hub #app{min-height:calc(100vh - 70px);position:relative}
-.hm-head{position:fixed;left:7vw;top:clamp(90px,15vh,150px);z-index:3;pointer-events:none}
+.hm-head{position:fixed;left:7vw;top:clamp(56px,9vh,110px);z-index:3;pointer-events:none}
 .hm-title{font:800 clamp(34px,5vw,64px)/1 var(--disp,Orbitron),sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#eaf3ff;text-shadow:0 0 30px rgba(80,150,255,.55),0 0 2px #9fd0ff}
 .hm-greet{margin-top:10px;font:600 15px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#7f97c4}
-.hm-menu{position:fixed;left:7vw;top:clamp(230px,36vh,340px);z-index:3;display:flex;flex-direction:column;gap:4px;width:min(420px,40vw)}
+.hm-menu{position:fixed;left:7vw;top:clamp(170px,22vh,250px);z-index:3;display:flex;flex-direction:column;gap:4px;width:min(420px,40vw)}
 .hm-item,.hm-item:hover{background:transparent!important;border:0!important;border-left:2px solid transparent!important;border-radius:0!important;box-shadow:none!important;width:100%;text-align:left;min-height:0!important;height:auto!important;text-transform:none!important}
-.hm-item{box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:10px 18px 10px 20px;position:relative;
+.hm-item{box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:clamp(5px,1.1vh,10px) 18px clamp(5px,1.1vh,10px) 20px;position:relative;
   border-left:2px solid transparent;opacity:0;transform:translateX(-24px);animation:hmIn .5s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(var(--i)*55ms + 80ms);transition:background .18s,border-color .18s,padding .18s}
 @keyframes hmIn{to{opacity:1;transform:none}}
-.hm-label{font:700 clamp(19px,2vw,25px)/1.1 var(--disp,Orbitron),sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a9bcdf;transition:color .18s,text-shadow .18s}
+.hm-label{font:700 clamp(17px,min(2vw,3vh),25px)/1.1 var(--disp,Orbitron),sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a9bcdf;transition:color .18s,text-shadow .18s}
 .hm-sub{font:600 13.5px var(--sans);letter-spacing:.06em;color:#5f739b;max-height:0;overflow:hidden;opacity:0;transition:max-height .2s,opacity .2s}
 .hm-item.on,.hm-item:focus-visible{background:linear-gradient(90deg,rgba(70,140,255,.3),rgba(70,140,255,.08) 70%,transparent)!important;border-left-color:#8fd0ff!important;padding-left:26px!important;outline:none}
 .hm-item.on .hm-label,.hm-item:focus-visible .hm-label{color:#f2f8ff;text-shadow:0 0 18px rgba(110,180,255,.8)}
 .hm-item.on .hm-sub,.hm-item:focus-visible .hm-sub{max-height:24px;opacity:1;color:#9fb8e4}
 .hm-item.on::after{content:"";position:absolute;right:10px;top:50%;width:7px;height:7px;border-top:2px solid #8fd0ff;border-right:2px solid #8fd0ff;transform:translateY(-50%) rotate(45deg)}
-.hm-card{position:fixed;right:5vw;top:clamp(90px,14vh,140px);z-index:3;min-width:230px;padding:14px 18px;border:1px solid rgba(120,170,255,.28);border-radius:14px;
+.hm-card{position:fixed;right:5vw;top:clamp(56px,9vh,110px);z-index:3;min-width:230px;padding:14px 18px;border:1px solid rgba(120,170,255,.28);border-radius:14px;
   background:linear-gradient(160deg,rgba(14,28,62,.72),rgba(6,12,30,.6));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 0 30px -10px rgba(80,150,255,.6)}
 .hm-time{font:700 34px/1 var(--disp,Orbitron),sans-serif;letter-spacing:.08em;color:#eaf3ff;margin-bottom:8px}
 .hm-row{display:flex;justify-content:space-between;gap:14px;font:600 14px var(--sans);color:#7f97c4;margin-top:4px}.hm-row b{color:#dce8ff}
@@ -771,7 +771,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-19.4';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-19.5';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
