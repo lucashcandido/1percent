@@ -771,7 +771,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-18.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-19.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -2552,7 +2552,7 @@ function render(){
   if(view==='notes'){app.innerHTML=banner+notesView();bindView();bindNotes();document.body.classList.remove('wo','td');updateSyncStatus();['#btnWorkout','#btnTodo','#btnUni','#btnProj','#btnFinance'].forEach(q=>{const x=$(q);if(x)x.classList.remove('active')});return}
   if(view==='brief'){app.innerHTML=banner+briefView();bindView();bindBrief();document.body.classList.remove('wo','td');updateSyncStatus();['#btnWorkout','#btnTodo','#btnUni','#btnProj','#btnFinance'].forEach(q=>{const x=$(q);if(x)x.classList.remove('active')});const bs6=$('#bannerSync');if(bs6)bs6.onclick=openData;return}
   if(view==='proj'){app.innerHTML=banner+projView();bindView();bindProj();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs5=$('#bannerSync');if(bs5)bs5.onclick=openData;return}
-  if(view==='uni'){app.innerHTML=banner+uniView();bindView();bindUni();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs4=$('#bannerSync');if(bs4)bs4.onclick=openData;return}
+  if(view==='uni'){app.innerHTML=banner+uniView();bindView();bindUni();{const mc=$('#mdCfg');if(mc)mc.onclick=mdSetup}document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs4=$('#bannerSync');if(bs4)bs4.onclick=openData;return}
   if(view==='todo'){app.innerHTML=banner+todoView();bindView();bindTodo();document.body.classList.remove('wo');updateSyncStatus();{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}const bs3=$('#bannerSync');if(bs3)bs3.onclick=openData;return}
   if(view==='workout'){app.innerHTML=banner+workoutView();bindView();bindWorkout();document.body.classList.add('wo');updateSyncStatus();const gw=$('#btnWorkout');if(gw)gw.classList.add('active');const gs2=$('#btnSettings');if(gs2)gs2.classList.remove('active');const bs2=$('#bannerSync');if(bs2)bs2.onclick=openData;return}
   document.body.classList.remove('wo');{const gw=$('#btnWorkout');if(gw)gw.classList.remove('active')}
@@ -3196,9 +3196,29 @@ function kbSpeech(ctx,name){
 }
 /* ---- Uni ---- */
 const uniCards=()=>kbCards(UNI),uniFaecher=()=>kbTags(UNI),uniMove=(id,c)=>kbMove(UNI,id,c),uniEdit=(id,c)=>kbEdit(UNI,id,c),bindUni=()=>bindKb(UNI),uniSpeech=()=>kbSpeech(UNI,'Im Uni-Board');
+/* Moodle-Abgaben: Export-Adresse in config/moodle.json, Abgleich alle 2 h im Daten-Repo (scripts/moodle_sync.py) */
+const md={cfg:null,st:null,loadedAt:0};
+async function mdLoad(){if(!cfg()||md.loading)return;md.loading=true;try{const [c,s]=await Promise.all([ghRaw('config/moodle.json'),ghRaw('data/moodle-status.json')]);md.cfg=c;md.st=s;md.loadedAt=Date.now()}catch(e){}finally{md.loading=false}}
+function mdLine(){if(!cfg())return '';if(!md.loadedAt){mdLoad().then(()=>{if(view==='uni'){const y=scrollY;render();scrollTo(0,y)}});return ''}
+  const on=md.cfg&&md.cfg.url,s=md.st;
+  return `<p class="muted" style="text-align:center;margin:4px 0 0;font-size:13px">🎓 Moodle: ${on?(s&&s.ok===0?`<span class="neg">${esc(s.err||'Fehler')}</span>`:s&&s.ok?`${s.n} Fälligkeit${s.n===1?'':'en'} · aktualisiert ${flAgo(s.t)}`:'verbunden – erster Abgleich läuft (1–2 Min.)'):'nicht verbunden'} · <button type="button" class="linkbtn" id="mdCfg" style="width:auto">${on?'ändern':'verbinden'}</button></p>`}
+function mdSetup(){const u=(md.cfg&&md.cfg.url)||'';
+  modal(`<h3>Moodle-Abgaben automatisch übernehmen</h3>
+    <p class="muted">Cortana holt alle 2 Stunden deine Fälligkeiten aus Moodle und legt sie als Karten mit Datum in dein Uni-Board (Spalte „Offen“, Kurs als Fach). Was du erledigst oder löschst, bleibt so.</p>
+    <ol class="muted gcsteps"><li>In Moodle oben auf <b>Kalender</b> (bzw. Dashboard → Kalender) gehen.</li><li>Unten bzw. im Menü <b>„Kalender importieren oder exportieren“ → „Kalender exportieren“</b>.</li>
+      <li>Termine: <b>„Alle Kurse“</b> (bzw. „Ereignisse zu Kursen“) · Zeitraum: <b>„Kürzlich und in den nächsten 60 Tagen“</b>.</li><li><b>„Kalender-URL abrufen“</b> → die angezeigte Adresse kopieren und hier einfügen.</li></ol>
+    <div class="field"><label>Moodle-Kalender-Adresse</label><input id="md_u" value="${esc(u)}" placeholder="https://…/calendar/export_execute.php?userid=…&authtoken=…" spellcheck="false" autocomplete="off"></div>
+    <p class="muted" style="font-size:12.5px">Die Adresse enthält einen persönlichen Schlüssel – sie wird nur in deinem privaten Daten-Repo gespeichert. Nicht weitergeben.</p>
+    <div class="row"><button class="primary" id="md_s">Speichern</button>${u?'<button type="button" id="md_d">Trennen</button>':''}<button type="button" id="md_c">Abbrechen</button></div><div id="md_m" class="muted"></div>`,'sm');
+  $('#md_c').onclick=closeModal;
+  $('#md_s').onclick=async()=>{const v=$('#md_u').value.trim();if(!/^https:\/\/.+(export_execute\.php|\.ics|calendar)/i.test(v)){$('#md_m').textContent='⚠ Das sieht nicht nach einer Moodle-Kalender-Adresse aus (…/calendar/export_execute.php?…).';return}
+    try{await ghWrite('config/moodle.json',{url:v,t:Date.now()},'Cortana: Moodle verbunden');md.cfg={url:v};md.st=null;closeModal();render();toast('✓ Gespeichert – die Abgaben erscheinen in 1–2 Minuten');
+      setTimeout(()=>{mdLoad().then(async()=>{if(typeof syncNow==='function')try{await syncNow()}catch(e){}if(view==='uni')render()})},120000)}catch(e){$('#md_m').textContent='⚠ '+e.message}};
+  if($('#md_d'))$('#md_d').onclick=async()=>{if(!confirm('Moodle trennen? Bereits übernommene Karten bleiben.'))return;try{await ghWrite('config/moodle.json',{url:'',t:Date.now()},'Cortana: Moodle getrennt');md.cfg=null;closeModal();render()}catch(e){$('#md_m').textContent='⚠ '+e.message}};
+}
 function uniView(){const {open,late}=kbStat(UNI);
   return `<div class="period"><span class="ptitle">Uni</span></div>
-  <p class="muted" style="text-align:center;margin:2px 0 0">${open.length?`${open.length} offen`+(late?` · <span class="neg">${late} überfällig</span>`:''):'Alles erledigt ✓'}</p>${kbBoard(UNI)}`}
+  <p class="muted" style="text-align:center;margin:2px 0 0">${open.length?`${open.length} offen`+(late?` · <span class="neg">${late} überfällig</span>`:''):'Alles erledigt ✓'}</p>${mdLine()}${kbBoard(UNI)}`}
 /* ---- Projekte: Übersicht aller Projekte, jedes mit eigenem Board ---- */
 let projSel=null,projArch=false;
 const projects=()=>(S.todo||[]).filter(x=>x.kind==='proj').sort((a,b)=>(a.ord||a.c||0)-(b.ord||b.c||0));
