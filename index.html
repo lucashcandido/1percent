@@ -110,6 +110,9 @@ select option{background:#0b0e15;color:var(--tx)}
 .card .v.neg{color:var(--neg)}
 .pos{color:var(--pos)}.neg{color:var(--neg)}
 h2{font:500 13px/1 var(--sans);color:var(--mut);letter-spacing:.02em;margin:34px 0 12px;display:flex;align-items:center;gap:12px}
+h2.fhead{cursor:pointer;user-select:none;-webkit-user-select:none;gap:8px}h2.fhead:hover{color:var(--tx,#dce8ff)}h2.fhead:focus-visible{outline:1px solid var(--acc);outline-offset:4px;border-radius:4px}
+.fchev{width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .18s;flex:none;opacity:.8}
+h2.fhead.shut .fchev{transform:rotate(-45deg)}h2.fhead.shut{margin-bottom:0}
 h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
 h4{margin:22px 0 8px;font:500 13px var(--sans);color:var(--mut)}
 main>.row strong{font:600 26px/1.1 var(--serif)!important;background:var(--chrome-tx);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -771,7 +774,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-19.5';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-20.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -2559,10 +2562,25 @@ function render(){
   if(view==='month'||view==='day')app.innerHTML=banner+monthView();
   else if(view==='year')app.innerHTML=banner+yearView();
   else app.innerHTML=banner+settingsView();
+  if(view==='month'||view==='day'||view==='year')finFold();
   bindView();
   const bs=$('#bannerSync');if(bs)bs.onclick=openData;
   updateSyncStatus();
 }
+/* Finanzen: jeder Abschnitt (Überschrift + Inhalt bis zur nächsten Überschrift) lässt sich einklappen; Zustand pro Gerät */
+const FOLD_KEY='1percent-fold';
+function foldSet(){try{return new Set(JSON.parse(localStorage.getItem(FOLD_KEY)||'[]'))}catch(e){return new Set()}}
+function finFold(){const shut=foldSet();
+  [...app.querySelectorAll(':scope > h2')].forEach(hd=>{
+    const key=hd.textContent.replace(/\(.*?\)/g,'').replace(/[+−\-]\s*$/,'').trim();if(!key)return;
+    const body=document.createElement('div');body.className='fbody';
+    while(hd.nextSibling&&!(hd.nextSibling.nodeType===1&&hd.nextSibling.tagName==='H2'))body.appendChild(hd.nextSibling);
+    hd.after(body);hd.classList.add('fhead');hd.dataset.fold=key;hd.setAttribute('role','button');hd.tabIndex=0;
+    const ch=document.createElement('span');ch.className='fchev';ch.setAttribute('aria-hidden','true');hd.prepend(ch);
+    const set=c=>{hd.classList.toggle('shut',c);body.hidden=c;hd.setAttribute('aria-expanded',String(!c))};set(shut.has(key));
+    const tog=e=>{if(e.target.closest('button,a,input,select,label'))return;if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();
+      const s=foldSet(),c=!s.has(key);c?s.add(key):s.delete(key);try{localStorage.setItem(FOLD_KEY,JSON.stringify([...s]))}catch(_){}set(c)};
+    hd.addEventListener('click',tog);hd.addEventListener('keydown',tog)})}
 const xferName=type=>(S.cats.find(c=>c.transfer&&catType(c)===type)||{}).name||'';
 const isXfer=t=>!!t.rb||!!t.category&&S.cats.some(c=>c.transfer&&c.name===t.category&&catType(c)===typeOf(t.amount));
 /* ============ Sparkonten (z. B. N26-Space „Immobilie“) ============
