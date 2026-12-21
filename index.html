@@ -872,7 +872,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-21.6';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-21.7';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -3631,10 +3631,10 @@ function mpDraw(fit){if(!MP.map)return;const m=mpMissions();MP.mk.forEach(k=>k.r
 function mpSelect(id,pan){MP.sel=id;const c=$('#mpCard');const o=mpMissions().find(v=>v.x.id===id);
   const w=$('#mpWrap');if(w)w.classList.toggle('sel',!!o);
   if(!o||!c){if(c)c.hidden=true;MP.sel=null;mpDraw();return}
-  const x=o.x,k=mpKm(x.loc),url=`https://maps.apple.com/?daddr=${x.loc.a},${x.loc.o}&q=${encodeURIComponent(x.loc.n)}`;
+  const x=o.x,k=mpKm(x.loc),url=`https://waze.com/ul?ll=${x.loc.a},${x.loc.o}&navigate=yes&zoom=17`;
   c.innerHTML=`<div class="mp-kick mp-${mpState(o.d)}">${mpState(o.d)==='late'?'Mission überfällig':'Mission'} · ${esc(mpKind(x))}</div><div class="mp-name">${esc(x.text)}</div>
     <div class="mp-info">${esc(mpWhen(o))}<br>📍 ${esc(x.loc.n)}${k!=null?` · ${mpKmTxt(k)} entfernt`:''}</div>
-    <div class="mp-btns"><a class="mp-go" href="${url}" target="_blank" rel="noopener">Route starten</a>${x.kind==='imp'?'':'<button type="button" id="mpDone" class="mp-ok">Erledigt</button>'}<button type="button" id="mpLoc">Ort ändern</button><button type="button" id="mpX" aria-label="Schließen">✕</button></div>`;
+    <div class="mp-btns"><a class="mp-go" href="${url}" target="_blank" rel="noopener">Route in Waze</a>${x.kind==='imp'?'':'<button type="button" id="mpDone" class="mp-ok">Erledigt</button>'}<button type="button" id="mpLoc">Ort ändern</button><button type="button" id="mpX" aria-label="Schließen">✕</button></div>`;
   c.hidden=false;
   $('#mpX').onclick=()=>mpSelect(null);$('#mpLoc').onclick=()=>mpPick(id);
   const d=$('#mpDone');if(d)d.onclick=()=>mpComplete(id);
