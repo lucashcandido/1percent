@@ -110,6 +110,62 @@ select option{background:#0b0e15;color:var(--tx)}
 .card .v.neg{color:var(--neg)}
 .pos{color:var(--pos)}.neg{color:var(--neg)}
 h2{font:500 13px/1 var(--sans);color:var(--mut);letter-spacing:.02em;margin:34px 0 12px;display:flex;align-items:center;gap:12px}
+.tdmapbar{display:flex;justify-content:center;margin-top:12px}
+.mp-entry{display:inline-flex;align-items:center;gap:8px;padding:8px 16px!important;border-radius:999px!important;border:1px solid rgba(255,200,40,.45)!important;background:rgba(255,200,40,.08)!important;color:#ffd84a!important;font-size:13px!important;letter-spacing:.06em}
+.mp-entry b{background:#ffcc1e;color:#111;border-radius:999px;padding:1px 7px;font-size:11.5px;font-style:normal}
+body.mpv{overflow:hidden}body.mpv .orb,body.mpv #orbCanvas{display:none}
+.mp-wrap{position:fixed;left:0;right:0;bottom:0;top:var(--mp-top,62px);z-index:4;background:#0b0e14;overflow:hidden}
+.mp-map,.mp-map.leaflet-container{position:absolute;inset:0;background:#0b0e14}
+.mp-map .leaflet-tile-pane{filter:brightness(1.25) contrast(1.08) saturate(1.6) hue-rotate(-6deg)}
+.mp-vig{position:absolute;inset:0;pointer-events:none;z-index:500;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
+.mp-top{position:absolute;top:14px;left:14px;right:14px;z-index:800;display:flex;align-items:center;gap:10px;pointer-events:none}
+.mp-top>*{pointer-events:auto}
+.mp-back,.mp-tog{background:rgba(8,10,16,.82)!important;border:1px solid rgba(255,255,255,.18)!important;color:#fff!important;border-radius:6px!important;padding:8px 12px!important;font-size:13px!important;backdrop-filter:blur(6px)}
+.mp-back{font-size:22px!important;line-height:1!important;padding:4px 12px 7px!important}
+.mp-ttl{flex:1;font:900 italic 26px/1 var(--serif);text-transform:uppercase;letter-spacing:.02em;color:#fff;text-shadow:0 2px 0 #000,0 0 18px rgba(0,0,0,.8)}
+.mp-ttl span{display:block;margin-top:4px;font:700 11px var(--sans);letter-spacing:.2em;color:#ffd84a;text-shadow:0 1px 0 #000}
+.mp-list{position:absolute;z-index:700;top:72px;left:14px;width:min(330px,calc(100vw - 28px));max-height:calc(100% - 180px);overflow:auto;background:rgba(6,8,12,.86);border:1px solid rgba(255,255,255,.12);border-radius:4px;padding:6px 0 10px;backdrop-filter:blur(8px);transition:transform .25s,opacity .25s}
+.mp-list.off{transform:translateX(-110%);opacity:0;pointer-events:none}
+.mp-h{font:800 italic 12px var(--serif);text-transform:uppercase;letter-spacing:.14em;color:#8a96ad;padding:10px 14px 6px}
+.mp-li{display:flex!important;gap:10px;align-items:flex-start;width:100%;text-align:left;background:transparent!important;border:0!important;border-left:3px solid transparent!important;border-radius:0!important;padding:8px 12px!important;color:#e9eef7!important;font-style:normal!important;text-transform:none!important;box-shadow:none!important}
+.mp-li:hover,.mp-li.on{background:rgba(255,204,30,.12)!important;border-left-color:#ffcc1e!important}
+.mp-li span{display:flex;flex-direction:column;gap:2px;min-width:0}.mp-li b{font:600 14px var(--sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-li small,.mp-nl small{font:500 12px var(--sans);color:#8f9bb3}
+.mp-dot{display:inline-block;flex:none;width:11px;height:11px;margin-top:4px;border-radius:50%;border:2px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.6)}
+.mp-dot.mp-today,.mp-today>.mp-dot{background:#ffcc1e}.mp-dot.mp-soon,.mp-soon>.mp-dot{background:#4aa3ff}.mp-dot.mp-late,.mp-late>.mp-dot{background:#ff4b4b}
+.mp-nl{display:flex;align-items:center;gap:10px;padding:6px 12px 6px 15px;color:#c9d2e3;font:500 13.5px var(--sans)}.mp-nl span{flex:1;display:flex;flex-direction:column;min-width:0}
+.mp-set{padding:4px 10px!important;font-size:12px!important;border-radius:4px!important}
+.mp-empty{margin:4px 14px 8px;font:500 13px/1.45 var(--sans);color:#8f9bb3}
+.mp-legend{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 14px 0;font:600 11.5px var(--sans);color:#8f9bb3}.mp-legend .mp-dot{margin:0 0 0 6px}.mp-legend .mp-dot:first-child{margin-left:0}
+.mp-blip{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:3px solid #000;box-shadow:0 0 0 2px rgba(255,255,255,.85),0 4px 10px rgba(0,0,0,.6);font:900 15px/1 var(--sans);color:#111;transition:transform .15s;cursor:pointer}
+.mp-blip.mp-today{background:#ffcc1e;animation:mpPulse 1.8s infinite}.mp-blip.mp-soon{background:#4aa3ff}.mp-blip.mp-late{background:#ff4b4b;color:#fff}
+.mp-blip.on{transform:scale(1.3);box-shadow:0 0 0 3px #fff,0 0 22px rgba(255,204,30,.9)}
+@keyframes mpPulse{0%{box-shadow:0 0 0 2px rgba(255,255,255,.85),0 0 0 0 rgba(255,204,30,.7)}70%{box-shadow:0 0 0 2px rgba(255,255,255,.85),0 0 0 16px rgba(255,204,30,0)}100%{box-shadow:0 0 0 2px rgba(255,255,255,.85),0 0 0 0 rgba(255,204,30,0)}}
+.mp-me{width:26px;height:26px;display:grid;place-items:center}.mp-me i{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #2b8cff;box-shadow:0 0 0 6px rgba(43,140,255,.25),0 0 14px rgba(43,140,255,.9)}
+.mp-card{position:absolute;z-index:800;left:50%;bottom:22px;transform:translateX(-50%);width:min(460px,calc(100vw - 24px));background:linear-gradient(180deg,rgba(10,12,18,.95),rgba(4,5,8,.95));border:1px solid rgba(255,255,255,.14);border-top:3px solid #ffcc1e;border-radius:4px;padding:14px 16px 14px;box-shadow:0 12px 40px rgba(0,0,0,.7);animation:mpIn .25s ease-out}
+@keyframes mpIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.mp-kick{font:800 italic 12px var(--serif);text-transform:uppercase;letter-spacing:.18em;color:#ffd84a}.mp-kick.mp-late{color:#ff6b6b}.mp-kick.mp-soon{color:#6db6ff}
+.mp-name{margin:4px 0 6px;font:900 italic 24px/1.1 var(--serif);text-transform:uppercase;color:#fff;text-shadow:0 2px 0 #000;overflow-wrap:anywhere}
+.mp-info{font:500 13.5px/1.5 var(--sans);color:#b9c3d6}
+.mp-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.mp-btns>*{padding:8px 12px!important;font-size:13px!important;border-radius:4px!important}
+.mp-go{background:#ffcc1e;color:#111!important;font:800 italic 13px var(--serif);text-transform:uppercase;text-decoration:none;letter-spacing:.04em}
+.mp-ok{background:rgba(70,200,120,.18)!important;border-color:rgba(70,200,120,.5)!important;color:#7dffb0!important}
+#mpX{margin-left:auto}
+.mp-msg{position:absolute;z-index:900;left:50%;top:76px;transform:translateX(-50%);background:rgba(0,0,0,.85);color:#fff;font:600 13px var(--sans);padding:8px 14px;border-radius:4px;opacity:0;pointer-events:none;transition:opacity .25s;max-width:90vw;text-align:center}.mp-msg.on{opacity:1}
+.mp-pass{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,.35),transparent 70%);animation:mpPassIn .35s ease-out}
+.mp-pass div{width:100%;padding:22px 0;text-align:center;background:linear-gradient(90deg,transparent,rgba(0,0,0,.82) 20%,rgba(0,0,0,.82) 80%,transparent)}
+.mp-pass b{display:block;font:900 italic clamp(34px,8vw,72px)/1 var(--serif);text-transform:uppercase;color:#ffcc1e;letter-spacing:.02em;text-shadow:0 3px 0 #000,0 0 30px rgba(255,204,30,.5)}
+.mp-pass span{display:block;margin-top:8px;font:700 14px var(--sans);letter-spacing:.18em;text-transform:uppercase;color:#fff}
+.mp-pass.out{opacity:0;transition:opacity .5s}
+@keyframes mpPassIn{from{opacity:0;transform:scale(1.15)}to{opacity:1;transform:none}}
+.mp-res{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto;margin:-4px 0 12px}
+.mp-opt{display:flex!important;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;text-transform:none!important;font-style:normal!important;padding:8px 10px!important}
+.mp-opt b{font:600 14px var(--sans)}.mp-opt small{font:500 12px var(--sans);color:var(--mut)}
+.leaflet-container{font-family:var(--sans)}.mp-map .leaflet-control-attribution{background:rgba(0,0,0,.6)!important;color:#8f9bb3!important;font-size:10px}.mp-map .leaflet-control-attribution a{color:#b9c3d6!important}
+.mp-map .leaflet-control-zoom a{background:rgba(8,10,16,.85)!important;color:#fff!important;border-color:rgba(255,255,255,.15)!important}
+.mp-map .leaflet-bottom.leaflet-right{margin-bottom:8px}
+@media(max-width:899px){.mp-card{bottom:calc(86px + env(safe-area-inset-bottom))}}
+@media(max-width:700px){.mp-ttl{font-size:21px}.mp-list{top:64px;max-height:calc(100% - 150px)}.mp-map .leaflet-control-zoom{display:none}}
 h2.fhead{cursor:pointer;user-select:none;-webkit-user-select:none;gap:8px}h2.fhead:hover{color:var(--tx,#dce8ff)}h2.fhead:focus-visible{outline:1px solid var(--acc);outline-offset:4px;border-radius:4px}
 .fchev{width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .18s;flex:none;opacity:.8}
 h2.fhead.shut .fchev{transform:rotate(-45deg)}h2.fhead.shut{margin-bottom:0}
@@ -774,7 +830,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-20.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-21.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -874,7 +930,7 @@ function migrateCats(){
    So lassen sich Änderungen von mehreren Geräten sauber zusammenführen. */
 function sig(t){return JSON.stringify([t.date,t.desc,t.amount,t.category,t.note||'',t.account||'',t.pend?1:0,t.rb||''])}
 function wsig(w){return JSON.stringify([w.ts,w.title||'',w.muscles||[],w.ex||[],w.note||'',w.kind||'',w.m||null])}
-function tsig(t){return JSON.stringify([t.date,t.text,!!t.done,t.c||0,t.kind||'',t.rep||'',t.time||'',t.col||'',t.fach||'',t.due||'',t.note||'',t.ord||0,t.tags||[],t.pin||0,t.title||'',t.sp||0,t.supp||''])}
+function tsig(t){return JSON.stringify([t.date,t.text,!!t.done,t.c||0,t.kind||'',t.rep||'',t.time||'',t.col||'',t.fach||'',t.due||'',t.note||'',t.ord||0,t.tags||[],t.pin||0,t.title||'',t.sp||0,t.supp||'',...(t.loc?[[t.loc.a,t.loc.o,t.loc.n]]:[]),...(t.whereTried?[t.whereTried]:[])])}
 function initSigs(){sigs={};S.tx.forEach(t=>sigs[t.id]=sig(t));tsigs={};(S.todo||[]).forEach(t=>tsigs[t.id]=tsig(t));wsigs={};(S.wo||[]).forEach(w=>wsigs[w.id]=wsig(w));ssig=JSON.stringify([S.cats,S.rules,S.access,S.ai,S.accounts,S.owner,S.fixed,S.fixDone,S.recv,S.pay,S.learn,S.savings,S.shared,S.bal,S.yoff,S.budgets,S.push])}
 function stamp(){
   const now=Date.now(),ids=new Set();
@@ -1768,6 +1824,7 @@ function voiceCommand(raw,conversational){
   if(mk&&!/^(einen termin|ein todo|eine aufgabe)\b/.test(mk[1])){const n=noteAdd(O(mk[1]));return conversational?'Okay, hab ich mir gemerkt.':say('Gemerkt')}
   if(/^(gedächtnis|notizen|meine notizen|was weißt du alles)( öffnen| zeigen| anzeigen)?$/.test(t)){go('notes');const n=notes().length;return conversational?(n?`Ich habe ${n===1?'eine Notiz':n+' Notizen'} gespeichert.`:'Ich habe mir noch nichts gemerkt.'):say('Gedächtnis')}
   if(conversational&&aiKey()&&/(was (weißt|weisst) du (über|zu|von)|was (hab|habe) ich (mir )?(zu|über) .* (notiert|gemerkt|aufgeschrieben)|hab ich (mir )?(was|etwas) (notiert|gemerkt)|erinnerst du dich)/.test(t))return null;
+  if(/^((meine )?missionen|missionskarte|(to ?dos?|aufgaben) auf (der|einer) karte|(zeig|öffne)( mir)? (meine )?(missionen|missionskarte|to ?dos? auf der karte)|karte)( öffnen| zeigen| anzeigen)?$/.test(t)){go('missions');const n=mpMissions().length;return say(n?`${n} aktive Mission${n===1?'':'en'} auf der Karte`:'Missionskarte – noch keine ToDo hat einen Ort')}
   if(/^((lern)?kabinen?( buchen)?|kabinenbuchung|lernraum( buchen)?|meine kabinen?)( öffnen| zeigen| anzeigen)?$/.test(t)){go('kabine');kbLoad().then(()=>{if(view==='kabine')flRerender()});return conversational?(kb.loadedAt?kabineSpeech():'Kabinenbuchung geöffnet.'):say('Kabinen')}
   if(/^((meine )?pakete|pakettracker|sendungen|wo (ist|sind) mein(e)? pakete?)( öffnen| zeigen| anzeigen)?\??$/.test(t)){go('parcels');pcLoad().then(()=>{if(view==='parcels')flRerender()});return conversational?(pc.loadedAt?parcelsSpeech():'Ich schaue nach deinen Paketen.'):say('Pakete')}
   if(/^(wohnungen|wohnungssuche|wohnungsliste|neue wohnungen|random)( öffnen| zeigen| anzeigen)?$/.test(t)){const r=/random/.test(t)?'random':'flats';go(r);flLoad().then(()=>{if(view===r)flRerender()});return conversational?flatsSpeech():say(r==='random'?'Random':'Wohnungssuche')}
@@ -2532,6 +2589,7 @@ document.addEventListener('keydown',e=>{if(view!=='hub'||$('#modalBg')||document
   else if(e.key==='Enter'&&!(document.activeElement&&document.activeElement.classList.contains('hm-item'))){e.preventDefault();hubNodes()[hubSel].go()}
   else if(e.key===' '&&!(document.activeElement&&document.activeElement.tagName==='BUTTON')){e.preventDefault();voiceNav()}});
 function render(){
+  if(view!=='missions'&&MP.map)mpStop();document.body.classList.toggle('mpv',view==='missions');
   followToday();
   ownerCatchUp();sharedCatchUp();
   const gs=$('#btnSettings');if(gs)gs.classList.toggle('active',view==='settings');
@@ -2547,6 +2605,7 @@ function render(){
   try{Orb.hub(null)}catch(e){}
   {const gu=$('#btnUni');if(gu)gu.classList.toggle('active',view==='uni');const gp=$('#btnProj');if(gp)gp.classList.toggle('active',view==='proj')}document.body.classList.toggle('uni',view==='uni'||view==='proj');
   if(view==='review'){app.innerHTML=banner+reviewView();bindView();document.body.classList.remove('wo','td');updateSyncStatus();const rr=$('#rRead');if(rr)rr.onclick=()=>{unlockAudio();speak(reviewSpeech())};return}
+  if(view==='missions'){app.innerHTML=missionsView();bindMissions();document.body.classList.remove('wo','td');['#btnWorkout','#btnUni','#btnProj','#btnFinance'].forEach(q=>{const x=$(q);if(x)x.classList.remove('active')});return}
   if(view!=='flats')flMarkVisited();
   if(view==='random'||view==='flats'||view==='parcels'||view==='kabine'){app.innerHTML=banner+(view==='random'?randomView():view==='parcels'?parcelsView():view==='kabine'?kabineView():flatsView());bindView();if(view==='random')bindRandom();else if(view==='parcels')bindParcels();else if(view==='kabine')bindKabine();else bindFlats();document.body.classList.remove('wo','td');updateSyncStatus();['#btnWorkout','#btnTodo','#btnUni','#btnProj','#btnFinance'].forEach(q=>{const x=$(q);if(x)x.classList.remove('active')});
     if(cfg()&&(!fl.loadedAt||Date.now()-fl.loadedAt>5*60000)&&!fl.loading)flLoad().then(()=>{if(view==='random'||view==='flats')flRerender()});
@@ -3297,7 +3356,8 @@ function todoView(){
       ${showDate?`<button type="button" class="tdmove" data-tdm="${x.id}" title="Auf heute verschieben">Heute</button>`:''}</div>`;
   return `<div class="period"><button id="tdPrev" class="navarrow" aria-label="Vorheriger Tag">&lt;</button><span class="ptitle${todoDay===t?'':' day'}" id="tdTitle" title="Zu heute">${tdLabel(todoDay)}</span><button id="tdNext" class="navarrow" aria-label="Nächster Tag">&gt;</button></div>
   ${sub?`<p class="muted" style="text-align:center;margin:2px 0 0">${sub}</p>`:todoDay!==t?`<div class="periodsub"><button id="tdToday" type="button" class="ovbtn">Zu heute</button></div>`:''}
-  <div class="card fixcard" style="margin-top:14px">
+  <div class="tdmapbar"><button type="button" id="tdMap" class="mp-entry">🗺 Missionskarte${(()=>{const n=mpMissions().length;return n?` <b>${n}</b>`:''})()}</button></div>
+  <div class="card fixcard" style="margin-top:10px">
     <form id="tdForm" class="row tdadd" autocomplete="off"><input id="tdIn" class="grow" placeholder="Neues ToDo …" enterkeyhint="done" aria-label="Neues ToDo"><button class="primary" type="submit">Hinzufügen</button></form>
     ${list.length?`<div class="fixbar" style="margin-top:14px"><div style="width:${done.length/list.length*100}%"></div></div>
       <div class="fixsum"><span>${open.length?`Offen: <b>${open.length}</b>`:'<b>Alles erledigt ✓</b>'}</span><span class="muted">${done.length} von ${list.length} erledigt</span></div>`:'<p class="muted" style="margin:12px 0 0">Noch nichts für diesen Tag. Schreib oben dein erstes ToDo rein.</p>'}
@@ -3416,16 +3476,141 @@ function editImp(id){
   $('#im_text').onkeydown=e=>{if(e.key==='Enter')$('#im_save').click()};
   if(id)$('#im_del').onclick=()=>{S.todo=S.todo.filter(v=>v.id!==id);save();closeModal();render()};
 }
+/* ===== Missionskarte: offene ToDos mit Ort als „Missionen“ auf einer dunklen Karte =====
+   Leaflet (cdnjs) + CARTO-Kacheln (dunkel), Ortssuche über OpenStreetMap/Nominatim (max. 1 Anfrage/s, Ergebnisse gecacht).
+   Ort am ToDo: x.loc={n:Name,a:Breite,o:Länge} (wird synchronisiert). Kalendertermine bringen x.where (Ort aus dem Kalender) mit –
+   der wird beim Öffnen der Karte automatisch in Koordinaten umgewandelt. */
+const MP={map:null,layer:null,me:null,meLL:null,watch:null,sel:null,list:true,geo:{},q:Promise.resolve(),busy:false};
+try{MP.geo=JSON.parse(localStorage.getItem('1percent-geo')||'{}')}catch(e){}
+const MP_HOME=[53.5655,9.9845]; /* Hamburg (Uni) – Start, solange der Standort fehlt */
+function mpLib(){if(window.L)return Promise.resolve();if(MP.lib)return MP.lib;
+  MP.lib=new Promise((res,rej)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(c);
+    const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';s.onload=()=>res();s.onerror=()=>{MP.lib=null;rej(new Error('Karte konnte nicht geladen werden (offline?)'))};document.head.appendChild(s)});
+  return MP.lib}
+/* Nominatim: nacheinander, mind. 1,1 s Abstand */
+function mpSearch(q,limit=6){const key=limit+'|'+q.toLowerCase().trim();if(MP.geo[key])return Promise.resolve(MP.geo[key]);
+  const job=MP.q.then(async()=>{const c=MP.meLL||{lat:MP_HOME[0],lng:MP_HOME[1]};
+    const u=`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=${limit}&accept-language=de&countrycodes=de&viewbox=${c.lng-.6},${c.lat+.35},${c.lng+.6},${c.lat-.35}&q=${encodeURIComponent(q)}`;
+    const r=await fetch(u,{headers:{Accept:'application/json'}});if(!r.ok)throw new Error('Ortssuche nicht erreichbar ('+r.status+')');
+    const d=(await r.json()).map(x=>({n:(x.name||x.display_name.split(',')[0]).trim(),full:x.display_name.split(',').slice(0,4).join(',').trim(),a:+(+x.lat).toFixed(6),o:+(+x.lon).toFixed(6)}));
+    MP.geo[key]=d;try{const k=Object.keys(MP.geo);if(k.length>300)k.slice(0,100).forEach(x=>delete MP.geo[x]);localStorage.setItem('1percent-geo',JSON.stringify(MP.geo))}catch(e){}return d});
+  MP.q=job.catch(()=>{}).then(()=>new Promise(r=>setTimeout(r,1100)));return job}
+function mpDate(x,t){return x.kind==='imp'?impNext(x,t):x.kind==='uni'?(x.due||x.date):x.date}
+function mpOpen(x){return x.kind==='uni'?x.col!=='fertig':x.kind==='imp'?true:!x.done&&!x.kind}
+function mpAll(){const t=todayISO(),lo=shiftDay(t,-30),hi=shiftDay(t,30);
+  return (S.todo||[]).filter(x=>(!x.kind||x.kind==='imp'||x.kind==='uni')&&mpOpen(x)).map(x=>({x,d:mpDate(x,t)})).filter(o=>o.d&&o.d>=lo&&o.d<=hi)
+    .sort((a,b)=>a.d.localeCompare(b.d)||(a.x.time||'99').localeCompare(b.x.time||'99'))}
+const mpOnline=w=>/https?:|zoom|teams|meet\.|webex|online|discord|skype/i.test(w||'');
+function mpMissions(){return mpAll().filter(o=>o.x.loc)}
+function mpNoLoc(){const t=todayISO();return mpAll().filter(o=>!o.x.loc&&!o.x.kind&&o.d<=shiftDay(t,1)&&(!o.x.where||mpOpen(o.x)))}
+function mpState(d){const t=todayISO();return d<t?'late':d===t?'today':'soon'}
+function mpKm(l){if(!MP.meLL||!l)return null;const R=6371,r=Math.PI/180,dA=(l.a-MP.meLL.lat)*r,dO=(l.o-MP.meLL.lng)*r;
+  const h=Math.sin(dA/2)**2+Math.cos(MP.meLL.lat*r)*Math.cos(l.a*r)*Math.sin(dO/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+const mpKmTxt=k=>k==null?'':k<1?Math.round(k*1000/10)*10+' m':k.toFixed(k<10?1:0).replace('.',',')+' km';
+function mpWhen(o){const t=todayISO();const d=o.d===t?'Heute':o.d===shiftDay(t,1)?'Morgen':o.d<t?'Überfällig seit '+dateDE(o.d):new Date(o.d+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'numeric'});
+  return d+(o.x.time?' · '+o.x.time:'')}
+const mpKind=x=>x.kind==='uni'?'Uni':x.kind==='imp'?(x.src==='moodle'?'Abgabe':'Termin'):x.src==='gcal'?'Kalender':'ToDo';
+/* Kalender-Orte („where“) automatisch auflösen – höchstens 6 pro Öffnen */
+async function mpAutoGeo(){if(MP.busy)return;MP.busy=true;let n=0,ch=0;
+  try{for(const o of mpAll()){if(n>=6)break;const x=o.x;if(x.loc||!x.where||mpOnline(x.where)||x.whereTried===x.where)continue;n++;
+      try{const r=await mpSearch(x.where,1);x.whereTried=x.where;if(r[0]){x.loc={n:x.where.split(',')[0].slice(0,60),a:r[0].a,o:r[0].o,auto:1};ch++}}catch(e){break}}}
+  finally{MP.busy=false}
+  if(ch){save();if(view==='missions')mpDraw()}}
+function missionsView(){const m=mpMissions(),nl=mpNoLoc();
+  return `<div class="mp-wrap" id="mpWrap"><div id="mpMap" class="mp-map" aria-label="Missionskarte"></div>
+  <div class="mp-vig" aria-hidden="true"></div>
+  <div class="mp-top"><button type="button" class="mp-back" id="mpBack" aria-label="Zurück zu den ToDos">‹</button><div class="mp-ttl">Missionen<span>${m.length?m.length+' aktiv':'keine aktiv'}</span></div>
+    <button type="button" class="mp-tog" id="mpTog" aria-expanded="${MP.list}">${MP.list?'Liste ausblenden':'Liste'}</button><button type="button" class="mp-tog" id="mpMe" title="Zu meinem Standort">◎</button></div>
+  <aside class="mp-list${MP.list?'':' off'}" id="mpList">${mpListHtml(m,nl)}</aside>
+  <div class="mp-card" id="mpCard" hidden></div>
+  <div class="mp-msg" id="mpMsg"></div></div>`}
+function mpListHtml(m,nl){
+  const it=o=>`<button type="button" class="mp-li mp-${mpState(o.d)}${MP.sel===o.x.id?' on':''}" data-mpid="${o.x.id}"><i class="mp-dot"></i><span><b>${esc(o.x.text)}</b><small>${esc(mpWhen(o))} · ${esc(o.x.loc.n)}${MP.meLL?' · '+mpKmTxt(mpKm(o.x.loc)):''}</small></span></button>`;
+  return `<div class="mp-h">Aktive Missionen</div>${m.length?m.map(it).join(''):'<p class="mp-empty">Noch keine ToDo hat einen Ort. Gib einer unten einen Ort – dann erscheint sie hier als Mission.</p>'}
+  ${nl.length?`<div class="mp-h">Ohne Ort (${nl.length})</div>${nl.map(o=>`<div class="mp-nl"><span>${esc(o.x.text)}<small>${esc(mpWhen(o))}</small></span><button type="button" class="mp-set" data-mploc="${o.x.id}">Ort</button></div>`).join('')}`:''}
+  <p class="mp-legend"><i class="mp-dot mp-today"></i>Heute <i class="mp-dot mp-soon"></i>Demnächst <i class="mp-dot mp-late"></i>Überfällig</p>`}
+function mpIcon(o){const s=mpState(o.d),l=(o.x.text.match(/[A-Za-zÄÖÜäöü0-9]/)||['?'])[0].toUpperCase();
+  return L.divIcon({className:'',html:`<div class="mp-blip mp-${s}${MP.sel===o.x.id?' on':''}"><span>${esc(l)}</span></div>`,iconSize:[34,34],iconAnchor:[17,17]})}
+function mpDraw(fit){if(!MP.map)return;const m=mpMissions();MP.layer.clearLayers();
+  m.forEach(o=>{const mk=L.marker([o.x.loc.a,o.x.loc.o],{icon:mpIcon(o),title:o.x.text,keyboard:true,zIndexOffset:MP.sel===o.x.id?1000:0}).addTo(MP.layer);mk.on('click',()=>mpSelect(o.x.id,true))});
+  const ls=$('#mpList');if(ls){ls.innerHTML=mpListHtml(m,mpNoLoc());mpBindList()}
+  const tt=$('.mp-ttl span');if(tt)tt.textContent=m.length?m.length+' aktiv':'keine aktiv';
+  if(fit){const pts=m.map(o=>[o.x.loc.a,o.x.loc.o]);if(MP.meLL)pts.push([MP.meLL.lat,MP.meLL.lng]);
+    if(pts.length>1)MP.map.fitBounds(pts,{padding:[70,70],maxZoom:15});else if(pts.length)MP.map.setView(pts[0],14)}
+  if(MP.sel&&!m.some(o=>o.x.id===MP.sel))mpSelect(null)}
+function mpSelect(id,pan){MP.sel=id;const c=$('#mpCard');const o=mpMissions().find(v=>v.x.id===id);
+  if(!o||!c){if(c)c.hidden=true;MP.sel=null;mpDraw();return}
+  const x=o.x,k=mpKm(x.loc),url=`https://maps.apple.com/?daddr=${x.loc.a},${x.loc.o}&q=${encodeURIComponent(x.loc.n)}`;
+  c.innerHTML=`<div class="mp-kick mp-${mpState(o.d)}">${mpState(o.d)==='late'?'Mission überfällig':'Mission'} · ${esc(mpKind(x))}</div><div class="mp-name">${esc(x.text)}</div>
+    <div class="mp-info">${esc(mpWhen(o))}<br>📍 ${esc(x.loc.n)}${k!=null?` · ${mpKmTxt(k)} entfernt`:''}</div>
+    <div class="mp-btns"><a class="mp-go" href="${url}" target="_blank" rel="noopener">Route starten</a>${x.kind==='imp'?'':'<button type="button" id="mpDone" class="mp-ok">Erledigt</button>'}<button type="button" id="mpLoc">Ort ändern</button><button type="button" id="mpX" aria-label="Schließen">✕</button></div>`;
+  c.hidden=false;
+  $('#mpX').onclick=()=>mpSelect(null);$('#mpLoc').onclick=()=>mpPick(id);
+  const d=$('#mpDone');if(d)d.onclick=()=>mpComplete(id);
+  if(pan)MP.map.flyTo([x.loc.a,x.loc.o],Math.max(MP.map.getZoom(),15),{duration:.8});mpDraw()}
+function mpComplete(id){const x=S.todo.find(v=>v.id===id);if(!x)return;
+  if(x.kind==='uni'){x.col='fertig';x.done=Date.now()}else{if(typeof suppStock==='function')suppStock(x,true);x.done=Date.now()}
+  save();MP.sel=null;const c=$('#mpCard');if(c)c.hidden=true;
+  const b=document.createElement('div');b.className='mp-pass';b.innerHTML=`<div><b>Mission erfüllt</b><span>${esc(x.text)}</span></div>`;document.body.appendChild(b);
+  setTimeout(()=>b.classList.add('out'),2100);setTimeout(()=>b.remove(),2700);mpDraw()}
+function mpBindList(){document.querySelectorAll('[data-mpid]').forEach(b=>b.onclick=()=>{mpSelect(b.dataset.mpid,true);if(matchMedia('(max-width:700px)').matches){MP.list=false;mpListToggle()}});
+  document.querySelectorAll('[data-mploc]').forEach(b=>b.onclick=()=>mpPick(b.dataset.mploc))}
+function mpListToggle(){const l=$('#mpList'),t=$('#mpTog');if(l)l.classList.toggle('off',!MP.list);if(t){t.textContent=MP.list?'Liste ausblenden':'Liste';t.setAttribute('aria-expanded',MP.list)}}
+function mpLocate(fly){if(!navigator.geolocation){mpMsg('Standort wird hier nicht unterstützt');return}
+  if(MP.watch==null)MP.watch=navigator.geolocation.watchPosition(p=>{const first=!MP.meLL;MP.meLL={lat:p.coords.latitude,lng:p.coords.longitude};
+      if(MP.map){const ic=L.divIcon({className:'',html:'<div class="mp-me"><i></i></div>',iconSize:[26,26],iconAnchor:[13,13]});
+        if(!MP.me)MP.me=L.marker([MP.meLL.lat,MP.meLL.lng],{icon:ic,interactive:false,zIndexOffset:2000}).addTo(MP.map);else MP.me.setLatLng([MP.meLL.lat,MP.meLL.lng]);
+        if(first){mpDraw(!MP.sel);if(MP.sel)mpSelect(MP.sel)}}},
+    e=>{if(e.code===1)mpMsg('Standort nicht erlaubt – die Karte geht trotzdem, nur ohne „Du bist hier“');},{enableHighAccuracy:true,maximumAge:15000,timeout:20000});
+  if(fly&&MP.meLL&&MP.map)MP.map.flyTo([MP.meLL.lat,MP.meLL.lng],15,{duration:.8})}
+function mpMsg(t){const m=$('#mpMsg');if(!m)return;m.textContent=t;m.classList.add('on');clearTimeout(MP.mt);MP.mt=setTimeout(()=>m.classList.remove('on'),4200)}
+function mpStop(){if(MP.watch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(MP.watch);MP.watch=null;if(MP.map){MP.map.remove();MP.map=null;MP.me=null;MP.layer=null}}
+async function bindMissions(){
+  $('#mpBack').onclick=()=>{view='todo';render();scrollTo(0,0)};
+  $('#mpTog').onclick=()=>{MP.list=!MP.list;mpListToggle()};
+  $('#mpMe').onclick=()=>{if(!MP.meLL)mpMsg('Suche deinen Standort …');mpLocate(true)};
+  mpBindList();
+  try{await mpLib()}catch(e){mpMsg('⚠ '+e.message);return}
+  if(view!=='missions'||!$('#mpMap'))return;
+  mpStop();
+  MP.map=L.map('mpMap',{zoomControl:false,attributionControl:true,worldCopyJump:true}).setView(MP_HOME,12);
+  L.control.zoom({position:'bottomright'}).addTo(MP.map);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,
+    attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'}).addTo(MP.map);
+  MP.layer=L.layerGroup().addTo(MP.map);MP.map.on('click',()=>{if(MP.sel)mpSelect(null)});
+  mpDraw(true);if(MP.sel)mpSelect(MP.sel);
+  mpLocate(false);mpAutoGeo();
+}
+/* Ort für ein ToDo wählen: Suche (OSM) oder aktueller Standort */
+function mpPick(id,after){const x=S.todo.find(v=>v.id===id);if(!x)return;
+  modal(`<h3>Ort für „${esc(x.text.slice(0,40))}“</h3>
+    <div class="field"><label>Ort, Adresse oder Laden suchen</label><input id="mp_q" value="${esc(x.loc?x.loc.n:(x.where&&!mpOnline(x.where)?x.where:''))}" placeholder="z. B. Edeka Niendorf, Bundesstraße 55, DHL Packstation …" autocomplete="off"></div>
+    <div id="mp_r" class="mp-res"></div>
+    <div class="row"><button type="button" id="mp_here">📍 Mein Standort</button><span class="grow"></span>${x.loc?'<button type="button" class="danger" id="mp_rm">Ort entfernen</button>':''}<button type="button" id="mp_c">Abbrechen</button></div>`,'sm');
+  const done=()=>{save();closeModal();if(after)after();else if(view==='missions'){mpDraw(false);mpSelect(id,true)}else render()};
+  const set=l=>{x.loc=l;if(x.where)x.whereTried=x.where;done()};
+  $('#mp_c').onclick=closeModal;if($('#mp_rm'))$('#mp_rm').onclick=()=>{delete x.loc;if(x.where)x.whereTried=x.where;if(MP.sel===id)MP.sel=null;done()};
+  $('#mp_here').onclick=()=>{const r=$('#mp_r');if(!navigator.geolocation){r.textContent='Standort wird nicht unterstützt';return}r.textContent='Suche Standort …';
+    navigator.geolocation.getCurrentPosition(p=>set({n:'Mein Standort',a:+p.coords.latitude.toFixed(6),o:+p.coords.longitude.toFixed(6)}),e=>{r.textContent=e.code===1?'Standort nicht erlaubt.':'Standort nicht gefunden.'},{enableHighAccuracy:true,timeout:15000})};
+  let tm;const run=async()=>{const q=$('#mp_q').value.trim(),r=$('#mp_r');if(q.length<3){r.innerHTML='';return}r.innerHTML='<p class="muted">Suche …</p>';
+    try{const l=await mpSearch(q);if($('#mp_q')&&$('#mp_q').value.trim()!==q)return;
+      r.innerHTML=l.length?l.map((v,i)=>`<button type="button" class="mp-opt" data-i="${i}"><b>${esc(v.n)}</b><small>${esc(v.full)}${MP.meLL?' · '+mpKmTxt(mpKm(v)):''}</small></button>`).join(''):'<p class="muted">Nichts gefunden – versuch es mit Straße oder Stadtteil.</p>';
+      r.querySelectorAll('.mp-opt').forEach(b=>b.onclick=()=>{const v=l[+b.dataset.i];set({n:v.n,a:v.a,o:v.o})})}
+    catch(e){r.innerHTML=`<p class="muted">⚠ ${esc(e.message)}</p>`}};
+  $('#mp_q').oninput=()=>{clearTimeout(tm);tm=setTimeout(run,700)};$('#mp_q').onkeydown=e=>{if(e.key==='Enter'){clearTimeout(tm);run()}};
+  setTimeout(()=>{const q=$('#mp_q');if(q){q.focus();if(q.value)run()}},50)}
 function editTodo(id){
   const x=S.todo.find(v=>v.id===id);if(!x)return;
   if(x.src==='supp'&&S.todo.some(v=>v.id===x.supp))return editSupp(x.supp);
   modal(`<h3>ToDo bearbeiten</h3>
     <div class="field"><label>ToDo</label><input id="td_text" value="${esc(x.text)}"></div>
     <div class="field"><label>Tag</label><input id="td_date" type="date" value="${x.date}"></div>
+    <div class="field"><label>Ort (für die Missionskarte)</label><div class="row" style="margin:0"><span class="grow muted" id="td_loc">${x.loc?'📍 '+esc(x.loc.n):x.where?'📅 '+esc(x.where):'Kein Ort'}</span><button type="button" id="td_locb">${x.loc?'Ändern':'Ort festlegen'}</button></div></div>
     <div class="row"><button class="primary" id="td_save">Speichern</button><button id="td_cancel">Abbrechen</button><span class="grow"></span><button class="danger" id="td_del">Löschen</button></div>`,'sm');
   $('#td_cancel').onclick=closeModal;
   $('#td_save').onclick=()=>{const t=$('#td_text').value.trim();if(!t)return toast('Bitte einen Text eingeben');x.text=t;if($('#td_date').value)x.date=$('#td_date').value;save();closeModal();render()};
   $('#td_text').onkeydown=e=>{if(e.key==='Enter')$('#td_save').click()};
+  $('#td_locb').onclick=()=>{const t=$('#td_text').value.trim();if(t)x.text=t;if($('#td_date').value)x.date=$('#td_date').value;mpPick(id,()=>editTodo(id))};
   $('#td_del').onclick=()=>{S.todo=S.todo.filter(v=>v.id!==id);save();closeModal();render()};
 }
 function bindTodo(){
@@ -3435,6 +3620,7 @@ function bindTodo(){
   document.querySelectorAll('[data-imptab]').forEach(b=>b.onclick=()=>{impTab=b.dataset.imptab;const y=scrollY;render();scrollTo(0,y)});on('#suppAdd',()=>editSupp(null));
   document.querySelectorAll('[data-supp]').forEach(r=>{const go=()=>editSupp(r.dataset.supp);r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter')go()}});
   document.querySelectorAll('[data-imp]').forEach(r=>{const go=()=>editImp(r.dataset.imp);r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter')go()}});
+  on('#tdMap',()=>{view='missions';render()});
   on('#tdPrev',()=>{todoDay=shiftDay(todoDay,-1);render()});
   on('#tdNext',()=>{todoDay=shiftDay(todoDay,1);render()});
   on('#tdTitle',()=>{todoDay=todayISO();render()});on('#tdToday',()=>{todoDay=todayISO();render()});
@@ -4594,7 +4780,7 @@ const ASST_TOOLS=[
  {name:'search_notes',description:'Durchsucht die Notizen im Gedächtnis des Nutzers. Nutze es bei Fragen wie „was weißt du über …“, „was hab ich mir zu … notiert“ oder wenn persönliches Wissen helfen könnte.',input_schema:{type:'object',required:['query'],properties:{query:{type:'string'}}}},
  {name:'update_note',description:'Ändert eine Notiz (id aus search_notes) oder löscht sie mit delete:true.',input_schema:{type:'object',required:['id'],properties:{id:{type:'string'},text:{type:'string'},tags:{type:'array',items:{type:'string'}},pin:{type:'boolean'},delete:{type:'boolean'}}}},
  {name:'navigate',description:'Öffnet eine Ansicht der App auf dem Bildschirm des Nutzers. Nutze es immer, wenn er etwas sehen, öffnen, anzeigen oder hingehen möchte. Kombinierbar mit Suche, Kategorie- und Konto-Filter und der Overview (Diagramme).',
-  input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','overview','wochenrueckblick','random','wohnungssuche','pakete','kabinen','gedaechtnis','finanzen_monat','finanzen_tag','finanzen_jahr','todos','uni','projekte','training','einstellungen','sync_daten']},
+  input_schema:{type:'object',required:['view'],properties:{view:{type:'string',enum:['start','overview','wochenrueckblick','random','wohnungssuche','pakete','kabinen','missionskarte','gedaechtnis','finanzen_monat','finanzen_tag','finanzen_jahr','todos','uni','projekte','training','einstellungen','sync_daten']},
    month:{type:'string',description:'YYYY-MM'},day:{type:'string',description:'YYYY-MM-DD'},year:{type:'integer'},search:{type:'string',description:'Suchtext für die Buchungsliste; leer = Suche zurücksetzen'},
    project:{type:'string',description:'bei view=projekte: Name des Projekts, dessen Board geöffnet wird'},category:{type:'string',description:'Kategorie-Filter; leer = alle'},account:{type:'string',description:'Konto-Filter; leer = alle Konten'},overview:{type:'boolean',description:'Overview mit Diagrammen öffnen'}}}},
  {name:'add_rule',description:'Legt eine Stichwort-Regel für künftige Importe an (Beschreibung enthält Stichwort → Kategorie).',
@@ -4745,6 +4931,7 @@ function navRun(a){
   if(v==='start'){goHome();return {ok:true,view:'start'}}
   if(v==='todos'){todoDay=a.day&&/^\d{4}-\d\d-\d\d$/.test(a.day)?a.day:now;view='todo';render();scrollTo(0,0);return {ok:true,view:'todos',day:todoDay}}
   if(v==='training'){woSel=a.day&&/^\d{4}-\d\d-\d\d$/.test(a.day)?a.day:now;view='workout';render();scrollTo(0,0);return {ok:true,view:'training',day:woSel}}
+  if(v==='missionskarte'){view='missions';render();const m=mpMissions();return {ok:true,zusammenfassung:m.length?`${m.length} Missionen mit Ort: `+m.slice(0,6).map(o=>o.x.text+' ('+o.x.loc.n+')').join(', '):'Noch keine ToDo hat einen Ort.'}}
   if(v==='kabinen'){view='kabine';render();scrollTo(0,0);kbLoad().then(()=>{if(view==='kabine')flRerender()});return {ok:true,zusammenfassung:kb.loadedAt?kabineSpeech():'Kabinenbuchung geöffnet.'}}
   if(v==='pakete'){view='parcels';render();scrollTo(0,0);pcLoad().then(()=>{if(view==='parcels')flRerender()});return {ok:true,zusammenfassung:pc.loadedAt?parcelsSpeech():'Pakete geöffnet.'}}
   if(v==='random'||v==='wohnungssuche'){view=v==='random'?'random':'flats';render();scrollTo(0,0);flLoad().then(()=>{if(view==='random'||view==='flats')flRerender()});return {ok:true,zusammenfassung:fl.loadedAt?flatsSpeech():'Wohnungssuche geöffnet.'}}
@@ -5713,7 +5900,7 @@ startAccess();
 if(cfg())syncNow().then(()=>publishAccess()).catch(()=>{});
 if(cfg()){bankReturn();loadBank()}
 spReturn();msReturn();setTimeout(msKeepAlive,2500);
-(()=>{const v=new URLSearchParams(location.search).get('v');if(!v)return;history.replaceState(null,'',location.pathname);const map={kabine:'kabine',parcels:'parcels',flats:'flats',random:'random',brief:'brief',review:'review',todo:'todo',uni:'uni',month:'month',notes:'notes'};if(map[v]&&!isLocked()){if(v==='todo')todoDay=todayISO();if(v==='month')curMonth=todayISO().slice(0,7);view=map[v];render()}})();
+(()=>{const v=new URLSearchParams(location.search).get('v');if(!v)return;history.replaceState(null,'',location.pathname);const map={map:'missions',missionen:'missions',kabine:'kabine',parcels:'parcels',flats:'flats',random:'random',brief:'brief',review:'review',todo:'todo',uni:'uni',month:'month',notes:'notes'};if(map[v]&&!isLocked()){if(v==='todo')todoDay=todayISO();if(v==='month')curMonth=todayISO().slice(0,7);view=map[v];render()}})();
 setTimeout(budgetCheck,8000);setTimeout(chatPull,5000);
 setTimeout(()=>inboxRun(false),6000);setInterval(()=>{if(!document.hidden)inboxRun(false)},5*60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncNow();checkUpdate();if(!$('#modalBg')&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))){const y=scrollY;render();scrollTo(0,y)}}});
