@@ -872,7 +872,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-21.11';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-21.12';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1973,7 +1973,7 @@ function voiceCommand(raw,conversational){
 const isHud=()=>getTheme()==='hud';
 function hubNodes(){
   const t=todayISO(),m=t.slice(0,7),sm=sums(S.tx.filter(x=>x.date.startsWith(m)));
-  const td=(S.todo||[]).filter(x=>!x.kind),open=td.filter(x=>x.date===t&&!x.done).length,late=td.filter(x=>x.src!=='gcal'&&!x.done&&x.date<t).length;
+  const td=(S.todo||[]).filter(x=>!x.kind),open=td.filter(x=>x.date===t&&!x.done).length,late=0;
   const lw=(S.wo||[]).filter(w=>!w.kind&&w.ts).sort((a,b)=>b.ts.localeCompare(a.ts))[0];
   const ago=lw?Math.floor((Date.parse(t)-Date.parse(lw.ts.slice(0,10)))/864e5):null;
   const go=v=>()=>{if(v==='todo')todoDay=t;if(v==='workout')woSel=t;view=v;render();scrollTo(0,0)};
@@ -2542,7 +2542,7 @@ function briefData(){
   const todos=(S.todo||[]).filter(x=>!x.kind);
   const events=todos.filter(x=>x.src==='gcal'&&x.date===t).sort((a,b)=>String(a.time||'').localeCompare(String(b.time||'')));
   const open=todoList(t).filter(x=>x.src!=='gcal'),done=todos.filter(x=>x.date===t&&x.done&&x.src!=='gcal').length;
-  const late=todos.filter(x=>x.src!=='gcal'&&!x.done&&x.date<t).sort((a,b)=>a.date.localeCompare(b.date));
+  const late=[];  /* überfällige ToDos zeigt die Overview bewusst nicht an */
   const uni=uniCards().filter(x=>x.col!=='fertig'&&x.due&&x.due<=in7).sort(uniSort);
   const pcards=projects().filter(p=>!p.done).flatMap(p=>kbCards(projCtx(p)).filter(x=>x.col!=='fertig'&&x.due&&x.due<=in7).map(x=>({...x,proj:p.text}))).sort(uniSort);
   const mt=S.tx.filter(x=>x.date.startsWith(m)),sm=sums(mt),today=S.tx.filter(x=>x.date===t&&x.amount<0&&!isXfer(x)),spent=today.reduce((a,x)=>a+x.amount,0),pend=S.tx.filter(x=>x.pend).length;
@@ -3576,7 +3576,7 @@ function mpSearch(q,limit=6){const key=limit+'|'+q.toLowerCase().trim();if(MP.ge
   MP.q=job.catch(()=>{}).then(()=>new Promise(r=>setTimeout(r,1100)));return job}
 function mpDate(x,t){return x.kind==='imp'?impNext(x,t):x.kind==='uni'?(x.due||x.date):x.date}
 function mpOpen(x){return x.kind==='uni'?x.col!=='fertig':x.kind==='imp'?true:!x.done&&!x.kind}
-function mpAll(){const t=todayISO(),lo=shiftDay(t,-30),hi=shiftDay(t,30);
+function mpAll(){const t=todayISO(),lo=t,hi=shiftDay(t,30);  /* nur heute und künftig – Überfälliges bleibt weg */
   return (S.todo||[]).filter(x=>(!x.kind||x.kind==='imp'||x.kind==='uni')&&mpOpen(x)).map(x=>({x,d:mpDate(x,t)})).filter(o=>o.d&&o.d>=lo&&o.d<=hi)
     .sort((a,b)=>a.d.localeCompare(b.d)||(a.x.time||'99').localeCompare(b.x.time||'99'))}
 const mpOnline=w=>/https?:|zoom|teams|meet\.|webex|online|discord|skype/i.test(w||'');
@@ -3616,7 +3616,7 @@ function mpListHtml(m,nl){
   const it=o=>`<button type="button" class="mp-li mp-${mpState(o.d)}${MP.sel===o.x.id?' on':''}" data-mpid="${o.x.id}"><i class="mp-dot"></i><span><b>${esc(o.x.text)}</b><small>${esc(mpWhen(o))} · ${esc(o.x.loc.n)}${MP.meLL?' · '+mpKmTxt(mpKm(o.x.loc)):''}</small></span></button>`;
   return `<div class="mp-h">Aktive Missionen</div>${m.length?m.map(it).join(''):'<p class="mp-empty">Noch keine ToDo hat einen Ort. Gib einer unten einen Ort – dann erscheint sie hier als Mission.</p>'}
   ${nl.length?`<div class="mp-h">Ohne Ort (${nl.length})</div>${nl.map(o=>`<div class="mp-nl"><span>${esc(o.x.text)}<small>${esc(mpWhen(o))}</small></span><button type="button" class="mp-set" data-mploc="${o.x.id}">Ort</button></div>`).join('')}`:''}
-  <p class="mp-legend"><i class="mp-dot mp-today"></i>Heute <i class="mp-dot mp-soon"></i>Demnächst <i class="mp-dot mp-late"></i>Überfällig</p>`}
+  <p class="mp-legend"><i class="mp-dot mp-today"></i>Heute <i class="mp-dot mp-soon"></i>Demnächst</p>`}
 function mpEl(o){const s=mpState(o.d),l=(o.x.text.match(/[A-Za-zÄÖÜäöü0-9]/)||['?'])[0].toUpperCase(),e=document.createElement('button');
   e.type='button';e.className=`mp-blip mp-${s}${MP.sel===o.x.id?' on':''}`;e.title=o.x.text;e.setAttribute('aria-label','Mission: '+o.x.text);e.innerHTML=`<span>${esc(l)}</span>`;
   e.onclick=ev=>{ev.stopPropagation();mpSelect(o.x.id,true)};if(MP.sel===o.x.id)e.style.zIndex=5;return e}
