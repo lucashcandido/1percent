@@ -116,7 +116,7 @@ h2{font:500 13px/1 var(--sans);color:var(--mut);letter-spacing:.02em;margin:34px
 body.mpv{overflow:hidden}body.mpv .orb,body.mpv #orbCanvas{display:none}
 .mp-wrap{position:fixed;left:0;right:0;bottom:0;top:var(--mp-top,62px);z-index:4;background:#0b0e14;overflow:hidden}
 .mp-map,.mp-map.leaflet-container{position:absolute;inset:0;background:#0b0e14}
-.mp-map .leaflet-tile-pane{filter:brightness(1.25) contrast(1.08) saturate(1.6) hue-rotate(-6deg)}
+.mp-map .leaflet-tile-pane{filter:invert(1) hue-rotate(195deg) brightness(.82) contrast(1.15) saturate(.55)}
 .mp-vig{position:absolute;inset:0;pointer-events:none;z-index:500;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
 .mp-top{position:absolute;top:14px;left:14px;right:14px;z-index:800;display:flex;align-items:center;gap:10px;pointer-events:none}
 .mp-top>*{pointer-events:auto}
@@ -830,7 +830,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-21.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-21.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -3477,7 +3477,7 @@ function editImp(id){
   if(id)$('#im_del').onclick=()=>{S.todo=S.todo.filter(v=>v.id!==id);save();closeModal();render()};
 }
 /* ===== Missionskarte: offene ToDos mit Ort als „Missionen“ auf einer dunklen Karte =====
-   Leaflet (cdnjs) + CARTO-Kacheln (dunkel), Ortssuche über OpenStreetMap/Nominatim (max. 1 Anfrage/s, Ergebnisse gecacht).
+   Leaflet (cdnjs) + OpenStreetMap-Kacheln (per CSS-Filter dunkel eingefärbt), Ortssuche über OpenStreetMap/Nominatim (max. 1 Anfrage/s, Ergebnisse gecacht).
    Ort am ToDo: x.loc={n:Name,a:Breite,o:Länge} (wird synchronisiert). Kalendertermine bringen x.where (Ort aus dem Kalender) mit –
    der wird beim Öffnen der Karte automatisch in Koordinaten umgewandelt. */
 const MP={map:null,layer:null,me:null,meLL:null,watch:null,sel:null,list:true,geo:{},q:Promise.resolve(),busy:false};
@@ -3575,8 +3575,8 @@ async function bindMissions(){
   mpStop();
   MP.map=L.map('mpMap',{zoomControl:false,attributionControl:true,worldCopyJump:true}).setView(MP_HOME,12);
   L.control.zoom({position:'bottomright'}).addTo(MP.map);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,
-    attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'}).addTo(MP.map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:true,
+    attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende'}).addTo(MP.map);
   MP.layer=L.layerGroup().addTo(MP.map);MP.map.on('click',()=>{if(MP.sel)mpSelect(null)});
   mpDraw(true);if(MP.sel)mpSelect(MP.sel);
   mpLocate(false);mpAutoGeo();
