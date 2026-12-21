@@ -115,7 +115,7 @@ h2{font:500 13px/1 var(--sans);color:var(--mut);letter-spacing:.02em;margin:34px
 .mp-entry b{background:#ffcc1e;color:#111;border-radius:999px;padding:1px 7px;font-size:11.5px;font-style:normal}
 body.mpv{overflow:hidden}body.mpv .orb,body.mpv #orbCanvas{display:none}
 .mp-wrap{position:fixed;left:0;right:0;bottom:0;top:var(--mp-top,62px);z-index:4;background:#0b0e14;overflow:hidden}
-.mp-map{position:absolute;inset:0;background:#1a1e27}
+.mp-map,.mp-wrap .mp-map.maplibregl-map{position:absolute!important;inset:0;width:100%;height:100%;background:#1a1e27}
 
 .mp-vig{position:absolute;inset:0;pointer-events:none;z-index:500;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
 .mp-top{position:absolute;top:14px;left:14px;right:14px;z-index:800;display:flex;align-items:center;gap:10px;pointer-events:none}
@@ -164,8 +164,50 @@ body.mpv{overflow:hidden}body.mpv .orb,body.mpv #orbCanvas{display:none}
 .mp-map .maplibregl-ctrl-attrib{background:rgba(0,0,0,.6)!important;color:#8f9bb3!important;font-size:10px}.mp-map .maplibregl-ctrl-attrib a{color:#b9c3d6!important}.mp-map .maplibregl-ctrl-attrib-button{filter:invert(1)}
 .mp-map .maplibregl-ctrl-group{background:rgba(8,10,16,.85)!important;border:1px solid rgba(255,255,255,.15)}.mp-map .maplibregl-ctrl-group button{background-color:transparent!important;border:0!important;border-radius:0!important;padding:0!important;min-height:0!important}.mp-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon{filter:invert(1)}
 .mp-map .maplibregl-ctrl-bottom-right{margin-bottom:8px}.mp-blip{padding:0!important;min-height:0!important}
-@media(max-width:899px){.mp-card{bottom:calc(86px + env(safe-area-inset-bottom))}}
 @media(max-width:700px){.mp-ttl{font-size:21px}.mp-list{top:64px;max-height:calc(100% - 150px)}.mp-map .maplibregl-ctrl-group{display:none}}
+
+/* Missionskarte – Handy: Vollbild wie eine Navi-App, Banner oben, Knöpfe rechts, Liste als Bottom-Sheet */
+.mp-nextwrap{display:none}.mp-grab{display:none!important}
+.mp-fabs{position:absolute;z-index:760;right:14px;top:74px;display:flex;flex-direction:column;gap:10px}
+.mp-fab{width:46px;height:46px;min-height:0!important;padding:0!important;border-radius:50%!important;display:grid!important;place-items:center;background:rgba(8,10,16,.88)!important;border:1px solid rgba(255,255,255,.2)!important;color:#fff!important;font:800 15px/1 var(--sans)!important;font-style:normal!important;box-shadow:0 6px 18px rgba(0,0,0,.55);backdrop-filter:blur(6px)}
+.mp-fab.on{background:#ffcc1e!important;color:#111!important;border-color:#000!important}
+#mpMe{transform:rotate(-90deg)}
+.mp-next{display:flex!important;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 14px!important;min-height:0!important;border-radius:10px!important;background:rgba(6,8,12,.92)!important;border:1px solid rgba(255,255,255,.14)!important;border-left:5px solid #ffcc1e!important;color:#fff!important;box-shadow:0 8px 24px rgba(0,0,0,.6);text-transform:none!important;font-style:normal!important;backdrop-filter:blur(8px)}
+.mp-next.mp-late{border-left-color:#ff4b4b!important}.mp-next.mp-soon{border-left-color:#4aa3ff!important}
+.mp-next .mp-dot{margin:0}.mp-next span{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.mp-next small{font:800 italic 11px var(--serif);letter-spacing:.16em;text-transform:uppercase;color:#ffd84a}.mp-next.mp-late small{color:#ff7b7b}.mp-next.mp-soon small{color:#7cc0ff}
+.mp-next b{font:900 italic 19px/1.1 var(--serif);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 0 #000}
+.mp-next em{font:700 26px/1 var(--sans);font-style:normal;color:#8f9bb3}
+@media(min-width:900px){.mp-nextwrap{display:block;position:absolute;left:50%;top:0;transform:translateX(-50%);width:min(440px,40vw)}.mp-top{right:auto;left:14px;width:calc(100% - 28px)}.mp-fabs{top:auto;bottom:190px}body.mpv #asstBtn{display:none!important}.mp-wrap.sel .mp-nextwrap{display:none}}
+@media(max-width:899px){
+  body.mpv header,body.mpv #asstBtn,body.mpv #voiceBtn,body.mpv .banner{display:none!important}
+  .mp-wrap{top:0!important;--peek:calc(66px + env(safe-area-inset-bottom))}
+  .mp-top{top:calc(10px + env(safe-area-inset-top));left:10px;right:10px;align-items:stretch}
+  .mp-ttl,.mp-tog{display:none!important}
+  .mp-back{width:46px;min-height:0!important;border-radius:10px!important;font-size:26px!important;padding:0!important;background:rgba(6,8,12,.92)!important}
+  .mp-nextwrap{display:block;flex:1;min-width:0}.mp-nextwrap:empty{display:none}
+  .mp-wrap.sel .mp-nextwrap{display:none}
+  .mp-fabs{top:auto;bottom:calc(var(--peek) + 18px);right:12px}
+  .mp-wrap.sel .mp-fabs{bottom:calc(250px + env(safe-area-inset-bottom))}
+  .mp-wrap.lo:not(.sel) .mp-fabs{opacity:0;pointer-events:none}.mp-fabs{transition:opacity .2s,bottom .3s}
+  .mp-list,.mp-list.off{top:auto!important;left:0!important;right:0;bottom:0;width:auto!important;max-height:min(72vh,560px)!important;border-radius:18px 18px 0 0;border:0;border-top:1px solid rgba(255,255,255,.16);
+    background:rgba(8,10,15,.96);padding:0 0 calc(10px + env(safe-area-inset-bottom));opacity:1!important;pointer-events:auto!important;transform:translateY(0);transition:transform .3s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -10px 30px rgba(0,0,0,.5)}
+  .mp-list.off{transform:translateY(calc(100% - var(--peek)))!important}
+  .mp-wrap.sel .mp-list{transform:translateY(105%)!important}
+  .mp-grab{display:flex!important;align-items:center;gap:12px;width:100%;flex:none;padding:16px 18px 12px!important;min-height:0!important;background:transparent!important;border:0!important;border-radius:0!important;color:#fff!important;text-align:left;position:relative;text-transform:none!important;font-style:normal!important;box-shadow:none!important}
+  .mp-handle{position:absolute;left:50%;top:6px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:rgba(255,255,255,.28)}
+  .mp-gt{flex:1;display:flex;align-items:baseline;gap:10px}.mp-gt b{font:900 italic 20px/1 var(--serif);text-transform:uppercase}.mp-gt small{font:600 12.5px var(--sans);color:#ffd84a}
+  .mp-gch{font:700 18px/1 var(--sans);font-style:normal;color:#8f9bb3;transition:transform .25s}.mp-list:not(.off) .mp-gch{transform:rotate(180deg)}
+  .mp-lin{overflow:auto;-webkit-overflow-scrolling:touch}
+  .mp-lin>.mp-h:first-child{padding-top:2px}
+  .mp-li{padding:11px 18px!important}.mp-li b{font-size:15.5px}
+  .mp-card{bottom:calc(12px + env(safe-area-inset-bottom))!important;width:calc(100vw - 20px);border-radius:14px}
+  .mp-name{font-size:22px}
+  .mp-btns>*{flex:1 1 auto;text-align:center;padding:11px 12px!important}#mpX{flex:0 0 auto}
+  .mp-map .maplibregl-ctrl-bottom-left{bottom:calc(var(--peek) + 2px)}.mp-wrap.sel .mp-map .maplibregl-ctrl-bottom-left{bottom:calc(240px + env(safe-area-inset-bottom))}
+  .mp-msg{top:calc(84px + env(safe-area-inset-top))}
+  .mp-vig{background:linear-gradient(180deg,rgba(0,0,0,.45),transparent 18%,transparent 75%,rgba(0,0,0,.4))}
+}
 h2.fhead{cursor:pointer;user-select:none;-webkit-user-select:none;gap:8px}h2.fhead:hover{color:var(--tx,#dce8ff)}h2.fhead:focus-visible{outline:1px solid var(--acc);outline-offset:4px;border-radius:4px}
 .fchev{width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .18s;flex:none;opacity:.8}
 h2.fhead.shut .fchev{transform:rotate(-45deg)}h2.fhead.shut{margin-bottom:0}
@@ -830,7 +872,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-21.3';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-21.5';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -3481,7 +3523,7 @@ function editImp(id){
    (dunkles Land, blaues Wasser, helle Straßen, 3D-Gebäude, schräge Kamera), Ortssuche über OpenStreetMap/Nominatim (max. 1 Anfrage/s, Ergebnisse gecacht).
    Ort am ToDo: x.loc={n:Name,a:Breite,o:Länge} (wird synchronisiert). Kalendertermine bringen x.where (Ort aus dem Kalender) mit –
    der wird beim Öffnen der Karte automatisch in Koordinaten umgewandelt. */
-const MP={map:null,mk:[],me:null,meLL:null,watch:null,sel:null,list:true,geo:{},q:Promise.resolve(),busy:false};
+const MP={map:null,mk:[],follow:false,flat:false,me:null,meLL:null,watch:null,sel:null,list:true,geo:{},q:Promise.resolve(),busy:false};
 try{MP.geo=JSON.parse(localStorage.getItem('1percent-geo')||'{}')}catch(e){}
 const MP_HOME=[53.5655,9.9845]; /* Hamburg (Uni) – Start, solange der Standort fehlt */
 function mpLib(){if(window.maplibregl)return Promise.resolve();if(MP.lib)return MP.lib;
@@ -3553,12 +3595,21 @@ async function mpAutoGeo(){if(MP.busy)return;MP.busy=true;let n=0,ch=0;
       try{const r=await mpSearch(x.where,1);x.whereTried=x.where;if(r[0]){x.loc={n:x.where.split(',')[0].slice(0,60),a:r[0].a,o:r[0].o,auto:1};ch++}}catch(e){break}}}
   finally{MP.busy=false}
   if(ch){save();if(view==='missions')mpDraw()}}
-function missionsView(){const m=mpMissions(),nl=mpNoLoc();
-  return `<div class="mp-wrap" id="mpWrap"><div id="mpMap" class="mp-map" aria-label="Missionskarte"></div>
+const mpMobile=()=>matchMedia('(max-width:899px)').matches;
+function mpNextO(){const m=mpMissions();if(!m.length)return null;const t=todayISO(),due=m.filter(o=>o.d<=t);
+  if(due.length&&MP.meLL)return due.slice().sort((a,b)=>mpKm(a.x.loc)-mpKm(b.x.loc))[0];return due[0]||m[0]}
+function mpNextHtml(){const o=mpNextO();if(!o)return '';const k=mpKm(o.x.loc);
+  return `<button type="button" class="mp-next mp-${mpState(o.d)}" data-mpid="${o.x.id}"><i class="mp-dot mp-${mpState(o.d)}"></i><span><small>${mpState(o.d)==='late'?'Überfällige Mission':'Nächste Mission'}${k!=null?' · '+mpKmTxt(k):''}</small><b>${esc(o.x.text)}</b></span><em aria-hidden="true">›</em></button>`}
+function mpGrabHtml(m){const o=mpNextO(),k=o?mpKm(o.x.loc):null;
+  return `<i class="mp-handle" aria-hidden="true"></i><span class="mp-gt"><b>Missionen</b><small>${m.length?m.length+' aktiv':'keine aktiv'}${mpNoLoc().length?' · '+mpNoLoc().length+' ohne Ort':''}</small></span><em class="mp-gch" aria-hidden="true">⌃</em>`}
+function missionsView(){const m=mpMissions(),nl=mpNoLoc();if(MP.list==null||(mpMobile()&&!MP.seen))MP.list=!mpMobile();MP.seen=1;
+  return `<div class="mp-wrap${MP.sel?' sel':''}${MP.list?' lo':''}" id="mpWrap"><div id="mpMap" class="mp-map" aria-label="Missionskarte"></div>
   <div class="mp-vig" aria-hidden="true"></div>
   <div class="mp-top"><button type="button" class="mp-back" id="mpBack" aria-label="Zurück zu den ToDos">‹</button><div class="mp-ttl">Missionen<span>${m.length?m.length+' aktiv':'keine aktiv'}</span></div>
-    <button type="button" class="mp-tog" id="mpTog" aria-expanded="${MP.list}">${MP.list?'Liste ausblenden':'Liste'}</button><button type="button" class="mp-tog" id="mpMe" title="Zu meinem Standort">◎</button></div>
-  <aside class="mp-list${MP.list?'':' off'}" id="mpList">${mpListHtml(m,nl)}</aside>
+    <div class="mp-nextwrap" id="mpNext">${mpNextHtml()}</div>
+    <button type="button" class="mp-tog" id="mpTog" aria-expanded="${MP.list}">${MP.list?'Liste ausblenden':'Liste'}</button></div>
+  <div class="mp-fabs"><button type="button" id="mpMic" class="mp-fab" aria-label="Mit Cortana sprechen">🎙</button><button type="button" id="mp3d" class="mp-fab" aria-label="Ansicht umschalten">${MP.flat?'3D':'2D'}</button><button type="button" id="mpMe" class="mp-fab${MP.follow?' on':''}" aria-label="Mir folgen">➤</button></div>
+  <aside class="mp-list${MP.list?'':' off'}" id="mpList"><button type="button" class="mp-grab" id="mpGrab" aria-expanded="${MP.list}">${mpGrabHtml(m)}</button><div class="mp-lin" id="mpListIn">${mpListHtml(m,nl)}</div></aside>
   <div class="mp-card" id="mpCard" hidden></div>
   <div class="mp-msg" id="mpMsg"></div></div>`}
 function mpListHtml(m,nl){
@@ -3571,13 +3622,14 @@ function mpEl(o){const s=mpState(o.d),l=(o.x.text.match(/[A-Za-zÄÖÜäöü0-9]
   e.onclick=ev=>{ev.stopPropagation();mpSelect(o.x.id,true)};if(MP.sel===o.x.id)e.style.zIndex=5;return e}
 function mpDraw(fit){if(!MP.map)return;const m=mpMissions();MP.mk.forEach(k=>k.remove());
   MP.mk=m.map(o=>new maplibregl.Marker({element:mpEl(o)}).setLngLat([o.x.loc.o,o.x.loc.a]).addTo(MP.map));
-  const ls=$('#mpList');if(ls){ls.innerHTML=mpListHtml(m,mpNoLoc());mpBindList()}
+  const ls=$('#mpListIn');if(ls)ls.innerHTML=mpListHtml(m,mpNoLoc());const nx=$('#mpNext');if(nx)nx.innerHTML=mpNextHtml();const gb=$('#mpGrab');if(gb)gb.innerHTML=mpGrabHtml(m);mpBindList();
   const tt=$('.mp-ttl span');if(tt)tt.textContent=m.length?m.length+' aktiv':'keine aktiv';
   if(fit){const pts=m.map(o=>[o.x.loc.o,o.x.loc.a]);if(MP.meLL)pts.push([MP.meLL.lng,MP.meLL.lat]);
     if(pts.length>1){const b=pts.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(pts[0],pts[0]));MP.map.fitBounds(b,{padding:{top:110,bottom:200,left:60,right:60},maxZoom:15.5,pitch:50,duration:0})}
     else if(pts.length)MP.map.jumpTo({center:pts[0],zoom:15,pitch:50})}
   if(MP.sel&&!m.some(o=>o.x.id===MP.sel))mpSelect(null)}
 function mpSelect(id,pan){MP.sel=id;const c=$('#mpCard');const o=mpMissions().find(v=>v.x.id===id);
+  const w=$('#mpWrap');if(w)w.classList.toggle('sel',!!o);
   if(!o||!c){if(c)c.hidden=true;MP.sel=null;mpDraw();return}
   const x=o.x,k=mpKm(x.loc),url=`https://maps.apple.com/?daddr=${x.loc.a},${x.loc.o}&q=${encodeURIComponent(x.loc.n)}`;
   c.innerHTML=`<div class="mp-kick mp-${mpState(o.d)}">${mpState(o.d)==='late'?'Mission überfällig':'Mission'} · ${esc(mpKind(x))}</div><div class="mp-name">${esc(x.text)}</div>
@@ -3586,37 +3638,47 @@ function mpSelect(id,pan){MP.sel=id;const c=$('#mpCard');const o=mpMissions().fi
   c.hidden=false;
   $('#mpX').onclick=()=>mpSelect(null);$('#mpLoc').onclick=()=>mpPick(id);
   const d=$('#mpDone');if(d)d.onclick=()=>mpComplete(id);
-  if(pan)MP.map.flyTo({center:[x.loc.o,x.loc.a],zoom:Math.max(MP.map.getZoom(),16),pitch:58,bearing:MP.map.getBearing()-12,duration:1400,essential:true,padding:{bottom:matchMedia('(max-width:899px)').matches?260:160}});mpDraw()}
+  if(pan){mpFollow(false);MP.map.flyTo({center:[x.loc.o,x.loc.a],zoom:Math.max(MP.map.getZoom(),16),pitch:MP.flat?0:58,bearing:MP.map.getBearing()-12,duration:1400,essential:true,padding:{bottom:mpMobile()?230:160,top:0,left:0,right:0}})}mpDraw()}
 function mpComplete(id){const x=S.todo.find(v=>v.id===id);if(!x)return;
   if(x.kind==='uni'){x.col='fertig';x.done=Date.now()}else{if(typeof suppStock==='function')suppStock(x,true);x.done=Date.now()}
-  save();MP.sel=null;const c=$('#mpCard');if(c)c.hidden=true;
+  save();MP.sel=null;const c=$('#mpCard');if(c)c.hidden=true;{const w=$('#mpWrap');if(w)w.classList.remove('sel')}
   const b=document.createElement('div');b.className='mp-pass';b.innerHTML=`<div><b>Mission erfüllt</b><span>${esc(x.text)}</span></div>`;document.body.appendChild(b);
   setTimeout(()=>b.classList.add('out'),2100);setTimeout(()=>b.remove(),2700);mpDraw()}
-function mpBindList(){document.querySelectorAll('[data-mpid]').forEach(b=>b.onclick=()=>{mpSelect(b.dataset.mpid,true);if(matchMedia('(max-width:700px)').matches){MP.list=false;mpListToggle()}});
+function mpBindList(){document.querySelectorAll('[data-mpid]').forEach(b=>b.onclick=()=>{mpSelect(b.dataset.mpid,true);if(mpMobile()){MP.list=false;mpListToggle()}});
   document.querySelectorAll('[data-mploc]').forEach(b=>b.onclick=()=>mpPick(b.dataset.mploc))}
-function mpListToggle(){const l=$('#mpList'),t=$('#mpTog');if(l)l.classList.toggle('off',!MP.list);if(t){t.textContent=MP.list?'Liste ausblenden':'Liste';t.setAttribute('aria-expanded',MP.list)}}
+function mpListToggle(){const l=$('#mpList'),t=$('#mpTog'),g=$('#mpGrab');if(l)l.classList.toggle('off',!MP.list);if(t){t.textContent=MP.list?'Liste ausblenden':'Liste';t.setAttribute('aria-expanded',MP.list)}if(g)g.setAttribute('aria-expanded',MP.list);const w=$('#mpWrap');if(w)w.classList.toggle('lo',!!MP.list)}
+/* Folgen-Modus wie in Navi-Apps: Kamera hängt an deinem Pfeil, schräg von hinten, in Laufrichtung gedreht */
+function mpFollow(on){MP.follow=!!on;const b=$('#mpMe');if(b)b.classList.toggle('on',MP.follow);if(on&&MP.map&&MP.meLL)mpCam(true)}
+function mpCam(fly){if(!MP.map||!MP.meLL)return;const o={center:[MP.meLL.lng,MP.meLL.lat],zoom:fly?16.6:Math.max(MP.map.getZoom(),15),pitch:MP.flat?0:60,
+    bearing:MP.head!=null?MP.head:MP.map.getBearing(),padding:{top:mpMobile()?Math.round(innerHeight*.38):0,bottom:0,left:0,right:0}};
+  fly?MP.map.flyTo({...o,duration:1300,essential:true}):MP.map.easeTo({...o,duration:900})}
 function mpLocate(fly){if(!navigator.geolocation){mpMsg('Standort wird hier nicht unterstützt');return}
   if(MP.watch==null)MP.watch=navigator.geolocation.watchPosition(p=>{const first=!MP.meLL;MP.meLL={lat:p.coords.latitude,lng:p.coords.longitude};
-      if(MP.map){const h=p.coords.heading;
-        if(!MP.me){const e=document.createElement('div');e.className='mp-me';e.innerHTML='<i></i>';MP.me=new maplibregl.Marker({element:e,rotationAlignment:'map',pitchAlignment:'map'}).setLngLat([MP.meLL.lng,MP.meLL.lat]).addTo(MP.map)}
+      if(MP.map){const h=p.coords.heading;if(h!=null&&!isNaN(h)&&(p.coords.speed||0)>.8)MP.head=h;
+        if(!MP.me){const e=document.createElement('div');e.className='mp-me';e.innerHTML='<i></i>';MP.me=new maplibregl.Marker({element:e,rotationAlignment:'map',pitchAlignment:'viewport'}).setLngLat([MP.meLL.lng,MP.meLL.lat]).addTo(MP.map)}
         else MP.me.setLngLat([MP.meLL.lng,MP.meLL.lat]);if(h!=null&&!isNaN(h))MP.me.setRotation(h);
-        if(first){mpDraw(!MP.sel);if(MP.sel)mpSelect(MP.sel)}}},
+        if(first&&MP.wantFollow){MP.wantFollow=0;mpDraw(false);mpFollow(true)}else if(first){if(mpMobile()&&!MP.sel){mpDraw(false);mpFollow(true)}else{mpDraw(!MP.sel);if(MP.sel)mpSelect(MP.sel)}}
+        else{if(MP.follow)mpCam(false);if(!(MP.lastDraw>Date.now()-20000)){MP.lastDraw=Date.now();mpDraw()}}}},
     e=>{if(e.code===1)mpMsg('Standort nicht erlaubt – die Karte geht trotzdem, nur ohne „Du bist hier“');},{enableHighAccuracy:true,maximumAge:15000,timeout:20000});
-  if(fly&&MP.meLL&&MP.map)MP.map.flyTo({center:[MP.meLL.lng,MP.meLL.lat],zoom:16,pitch:55,duration:1200})}
+  if(fly&&MP.meLL&&MP.map)mpFollow(true)}
 function mpMsg(t){const m=$('#mpMsg');if(!m)return;m.textContent=t;m.classList.add('on');clearTimeout(MP.mt);MP.mt=setTimeout(()=>m.classList.remove('on'),4200)}
 function mpStop(){if(MP.watch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(MP.watch);MP.watch=null;if(MP.map){MP.map.remove();MP.map=null;MP.me=null;MP.mk=[]}}
 async function bindMissions(){
   $('#mpBack').onclick=()=>{view='todo';render();scrollTo(0,0)};
   $('#mpTog').onclick=()=>{MP.list=!MP.list;mpListToggle()};
-  $('#mpMe').onclick=()=>{if(!MP.meLL)mpMsg('Suche deinen Standort …');mpLocate(true)};
+  $('#mpMe').onclick=()=>{if(!MP.meLL){mpMsg('Suche deinen Standort …');MP.wantFollow=1}mpSelect(null);mpLocate(true)};
+  $('#mpGrab').onclick=()=>{MP.list=!MP.list;mpListToggle()};
+  $('#mp3d').onclick=()=>{MP.flat=!MP.flat;$('#mp3d').textContent=MP.flat?'3D':'2D';if(MP.map)MP.map.easeTo({pitch:MP.flat?0:(MP.follow?60:50),duration:700})};
+  $('#mpMic').onclick=()=>{const v=$('#voiceBtn');if(v)v.click()};
   mpBindList();
   try{await mpLib()}catch(e){mpMsg('⚠ '+e.message);return}
   if(view!=='missions'||!$('#mpMap'))return;
   mpStop();
   MP.map=new maplibregl.Map({container:'mpMap',style:mpStyle(),center:[MP_HOME[1],MP_HOME[0]],zoom:12,pitch:50,bearing:-12,maxPitch:70,attributionControl:false,dragRotate:true});
-  MP.map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}),'bottom-right');
+  MP.map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}),mpMobile()?'bottom-left':'bottom-right');
   MP.map.addControl(new maplibregl.NavigationControl({visualizePitch:true,showZoom:true}),'bottom-right');
-  MP.map.on('click',()=>{if(MP.sel)mpSelect(null)});MP.map.on('error',e=>{if(e&&e.error&&/Failed to fetch|NetworkError/.test(e.error.message||''))mpMsg('Karte lädt nicht – bist du online?')});
+  MP.map.on('click',()=>{if(MP.sel)mpSelect(null);else if(mpMobile()&&MP.list){MP.list=false;mpListToggle()}});
+  MP.map.on('dragstart',()=>{if(MP.follow)mpFollow(false)});MP.map.on('error',e=>{if(e&&e.error&&/Failed to fetch|NetworkError/.test(e.error.message||''))mpMsg('Karte lädt nicht – bist du online?')});
   mpDraw(true);if(MP.sel)mpSelect(MP.sel);
   mpLocate(false);mpAutoGeo();
 }
