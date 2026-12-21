@@ -115,8 +115,8 @@ h2{font:500 13px/1 var(--sans);color:var(--mut);letter-spacing:.02em;margin:34px
 .mp-entry b{background:#ffcc1e;color:#111;border-radius:999px;padding:1px 7px;font-size:11.5px;font-style:normal}
 body.mpv{overflow:hidden}body.mpv .orb,body.mpv #orbCanvas{display:none}
 .mp-wrap{position:fixed;left:0;right:0;bottom:0;top:var(--mp-top,62px);z-index:4;background:#0b0e14;overflow:hidden}
-.mp-map,.mp-map.leaflet-container{position:absolute;inset:0;background:#0b0e14}
-.mp-map .leaflet-tile-pane{filter:invert(1) hue-rotate(195deg) brightness(.82) contrast(1.15) saturate(.55)}
+.mp-map{position:absolute;inset:0;background:#1a1e27}
+
 .mp-vig{position:absolute;inset:0;pointer-events:none;z-index:500;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
 .mp-top{position:absolute;top:14px;left:14px;right:14px;z-index:800;display:flex;align-items:center;gap:10px;pointer-events:none}
 .mp-top>*{pointer-events:auto}
@@ -141,7 +141,7 @@ body.mpv{overflow:hidden}body.mpv .orb,body.mpv #orbCanvas{display:none}
 .mp-blip.mp-today{background:#ffcc1e;animation:mpPulse 1.8s infinite}.mp-blip.mp-soon{background:#4aa3ff}.mp-blip.mp-late{background:#ff4b4b;color:#fff}
 .mp-blip.on{transform:scale(1.3);box-shadow:0 0 0 3px #fff,0 0 22px rgba(255,204,30,.9)}
 @keyframes mpPulse{0%{box-shadow:0 0 0 2px rgba(255,255,255,.85),0 0 0 0 rgba(255,204,30,.7)}70%{box-shadow:0 0 0 2px rgba(255,255,255,.85),0 0 0 16px rgba(255,204,30,0)}100%{box-shadow:0 0 0 2px rgba(255,255,255,.85),0 0 0 0 rgba(255,204,30,0)}}
-.mp-me{width:26px;height:26px;display:grid;place-items:center}.mp-me i{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #2b8cff;box-shadow:0 0 0 6px rgba(43,140,255,.25),0 0 14px rgba(43,140,255,.9)}
+.mp-me{width:30px;height:30px;display:grid;place-items:center}.mp-me i{width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:24px solid #fff;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 8px rgba(43,140,255,.9))}
 .mp-card{position:absolute;z-index:800;left:50%;bottom:22px;transform:translateX(-50%);width:min(460px,calc(100vw - 24px));background:linear-gradient(180deg,rgba(10,12,18,.95),rgba(4,5,8,.95));border:1px solid rgba(255,255,255,.14);border-top:3px solid #ffcc1e;border-radius:4px;padding:14px 16px 14px;box-shadow:0 12px 40px rgba(0,0,0,.7);animation:mpIn .25s ease-out}
 @keyframes mpIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
 .mp-kick{font:800 italic 12px var(--serif);text-transform:uppercase;letter-spacing:.18em;color:#ffd84a}.mp-kick.mp-late{color:#ff6b6b}.mp-kick.mp-soon{color:#6db6ff}
@@ -161,11 +161,11 @@ body.mpv{overflow:hidden}body.mpv .orb,body.mpv #orbCanvas{display:none}
 .mp-res{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto;margin:-4px 0 12px}
 .mp-opt{display:flex!important;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;text-transform:none!important;font-style:normal!important;padding:8px 10px!important}
 .mp-opt b{font:600 14px var(--sans)}.mp-opt small{font:500 12px var(--sans);color:var(--mut)}
-.leaflet-container{font-family:var(--sans)}.mp-map .leaflet-control-attribution{background:rgba(0,0,0,.6)!important;color:#8f9bb3!important;font-size:10px}.mp-map .leaflet-control-attribution a{color:#b9c3d6!important}
-.mp-map .leaflet-control-zoom a{background:rgba(8,10,16,.85)!important;color:#fff!important;border-color:rgba(255,255,255,.15)!important}
-.mp-map .leaflet-bottom.leaflet-right{margin-bottom:8px}
+.mp-map .maplibregl-ctrl-attrib{background:rgba(0,0,0,.6)!important;color:#8f9bb3!important;font-size:10px}.mp-map .maplibregl-ctrl-attrib a{color:#b9c3d6!important}.mp-map .maplibregl-ctrl-attrib-button{filter:invert(1)}
+.mp-map .maplibregl-ctrl-group{background:rgba(8,10,16,.85)!important;border:1px solid rgba(255,255,255,.15)}.mp-map .maplibregl-ctrl-group button{background-color:transparent!important;border:0!important;border-radius:0!important;padding:0!important;min-height:0!important}.mp-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon{filter:invert(1)}
+.mp-map .maplibregl-ctrl-bottom-right{margin-bottom:8px}.mp-blip{padding:0!important;min-height:0!important}
 @media(max-width:899px){.mp-card{bottom:calc(86px + env(safe-area-inset-bottom))}}
-@media(max-width:700px){.mp-ttl{font-size:21px}.mp-list{top:64px;max-height:calc(100% - 150px)}.mp-map .leaflet-control-zoom{display:none}}
+@media(max-width:700px){.mp-ttl{font-size:21px}.mp-list{top:64px;max-height:calc(100% - 150px)}.mp-map .maplibregl-ctrl-group{display:none}}
 h2.fhead{cursor:pointer;user-select:none;-webkit-user-select:none;gap:8px}h2.fhead:hover{color:var(--tx,#dce8ff)}h2.fhead:focus-visible{outline:1px solid var(--acc);outline-offset:4px;border-radius:4px}
 .fchev{width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .18s;flex:none;opacity:.8}
 h2.fhead.shut .fchev{transform:rotate(-45deg)}h2.fhead.shut{margin-bottom:0}
@@ -830,7 +830,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-21.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-21.3';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -3477,16 +3477,53 @@ function editImp(id){
   if(id)$('#im_del').onclick=()=>{S.todo=S.todo.filter(v=>v.id!==id);save();closeModal();render()};
 }
 /* ===== Missionskarte: offene ToDos mit Ort als „Missionen“ auf einer dunklen Karte =====
-   Leaflet (cdnjs) + OpenStreetMap-Kacheln (per CSS-Filter dunkel eingefärbt), Ortssuche über OpenStreetMap/Nominatim (max. 1 Anfrage/s, Ergebnisse gecacht).
+   MapLibre GL (cdnjs) + Vektorkarte von OpenFreeMap (kostenlos, ohne Key) mit eigenem Stil im Look einer Spielkarte
+   (dunkles Land, blaues Wasser, helle Straßen, 3D-Gebäude, schräge Kamera), Ortssuche über OpenStreetMap/Nominatim (max. 1 Anfrage/s, Ergebnisse gecacht).
    Ort am ToDo: x.loc={n:Name,a:Breite,o:Länge} (wird synchronisiert). Kalendertermine bringen x.where (Ort aus dem Kalender) mit –
    der wird beim Öffnen der Karte automatisch in Koordinaten umgewandelt. */
-const MP={map:null,layer:null,me:null,meLL:null,watch:null,sel:null,list:true,geo:{},q:Promise.resolve(),busy:false};
+const MP={map:null,mk:[],me:null,meLL:null,watch:null,sel:null,list:true,geo:{},q:Promise.resolve(),busy:false};
 try{MP.geo=JSON.parse(localStorage.getItem('1percent-geo')||'{}')}catch(e){}
 const MP_HOME=[53.5655,9.9845]; /* Hamburg (Uni) – Start, solange der Standort fehlt */
-function mpLib(){if(window.L)return Promise.resolve();if(MP.lib)return MP.lib;
-  MP.lib=new Promise((res,rej)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(c);
-    const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';s.onload=()=>res();s.onerror=()=>{MP.lib=null;rej(new Error('Karte konnte nicht geladen werden (offline?)'))};document.head.appendChild(s)});
+function mpLib(){if(window.maplibregl)return Promise.resolve();if(MP.lib)return MP.lib;
+  MP.lib=new Promise((res,rej)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css';document.head.appendChild(c);
+    const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js';s.onload=()=>res();s.onerror=()=>{MP.lib=null;rej(new Error('Karte konnte nicht geladen werden (offline?)'))};document.head.appendChild(s)});
   return MP.lib}
+/* Kartenstil „Mission“: OpenMapTiles-Schema (OpenFreeMap) */
+function mpStyle(){const F='https://tiles.openfreemap.org',road=(id,cls,col,w,minz=5,dash)=>({id,type:'line',source:'om','source-layer':'transportation',minzoom:minz,
+    filter:['all',['match',['get','class'],cls,true,false],['!=',['get','brunnel'],'tunnel']],layout:{'line-cap':'round','line-join':'round'},
+    paint:{'line-color':col,'line-width':['interpolate',['exponential',1.5],['zoom'],8,w[0],13,w[1],18,w[2]],...(dash?{'line-dasharray':dash}:{})}});
+  const cas=(id,cls,w,minz)=>({...road(id,cls,'#07080b',w.map(x=>x*1.45+1),minz)});
+  return {version:8,glyphs:F+'/fonts/{fontstack}/{range}.pbf',sources:{om:{type:'vector',url:F+'/planet'}},
+    sky:{'sky-color':'#0a0f1f','horizon-color':'#ff6a8a','fog-color':'#151a24','sky-horizon-blend':.55,'horizon-fog-blend':.6,'fog-ground-blend':.35,'atmosphere-blend':['interpolate',['linear'],['zoom'],10,1,15,.6]},
+    layers:[
+      {id:'bg',type:'background',paint:{'background-color':'#1a1e27'}},
+      {id:'landuse',type:'fill',source:'om','source-layer':'landuse',paint:{'fill-color':['match',['get','class'],'residential','#1d222c','industrial','#1f2127','commercial','#21232c','cemetery','#22352a','stadium','#23392b','pitch','#27432f','hospital','#2a2028','school','#22242f','#1c2029']}},
+      {id:'landcover',type:'fill',source:'om','source-layer':'landcover',paint:{'fill-color':['match',['get','class'],'wood','#1f3826','grass','#24402b','sand','#6b5a3a','farmland','#202b22','wetland','#1e3431','#213a28'],'fill-opacity':.95}},
+      {id:'park',type:'fill',source:'om','source-layer':'park',paint:{'fill-color':'#264a2e','fill-opacity':.9}},
+      {id:'water',type:'fill',source:'om','source-layer':'water',paint:{'fill-color':['interpolate',['linear'],['zoom'],8,'#1f5f93',14,'#2a72ad']}},
+      {id:'water-edge',type:'line',source:'om','source-layer':'water',paint:{'line-color':'#4aa3e0','line-width':['interpolate',['linear'],['zoom'],10,.4,16,1.6],'line-opacity':.55}},
+      {id:'waterway',type:'line',source:'om','source-layer':'waterway',paint:{'line-color':'#2a72ad','line-width':['interpolate',['linear'],['zoom'],10,.6,16,3]}},
+      {id:'aeroway',type:'fill',source:'om','source-layer':'aeroway',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#262a33'}},
+      cas('c-minor',['minor','service'],[0,1.2,9],13),cas('c-sec',['secondary','tertiary'],[.4,2.4,15],10),cas('c-pri',['primary','trunk'],[.6,3.2,20],8),cas('c-mw',['motorway'],[.8,3.8,24],5),
+      road('path',['path','track'],'#3b4150',[0,.5,1.8],14,[2,2]),
+      road('rail',['rail','transit'],'#5c6170',[0,.6,2],11,[3,3]),
+      road('service',['service'],'#3e4350',[0,.8,6],14),
+      road('minor',['minor'],'#535a69',[0,1.1,9],12),
+      road('tertiary',['tertiary'],'#7c8496',[.2,1.8,12],10),
+      road('secondary',['secondary'],'#a3aab9',[.3,2.2,15],9),
+      road('primary',['primary','trunk'],'#d7dbe3',[.5,3,20],7),
+      road('motorway',['motorway'],'#f2e6c4',[.7,3.6,24],5),
+      {id:'bridge',...road('bridge',['motorway','trunk','primary','secondary','tertiary','minor'],'#c8cdd7',[.3,2.4,16],13),filter:['==',['get','brunnel'],'bridge']},
+      {id:'buildings',type:'fill-extrusion',source:'om','source-layer':'building',minzoom:13.5,paint:{'fill-extrusion-color':['interpolate',['linear'],['coalesce',['get','render_height'],8],0,'#2a2f3a',30,'#353b48',80,'#434a5a'],
+        'fill-extrusion-height':['interpolate',['linear'],['zoom'],13.5,0,15,['coalesce',['get','render_height'],8]],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':.92}},
+      {id:'road-names',type:'symbol',source:'om','source-layer':'transportation_name',minzoom:14,filter:['match',['get','class'],['primary','secondary','tertiary','minor','trunk'],true,false],
+        layout:{'symbol-placement':'line','text-field':['coalesce',['get','name:de'],['get','name']],'text-font':['Noto Sans Regular'],'text-size':11,'text-letter-spacing':.05},paint:{'text-color':'#c3c9d6','text-halo-color':'#0b0d12','text-halo-width':1.4}},
+      {id:'districts',type:'symbol',source:'om','source-layer':'place',minzoom:10,maxzoom:16,filter:['match',['get','class'],['suburb','quarter','neighbourhood','village','town'],true,false],
+        layout:{'text-field':['upcase',['coalesce',['get','name:de'],['get','name']]],'text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],10,10,15,15],'text-letter-spacing':.22,'text-max-width':8},
+        paint:{'text-color':'#f4f1e8','text-halo-color':'#000','text-halo-width':1.6,'text-opacity':.85}},
+      {id:'cities',type:'symbol',source:'om','source-layer':'place',maxzoom:12,filter:['==',['get','class'],'city'],
+        layout:{'text-field':['upcase',['coalesce',['get','name:de'],['get','name']]],'text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],5,12,11,22],'text-letter-spacing':.25},
+        paint:{'text-color':'#ffffff','text-halo-color':'#000','text-halo-width':2}}]}}
 /* Nominatim: nacheinander, mind. 1,1 s Abstand */
 function mpSearch(q,limit=6){const key=limit+'|'+q.toLowerCase().trim();if(MP.geo[key])return Promise.resolve(MP.geo[key]);
   const job=MP.q.then(async()=>{const c=MP.meLL||{lat:MP_HOME[0],lng:MP_HOME[1]};
@@ -3529,14 +3566,16 @@ function mpListHtml(m,nl){
   return `<div class="mp-h">Aktive Missionen</div>${m.length?m.map(it).join(''):'<p class="mp-empty">Noch keine ToDo hat einen Ort. Gib einer unten einen Ort – dann erscheint sie hier als Mission.</p>'}
   ${nl.length?`<div class="mp-h">Ohne Ort (${nl.length})</div>${nl.map(o=>`<div class="mp-nl"><span>${esc(o.x.text)}<small>${esc(mpWhen(o))}</small></span><button type="button" class="mp-set" data-mploc="${o.x.id}">Ort</button></div>`).join('')}`:''}
   <p class="mp-legend"><i class="mp-dot mp-today"></i>Heute <i class="mp-dot mp-soon"></i>Demnächst <i class="mp-dot mp-late"></i>Überfällig</p>`}
-function mpIcon(o){const s=mpState(o.d),l=(o.x.text.match(/[A-Za-zÄÖÜäöü0-9]/)||['?'])[0].toUpperCase();
-  return L.divIcon({className:'',html:`<div class="mp-blip mp-${s}${MP.sel===o.x.id?' on':''}"><span>${esc(l)}</span></div>`,iconSize:[34,34],iconAnchor:[17,17]})}
-function mpDraw(fit){if(!MP.map)return;const m=mpMissions();MP.layer.clearLayers();
-  m.forEach(o=>{const mk=L.marker([o.x.loc.a,o.x.loc.o],{icon:mpIcon(o),title:o.x.text,keyboard:true,zIndexOffset:MP.sel===o.x.id?1000:0}).addTo(MP.layer);mk.on('click',()=>mpSelect(o.x.id,true))});
+function mpEl(o){const s=mpState(o.d),l=(o.x.text.match(/[A-Za-zÄÖÜäöü0-9]/)||['?'])[0].toUpperCase(),e=document.createElement('button');
+  e.type='button';e.className=`mp-blip mp-${s}${MP.sel===o.x.id?' on':''}`;e.title=o.x.text;e.setAttribute('aria-label','Mission: '+o.x.text);e.innerHTML=`<span>${esc(l)}</span>`;
+  e.onclick=ev=>{ev.stopPropagation();mpSelect(o.x.id,true)};if(MP.sel===o.x.id)e.style.zIndex=5;return e}
+function mpDraw(fit){if(!MP.map)return;const m=mpMissions();MP.mk.forEach(k=>k.remove());
+  MP.mk=m.map(o=>new maplibregl.Marker({element:mpEl(o)}).setLngLat([o.x.loc.o,o.x.loc.a]).addTo(MP.map));
   const ls=$('#mpList');if(ls){ls.innerHTML=mpListHtml(m,mpNoLoc());mpBindList()}
   const tt=$('.mp-ttl span');if(tt)tt.textContent=m.length?m.length+' aktiv':'keine aktiv';
-  if(fit){const pts=m.map(o=>[o.x.loc.a,o.x.loc.o]);if(MP.meLL)pts.push([MP.meLL.lat,MP.meLL.lng]);
-    if(pts.length>1)MP.map.fitBounds(pts,{padding:[70,70],maxZoom:15});else if(pts.length)MP.map.setView(pts[0],14)}
+  if(fit){const pts=m.map(o=>[o.x.loc.o,o.x.loc.a]);if(MP.meLL)pts.push([MP.meLL.lng,MP.meLL.lat]);
+    if(pts.length>1){const b=pts.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(pts[0],pts[0]));MP.map.fitBounds(b,{padding:{top:110,bottom:200,left:60,right:60},maxZoom:15.5,pitch:50,duration:0})}
+    else if(pts.length)MP.map.jumpTo({center:pts[0],zoom:15,pitch:50})}
   if(MP.sel&&!m.some(o=>o.x.id===MP.sel))mpSelect(null)}
 function mpSelect(id,pan){MP.sel=id;const c=$('#mpCard');const o=mpMissions().find(v=>v.x.id===id);
   if(!o||!c){if(c)c.hidden=true;MP.sel=null;mpDraw();return}
@@ -3547,7 +3586,7 @@ function mpSelect(id,pan){MP.sel=id;const c=$('#mpCard');const o=mpMissions().fi
   c.hidden=false;
   $('#mpX').onclick=()=>mpSelect(null);$('#mpLoc').onclick=()=>mpPick(id);
   const d=$('#mpDone');if(d)d.onclick=()=>mpComplete(id);
-  if(pan)MP.map.flyTo([x.loc.a,x.loc.o],Math.max(MP.map.getZoom(),15),{duration:.8});mpDraw()}
+  if(pan)MP.map.flyTo({center:[x.loc.o,x.loc.a],zoom:Math.max(MP.map.getZoom(),16),pitch:58,bearing:MP.map.getBearing()-12,duration:1400,essential:true,padding:{bottom:matchMedia('(max-width:899px)').matches?260:160}});mpDraw()}
 function mpComplete(id){const x=S.todo.find(v=>v.id===id);if(!x)return;
   if(x.kind==='uni'){x.col='fertig';x.done=Date.now()}else{if(typeof suppStock==='function')suppStock(x,true);x.done=Date.now()}
   save();MP.sel=null;const c=$('#mpCard');if(c)c.hidden=true;
@@ -3558,13 +3597,14 @@ function mpBindList(){document.querySelectorAll('[data-mpid]').forEach(b=>b.oncl
 function mpListToggle(){const l=$('#mpList'),t=$('#mpTog');if(l)l.classList.toggle('off',!MP.list);if(t){t.textContent=MP.list?'Liste ausblenden':'Liste';t.setAttribute('aria-expanded',MP.list)}}
 function mpLocate(fly){if(!navigator.geolocation){mpMsg('Standort wird hier nicht unterstützt');return}
   if(MP.watch==null)MP.watch=navigator.geolocation.watchPosition(p=>{const first=!MP.meLL;MP.meLL={lat:p.coords.latitude,lng:p.coords.longitude};
-      if(MP.map){const ic=L.divIcon({className:'',html:'<div class="mp-me"><i></i></div>',iconSize:[26,26],iconAnchor:[13,13]});
-        if(!MP.me)MP.me=L.marker([MP.meLL.lat,MP.meLL.lng],{icon:ic,interactive:false,zIndexOffset:2000}).addTo(MP.map);else MP.me.setLatLng([MP.meLL.lat,MP.meLL.lng]);
+      if(MP.map){const h=p.coords.heading;
+        if(!MP.me){const e=document.createElement('div');e.className='mp-me';e.innerHTML='<i></i>';MP.me=new maplibregl.Marker({element:e,rotationAlignment:'map',pitchAlignment:'map'}).setLngLat([MP.meLL.lng,MP.meLL.lat]).addTo(MP.map)}
+        else MP.me.setLngLat([MP.meLL.lng,MP.meLL.lat]);if(h!=null&&!isNaN(h))MP.me.setRotation(h);
         if(first){mpDraw(!MP.sel);if(MP.sel)mpSelect(MP.sel)}}},
     e=>{if(e.code===1)mpMsg('Standort nicht erlaubt – die Karte geht trotzdem, nur ohne „Du bist hier“');},{enableHighAccuracy:true,maximumAge:15000,timeout:20000});
-  if(fly&&MP.meLL&&MP.map)MP.map.flyTo([MP.meLL.lat,MP.meLL.lng],15,{duration:.8})}
+  if(fly&&MP.meLL&&MP.map)MP.map.flyTo({center:[MP.meLL.lng,MP.meLL.lat],zoom:16,pitch:55,duration:1200})}
 function mpMsg(t){const m=$('#mpMsg');if(!m)return;m.textContent=t;m.classList.add('on');clearTimeout(MP.mt);MP.mt=setTimeout(()=>m.classList.remove('on'),4200)}
-function mpStop(){if(MP.watch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(MP.watch);MP.watch=null;if(MP.map){MP.map.remove();MP.map=null;MP.me=null;MP.layer=null}}
+function mpStop(){if(MP.watch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(MP.watch);MP.watch=null;if(MP.map){MP.map.remove();MP.map=null;MP.me=null;MP.mk=[]}}
 async function bindMissions(){
   $('#mpBack').onclick=()=>{view='todo';render();scrollTo(0,0)};
   $('#mpTog').onclick=()=>{MP.list=!MP.list;mpListToggle()};
@@ -3573,11 +3613,10 @@ async function bindMissions(){
   try{await mpLib()}catch(e){mpMsg('⚠ '+e.message);return}
   if(view!=='missions'||!$('#mpMap'))return;
   mpStop();
-  MP.map=L.map('mpMap',{zoomControl:false,attributionControl:true,worldCopyJump:true}).setView(MP_HOME,12);
-  L.control.zoom({position:'bottomright'}).addTo(MP.map);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,crossOrigin:true,
-    attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende'}).addTo(MP.map);
-  MP.layer=L.layerGroup().addTo(MP.map);MP.map.on('click',()=>{if(MP.sel)mpSelect(null)});
+  MP.map=new maplibregl.Map({container:'mpMap',style:mpStyle(),center:[MP_HOME[1],MP_HOME[0]],zoom:12,pitch:50,bearing:-12,maxPitch:70,attributionControl:false,dragRotate:true});
+  MP.map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}),'bottom-right');
+  MP.map.addControl(new maplibregl.NavigationControl({visualizePitch:true,showZoom:true}),'bottom-right');
+  MP.map.on('click',()=>{if(MP.sel)mpSelect(null)});MP.map.on('error',e=>{if(e&&e.error&&/Failed to fetch|NetworkError/.test(e.error.message||''))mpMsg('Karte lädt nicht – bist du online?')});
   mpDraw(true);if(MP.sel)mpSelect(MP.sel);
   mpLocate(false);mpAutoGeo();
 }
