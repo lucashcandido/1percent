@@ -892,7 +892,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-22.11';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-22.12';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -2595,6 +2595,7 @@ function briefView(){
   ${(()=>{const s=pcSummary();const t=[s.today?`🚚 ${s.today} Paket${s.today===1?'':'e'} kommt heute`:'',s.pickup?`📮 ${s.pickup} abholbereit`:'',s.problem?`⚠️ ${s.problem} mit Problem`:''].filter(Boolean);return t.length?`<p style="text-align:center"><button type="button" class="chip" id="bParcels">${t.join(' · ')}</button></p>`:''})()}
   ${(()=>{const n=flNewCount();return n?`<p style="text-align:center"><button type="button" class="chip" id="bFlats">🏠 ${n} neue Wohnung${n===1?'':'en'}</button></p>`:''})()}
   ${mailProv()?`<p class="muted" id="bMail" style="text-align:center">${gmUnread?`✉ ${gmUnread} ungelesene E-Mail${gmUnread===1?'':'s'}`:''}</p>`:''}
+  ${rqSection()}
   <div class="bgrid">${card('ev','Termine heute','todo',evs)}${card('td','ToDos','todo',tds)}${card('due','Bald fällig · Uni & Projekte','uni',dues)}${card('fin','Finanzen','fin',fin)}${card('tr','Training & Körper','workout',tr)}</div>`;
 }
 function bindBrief(){
@@ -2605,10 +2606,11 @@ function bindBrief(){
     if(g==='todo'){todoDay=todayISO();view='todo'}else if(g==='fin'){view=period==='year'?'month':period;curMonth=todayISO().slice(0,7)}else if(g==='workout'){woSel=todayISO();view='workout'}
     else if(g==='uni'){const b=briefData();view=b.uni.length||!b.pcards.length?'uni':'proj';projSel=null}render();scrollTo(0,0)});
   document.querySelectorAll('[data-bt]').forEach(b=>b.onclick=()=>{const x=(S.todo||[]).find(v=>v.id===b.dataset.bt);if(!x)return;x.done=Date.now();save();b.classList.add('on');setTimeout(render,350)});
-  bindInbox();const r=$('#bRead');if(r)r.onclick=()=>{unlockAudio();speak(briefSpeech())};
+  rqBind();rqLoad();bindInbox();const r=$('#bRead');if(r)r.onclick=()=>{unlockAudio();speak(briefSpeech())};
 }
 function briefSpeech(){
   const pcs=pcSummary(),b=briefData(),h=new Date().getHours(),greet=h<5?'Gute Nacht':h<11?'Guten Morgen':h<18?'Guten Tag':'Guten Abend',out=[greet+'.'];
+  {const n=rqList().length,w=rqWho();if(n)out.push(`${n===1?'Ein Missionsvorschlag':n+' Missionsvorschläge'}${w?' von '+w:''} ${n===1?'wartet':'warten'} auf deine Antwort.`)}
   if(pcs.today)out.push(`${pcs.today===1?'Ein Paket kommt':pcs.today+' Pakete kommen'} heute.`);if(pcs.pickup)out.push(`${pcs.pickup===1?'Ein Paket ist':pcs.pickup+' Pakete sind'} abholbereit.`);
   if(gmUnread)out.push(`Du hast ${gmUnread===1?'eine ungelesene E-Mail':gmUnread+' ungelesene E-Mails'}.`);
   const ev=b.events.filter(e=>!e.time||e.time>=b.now);
@@ -3779,9 +3781,9 @@ function mpPick(id,after,setup,assign){const x=S.todo.find(v=>v.id===id);if(!x)r
    der Schlüssel darf NUR das Anfragen-Repo öffnen (rqCheck prüft das), denn er steckt auch im persönlichen Link. ============ */
 const RQ_PAGE='https://lucashcandido.github.io/cortana-mission-request/',RQ_CFG='1percent-req',RQ_PARSED='1percent-req-parsed';
 const RQ={cfg:null,items:[],p:{},busy:false,at:0,err:''};
-try{RQ.cfg=JSON.parse(localStorage.getItem(RQ_CFG)||'null');RQ.p=JSON.parse(localStorage.getItem(RQ_PARSED)||'{}');if(RQ.cfg&&!RQ.cfg.token)RQ.cfg=null}catch(e){}
+try{RQ.cfg=JSON.parse(localStorage.getItem(RQ_CFG)||'null');RQ.p=JSON.parse(localStorage.getItem(RQ_PARSED)||'{}');if(RQ.cfg&&!RQ.cfg.token)RQ.cfg=null;const it=JSON.parse(localStorage.getItem('1percent-req-items')||'[]');if(RQ.cfg&&Array.isArray(it))RQ.items=it}catch(e){}
 /* RQ.p = Änderungen, die noch nicht im Briefkasten stehen {id:[Missionen]}; sonst gilt der Stand von dort (r.m) */
-const rqStore=()=>{try{localStorage.setItem(RQ_PARSED,JSON.stringify(RQ.p))}catch(e){}};
+const rqStore=()=>{try{localStorage.setItem(RQ_PARSED,JSON.stringify(RQ.p));localStorage.setItem('1percent-req-items',JSON.stringify(RQ.items.filter(r=>!r.m||r.m.some(m=>m.s==='pending'||m.s==='accepted'))))}catch(e){}};
 const rqM=r=>RQ.p[r.id]||r.m||null;
 const rqBusyUi=()=>$('#modalBg')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
 async function rqCfgLoad(){if(RQ.cfg||RQ.asked||!cfg())return;RQ.asked=1;try{const c=await ghRaw('config/requests.json');if(c&&c.repo&&c.token){RQ.cfg=c;localStorage.setItem(RQ_CFG,JSON.stringify(c))}}catch(e){RQ.asked=0}}
@@ -3868,6 +3870,8 @@ async function rqSpots(){if(!cfg())return;
   rqSpotsStore()}
 function rqSpotLoc(p){const k=rqOwn(p.addr);if(k)return {...qpLoc(k),addr:qpGet(k).addr||''};return {n:p.n,a:p.a,o:p.o,addr:p.addr}}
 const rqLoc=m=>rqSpot(m.w)?rqSpotLoc(rqSpot(m.w)):m.l&&m.l.q?(qpGet(m.l.q)?{...qpLoc(m.l.q),addr:qpGet(m.l.q).addr||''}:null):m.l||null;
+function rqRefresh(){if(view!=='todo'&&view!=='brief')return;const a=[...document.querySelectorAll('[data-rqa]')].map(b=>b.dataset.rqa).join(),b=rqList().map(s=>s.id).join();if(a===b)return;
+  if(rqBusyUi()){clearTimeout(RQ.rt);RQ.rt=setTimeout(rqRefresh,2000);return}const y=scrollY;render();scrollTo(0,y)}
 async function rqLoad(force){
   await rqCfgLoad();if(!RQ.cfg||RQ.busy||(!force&&Date.now()-RQ.at<60000))return;RQ.busy=true;RQ.at=Date.now();
   try{/* erst die ToDos abgleichen, damit ein veraltetes Gerät keinen alten Status meldet */
@@ -3884,7 +3888,7 @@ async function rqLoad(force){
     const now=rqList(),neu=now.filter(s=>!before.has(s.id));
     if(neu.length&&!RQ.quiet)toast(`💚 ${neu.length===1?'Neuer Missionsvorschlag':neu.length+' neue Missionsvorschläge'}`);
     if(view==='missions'&&MP.map&&(neu.length||now.length!==before.size))mpDraw();
-    if(view==='todo'&&(neu.length||now.length!==before.size)&&!rqBusyUi()){const y=scrollY;render();scrollTo(0,y)}
+    rqRefresh();
   }catch(e){RQ.err=e.message}finally{RQ.busy=false}}
 function rqAccept(s,edit){const t=todayISO(),m=s.m,L=rqLoc(m),d=m.d&&m.d>=t?m.d:t;
   S.todo.push({id:s.id,date:d,text:m.t,time:m.h||'',src:'req',from:(RQ.cfg&&RQ.cfg.name)||'',done:0,c:Date.now(),...(m.n?{info:m.n}:{}),...(L&&L.a==null?{where:L.addr||L.n}:L?{loc:{n:L.n,a:L.a,o:L.o,...(L.q?{q:L.q}:{})}}:m.w?{where:m.w}:{})});
