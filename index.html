@@ -139,7 +139,7 @@ body.mpv{overflow:hidden}body.mpv .orb,body.mpv #orbCanvas{display:none}
 .mp-legend{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 14px 0;font:600 11.5px var(--sans);color:#8f9bb3}.mp-legend .mp-dot{margin:0 0 0 6px}.mp-legend .mp-dot:first-child{margin-left:0}
 .mp-blip{width:38px;height:48px;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;min-height:0!important;color:#16080f!important;cursor:pointer}
 .mp-blip svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 2px 2px rgba(20,15,25,.35))}
-.mp-blip path{fill:#f07fb4;stroke:#24131c;stroke-width:2.4;stroke-linejoin:round}.mp-blip.mp-soon path{fill:#f7b9d4}
+.mp-blip path{fill:#f07fb4;stroke:#24131c;stroke-width:2.4;stroke-linejoin:round}.mp-blip.mp-soon path{fill:#f7b9d4}.mp-blip.mp-req path{fill:#a9d3f7}.mp-blip.mp-mix path{fill:url(#mpMix)}
 .mp-blip span{position:absolute;left:0;right:0;top:0;height:78%;display:grid;place-items:center;font:900 23px/1 'HelveticaNeue-CondensedBlack','Avenir Next Condensed','Arial Narrow','Roboto Condensed',Impact,sans-serif;font-style:normal;letter-spacing:0;text-shadow:none}
 .mp-blip.on{width:52px;height:66px}.mp-blip.on span{font-size:32px}.mp-blip.on path{stroke:#fff}
 .mp-me{width:30px;height:30px;display:grid;place-items:center}.mp-me i{width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:24px solid #fff;filter:drop-shadow(0 0 1px #16080f) drop-shadow(0 0 1px #16080f) drop-shadow(0 1px 3px rgba(0,0,0,.6))}
@@ -210,9 +210,19 @@ body.mpv{overflow:hidden}body.mpv .orb,body.mpv #orbCanvas{display:none}
   .mp-msg{top:calc(84px + env(safe-area-inset-top))}
   .mp-vig{background:linear-gradient(180deg,rgba(10,25,35,.3),transparent 14%)}
 }
-.rq{border-color:rgba(150,205,160,.45)!important}.rq-i{padding:12px 0}.rq-i+.rq-i{border-top:1px solid rgba(150,205,160,.25)}
-.rq-t{font:700 17px/1.3 var(--sans)}.rq-n{margin-top:2px;font:500 14px/1.4 var(--sans)}.rq-m{margin-top:6px;font:500 14px/1.55 var(--sans)}.rq-m span{color:var(--mut)}
-.rq details{margin-top:6px;font:500 13px/1.45 var(--sans);color:var(--mut)}.rq summary{cursor:pointer}.rq details p{margin:4px 0 0}
+.mp-dot.mp-rq,.mp-req>.mp-dot{background:#a9d3f7!important}
+/* Missionsauftrag im Spielstil */
+.rq-i,.mp-card.mp-gta{background:linear-gradient(115deg,#1a3a63 0%,#10264a 45%,#0b1a37 100%)!important;border:0!important;border-top:3px solid #f07fb4!important;border-radius:3px!important;color:#fff}
+.rq{display:flex;flex-direction:column;gap:14px}.rq-i{padding:14px 16px 16px;box-shadow:0 10px 26px rgba(0,0,0,.45)}
+.gta-h{display:flex;align-items:center;gap:12px}.gta-p{flex:none;width:46px;height:46px;border-radius:3px;overflow:hidden}.gta-p svg{display:block;width:100%;height:100%}
+.gta-h b{min-width:0;font:800 25px/1.05 'DIN Condensed','HelveticaNeue-CondensedBold','Avenir Next Condensed','Roboto Condensed','Arial Narrow',sans-serif;font-style:normal;text-transform:uppercase;letter-spacing:.035em;overflow-wrap:anywhere}
+.gta-l{display:flex;align-items:center;gap:7px;margin-top:11px;font:600 16.5px/1.3 var(--sans);letter-spacing:.01em}.gta-l i{font:800 17px/1 var(--sans);font-style:normal;color:#ff7ab4;margin-right:-4px}.gta-l svg{flex:none;width:18px;height:18px;fill:#ff5fa2}
+.gta-d{margin:8px 0 0;font:500 16px/1.4 var(--sans);color:#e6ecf7;overflow-wrap:anywhere}
+.mp-gta .mp-info,.rq-m{margin-top:10px!important;font:500 14px/1.55 var(--sans);color:#b5c5df}.rq-m span{color:#91a4c4}
+.mp-gta .mp-btns>*{border-radius:3px!important}.mp-yes{background:#a9d3f7!important;color:#0b1a37!important;border-color:#a9d3f7!important;font-weight:800!important}
+.mp-way{background:rgba(255,255,255,.1);color:#fff!important;border:1px solid rgba(255,255,255,.2);font:700 13px var(--sans);text-decoration:none}
+.rq .primary{background:#a9d3f7!important;color:#0b1a37!important;border-color:#a9d3f7!important}
+.rq details{margin-top:6px;font:500 13px/1.45 var(--sans);color:#91a4c4}.rq summary{cursor:pointer}.rq details p{margin:4px 0 0}
 .rq-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.rq-b button{flex:1 1 0;min-width:0;padding:10px 6px!important;font-size:12.5px!important}
 .qp{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
 .qp-b{display:inline-flex!important;align-items:center;gap:6px;padding:9px 13px!important;min-height:0!important;border-radius:999px!important;font:600 14px/1 var(--sans)!important;text-transform:none!important;letter-spacing:.02em!important}
@@ -882,7 +892,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-22.9';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-22.10';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -3409,7 +3419,7 @@ function todoView(){
   return `<div class="period"><button id="tdPrev" class="navarrow" aria-label="Vorheriger Tag">&lt;</button><span class="ptitle${todoDay===t?'':' day'}" id="tdTitle" title="Zu heute">${tdLabel(todoDay)}</span><button id="tdNext" class="navarrow" aria-label="Nächster Tag">&gt;</button></div>
   ${sub?`<p class="muted" style="text-align:center;margin:2px 0 0">${sub}</p>`:todoDay!==t?`<div class="periodsub"><button id="tdToday" type="button" class="ovbtn">Zu heute</button></div>`:''}
   ${rqSection()}
-  <div class="tdmapbar"><button type="button" id="tdMap" class="mp-entry">🗺 Missionskarte${(()=>{const n=mpMissions().length;return n?` <b>${n}</b>`:''})()}</button></div>
+  <div class="tdmapbar"><button type="button" id="tdMap" class="mp-entry">🗺 Missionskarte${(()=>{const n=mpActive().length;return n?` <b>${n}</b>`:''})()}</button></div>
   <div class="card fixcard" style="margin-top:10px">
     <form id="tdForm" class="row tdadd" autocomplete="off"><input id="tdIn" class="grow" placeholder="Neues ToDo …" enterkeyhint="done" aria-label="Neues ToDo"><button class="primary" type="submit">Hinzufügen</button></form>
     ${list.length?`<div class="fixbar" style="margin-top:14px"><div style="width:${done.length/list.length*100}%"></div></div>
@@ -3593,7 +3603,10 @@ function mpAll(){const t=todayISO(),lo=t,hi=shiftDay(t,30);  /* nur heute und k�
   return (S.todo||[]).filter(x=>(!x.kind||x.kind==='imp'||x.kind==='uni')&&mpOpen(x)).map(x=>({x,d:mpDate(x,t)})).filter(o=>o.d&&o.d>=lo&&o.d<=hi)
     .sort((a,b)=>a.d.localeCompare(b.d)||(a.x.time||'99').localeCompare(b.x.time||'99'))}
 const mpOnline=w=>/https?:|zoom|teams|meet\.|webex|online|discord|skype/i.test(w||'');
-function mpMissions(){return mpAll().filter(o=>o.x.loc&&o.x.loc.a!=null)}
+const mpReq=o=>o.x.src==='req';
+function mpSugs(){const t=todayISO();try{return rqList().map(s=>{const l=rqLoc(s.m);return l&&l.a!=null?{d:s.m.d&&s.m.d>=t?s.m.d:t,sug:s,x:{id:s.id,text:s.m.t,time:s.m.h||'',src:'req',info:s.m.n||'',loc:l}}:null}).filter(Boolean)}catch(e){return []}}
+function mpActive(){return mpAll().filter(o=>o.x.loc&&o.x.loc.a!=null)}
+function mpMissions(){return [...mpActive(),...mpSugs()]}
 function mpNoLoc(){const t=todayISO();return mpAll().filter(o=>!o.x.loc&&!o.x.kind&&o.d<=shiftDay(t,1)&&(!o.x.where||mpOpen(o.x)))}
 function mpState(d){const t=todayISO();return d<t?'late':d===t?'today':'soon'}
 function mpKm(l){if(!MP.meLL||!l)return null;const R=6371,r=Math.PI/180,dA=(l.a-MP.meLL.lat)*r,dO=(l.o-MP.meLL.lng)*r;
@@ -3609,46 +3622,46 @@ async function mpAutoGeo(){if(MP.busy)return;MP.busy=true;let n=0,ch=0;
   finally{MP.busy=false}
   if(ch){save();if(view==='missions')mpDraw()}}
 const mpMobile=()=>matchMedia('(max-width:899px)').matches;
-function mpNextO(){const m=mpMissions();if(!m.length)return null;const t=todayISO(),due=m.filter(o=>o.d<=t);
+function mpNextO(){const m=mpActive();if(!m.length)return null;const t=todayISO(),due=m.filter(o=>o.d<=t);
   if(due.length&&MP.meLL)return due.slice().sort((a,b)=>mpKm(a.x.loc)-mpKm(b.x.loc))[0];return due[0]||m[0]}
 function mpNextHtml(){const o=mpNextO();if(!o)return '';const k=mpKm(o.x.loc);
   return `<button type="button" class="mp-next mp-${mpState(o.d)}" data-mpid="${o.x.id}"><i class="mp-dot mp-${mpState(o.d)}"></i><span><small>${mpState(o.d)==='late'?'Überfällige Mission':'Nächste Mission'}${k!=null?' · '+mpKmTxt(k):''}</small><b>${esc(o.x.text)}</b></span><em aria-hidden="true">›</em></button>`}
-function mpGrabHtml(m){const o=mpNextO(),k=o?mpKm(o.x.loc):null;
-  return `<i class="mp-handle" aria-hidden="true"></i><span class="mp-gt"><b>Missionen</b><small>${m.length?m.length+' aktiv':'keine aktiv'}${mpNoLoc().length?' · '+mpNoLoc().length+' ohne Ort':''}</small></span><em class="mp-gch" aria-hidden="true">⌃</em>`}
+function mpGrabHtml(m){const n=m.filter(o=>!o.sug).length,sg=m.length-n;const o=mpNextO(),k=o?mpKm(o.x.loc):null;
+  return `<i class="mp-handle" aria-hidden="true"></i><span class="mp-gt"><b>Missionen</b><small>${n?n+' aktiv':'keine aktiv'}${sg?` · ${sg} ${sg===1?'Vorschlag':'Vorschläge'}`:''}${mpNoLoc().length?' · '+mpNoLoc().length+' ohne Ort':''}</small></span><em class="mp-gch" aria-hidden="true">⌃</em>`}
 function missionsView(){const m=mpMissions(),nl=mpNoLoc();if(MP.list==null||(mpMobile()&&!MP.seen))MP.list=!mpMobile();MP.seen=1;
   return `<div class="mp-wrap${MP.sel?' sel':''}${MP.list?' lo':''}" id="mpWrap"><div id="mpMap" class="mp-map" aria-label="Missionskarte"></div>
   <div class="mp-vig" aria-hidden="true"></div>
-  <div class="mp-top"><button type="button" class="mp-back" id="mpBack" aria-label="Zurück zu den ToDos">‹</button><div class="mp-ttl">Missionen<span>${m.length?m.length+' aktiv':'keine aktiv'}</span></div>
+  <div class="mp-top"><button type="button" class="mp-back" id="mpBack" aria-label="Zurück zu den ToDos">‹</button><div class="mp-ttl">Missionen<span>${mpActive().length?mpActive().length+' aktiv':'keine aktiv'}</span></div>
     <div class="mp-nextwrap" id="mpNext">${mpNextHtml()}</div>
     <button type="button" class="mp-tog" id="mpTog" aria-expanded="${MP.list}">${MP.list?'Liste ausblenden':'Liste'}</button></div>
   <div class="mp-fabs"><button type="button" id="mpMic" class="mp-fab" aria-label="Mit Cortana sprechen">🎙</button><button type="button" id="mp3d" class="mp-fab" aria-label="Ansicht umschalten">${MP.flat?'3D':'2D'}</button><button type="button" id="mpMe" class="mp-fab${MP.follow?' on':''}" aria-label="Mir folgen">➤</button></div>
   <aside class="mp-list${MP.list?'':' off'}" id="mpList"><button type="button" class="mp-grab" id="mpGrab" aria-expanded="${MP.list}">${mpGrabHtml(m)}</button><div class="mp-lin" id="mpListIn">${mpListHtml(m,nl)}</div></aside>
   <div class="mp-card" id="mpCard" hidden></div>
   <div class="mp-msg" id="mpMsg"></div></div>`}
-function mpListHtml(m,nl){
-  const it=o=>`<button type="button" class="mp-li mp-${mpState(o.d)}${MP.sel===o.x.id?' on':''}" data-mpid="${o.x.id}"><i class="mp-dot"></i><span><b>${esc(o.x.text)}</b><small>${esc(mpWhen(o))} · ${esc(o.x.loc.n)}${MP.meLL?' · '+mpKmTxt(mpKm(o.x.loc)):''}</small></span></button>`;
-  return `<div class="mp-h">Aktive Missionen</div>${m.length?m.map(it).join(''):'<p class="mp-empty">Noch keine ToDo hat einen Ort. Gib einer unten einen Ort – dann erscheint sie hier als Mission.</p>'}
+function mpListHtml(all,nl){const m=all.filter(o=>!o.sug),sg=all.filter(o=>o.sug);
+  const it=o=>`<button type="button" class="mp-li mp-${mpState(o.d)}${mpReq(o)?' mp-req':''}${MP.sel===o.x.id?' on':''}" data-mpid="${o.x.id}"><i class="mp-dot"></i><span><b>${esc(o.x.text)}</b><small>${esc(mpWhen(o))} · ${esc(o.x.loc.n)}${MP.meLL?' · '+mpKmTxt(mpKm(o.x.loc)):''}</small></span></button>`;
+  return `${sg.length?`<div class="mp-h">Vorschläge</div>${sg.map(it).join('')}`:''}<div class="mp-h">Aktive Missionen</div>${m.length?m.map(it).join(''):'<p class="mp-empty">Noch keine ToDo hat einen Ort. Gib einer unten einen Ort – dann erscheint sie hier als Mission.</p>'}
   ${nl.length?`<div class="mp-h">Ohne Ort (${nl.length})</div>${nl.map(o=>`<div class="mp-nl"><span>${esc(o.x.text)}<small>${esc(mpWhen(o))}</small></span><button type="button" class="mp-set" data-mploc="${o.x.id}">Ort</button></div>`).join('')}`:''}
-  <p class="mp-legend"><i class="mp-dot mp-today"></i>Heute <i class="mp-dot mp-soon"></i>Demnächst</p>`}
+  <p class="mp-legend"><i class="mp-dot mp-today"></i>Heute <i class="mp-dot mp-soon"></i>Demnächst${all.some(mpReq)?` <i class="mp-dot mp-rq"></i>${esc(rqWho()||'Anfrage')}`:''}</p>`}
 /* Missionen am selben Ort (auf ~10 m genau) teilen sich einen Pin mit der Anzahl */
 const mpKey=l=>l.a.toFixed(4)+','+l.o.toFixed(4);
 function mpGroups(m){const g={};(m||mpMissions()).forEach(o=>(g[mpKey(o.x.loc)]=g[mpKey(o.x.loc)]||[]).push(o));return g}
 function mpEl(g,key){const o=g[0],n=g.length,on=MP.grp===key||g.some(v=>v.x.id===MP.sel),s=g.some(v=>mpState(v.d)==='today')?'today':mpState(o.d),e=document.createElement('button');
   const l=n>1?String(n):(o.x.text.match(/[A-Za-zÄÖÜäöü0-9]/)||['?'])[0].toUpperCase(),t=n>1?`${n} Missionen: ${o.x.loc.n}`:o.x.text;
-  e.type='button';e.className=`mp-blip mp-${s}${on?' on':''}`;e.title=t;e.setAttribute('aria-label',n>1?t:'Mission: '+t);e.innerHTML=`<svg viewBox="0 0 40 50" aria-hidden="true"><path d="M20 47.5C17.5 42 13 38.2 9.2 34.4A17.6 17.6 0 1 1 30.8 34.4C27 38.2 22.5 42 20 47.5Z"/></svg><span>${esc(l)}</span>`;
+  const rq=g.filter(mpReq).length;e.type='button';e.className=`mp-blip mp-${s}${rq===n?' mp-req':rq?' mp-mix':''}${on?' on':''}`;e.title=t;e.setAttribute('aria-label',n>1?t:'Mission: '+t);e.innerHTML=`<svg viewBox="0 0 40 50" aria-hidden="true">${rq&&rq<n?'<defs><linearGradient id="mpMix"><stop offset=".5" stop-color="#f07fb4"/><stop offset=".5" stop-color="#a9d3f7"/></linearGradient></defs>':''}<path d="M20 47.5C17.5 42 13 38.2 9.2 34.4A17.6 17.6 0 1 1 30.8 34.4C27 38.2 22.5 42 20 47.5Z"/></svg><span>${esc(l)}</span>`;
   e.onclick=ev=>{ev.stopPropagation();n>1?mpGroup(key,true):mpSelect(o.x.id,true)};if(on)e.style.zIndex=5;return e}
 function mpFly(l){mpFollow(false);MP.map.flyTo({center:[l.o,l.a],zoom:Math.max(MP.map.getZoom(),15.5),pitch:MP.flat?0:MP_PITCH,bearing:MP.flat?MP.map.getBearing():MP.map.getBearing()-12,duration:1400,essential:true,padding:{bottom:mpMobile()?230:160,top:0,left:0,right:0}})}
 function mpGroup(key,pan){const g=mpGroups()[key],c=$('#mpCard');if(!g||!c)return mpSelect(null);if(g.length===1)return mpSelect(g[0].x.id,pan);
-  MP.sel=null;MP.grp=key;const w=$('#mpWrap');if(w)w.classList.add('sel');const l=g[0].x.loc,k=mpKm(l);
+  c.classList.remove('mp-gta');MP.sel=null;MP.grp=key;const w=$('#mpWrap');if(w)w.classList.add('sel');const l=g[0].x.loc,k=mpKm(l);
   c.innerHTML=`<div class="mp-kick">${g.length} Missionen${k!=null?` · ${mpKmTxt(k)} entfernt`:''}</div><div class="mp-name">${esc(l.n)}</div>
-    <div class="mp-glist">${g.map(o=>`<button type="button" class="mp-li mp-${mpState(o.d)}" data-mpg="${o.x.id}"><i class="mp-dot"></i><span><b>${esc(o.x.text)}</b><small>${esc(mpWhen(o))}</small></span></button>`).join('')}</div>
+    <div class="mp-glist">${g.map(o=>`<button type="button" class="mp-li mp-${mpState(o.d)}${mpReq(o)?' mp-req':''}" data-mpg="${o.x.id}"><i class="mp-dot"></i><span><b>${esc(o.x.text)}</b><small>${o.sug?'Vorschlag · ':''}${esc(mpWhen(o))}</small></span></button>`).join('')}</div>
     <div class="mp-btns"><a class="mp-go" href="https://waze.com/ul?ll=${l.a},${l.o}&navigate=yes&zoom=17" target="_blank" rel="noopener">Route in Waze</a><button type="button" id="mpX" aria-label="Schließen">✕</button></div>`;
   c.hidden=false;w.style.setProperty('--card',c.offsetHeight+'px');$('#mpX').onclick=()=>mpSelect(null);c.querySelectorAll('[data-mpg]').forEach(b=>b.onclick=()=>mpSelect(b.dataset.mpg));
   if(pan)mpFly(l);mpDraw()}
 function mpDraw(fit){if(!MP.map)return;const m=mpMissions();MP.mk.forEach(k=>k.remove());
   MP.mk=Object.entries(mpGroups(m)).map(([k,g])=>new maplibregl.Marker({element:mpEl(g,k),anchor:'bottom'}).setLngLat([g[0].x.loc.o,g[0].x.loc.a]).addTo(MP.map));
   const ls=$('#mpListIn');if(ls)ls.innerHTML=mpListHtml(m,mpNoLoc());const nx=$('#mpNext');if(nx)nx.innerHTML=mpNextHtml();const gb=$('#mpGrab');if(gb)gb.innerHTML=mpGrabHtml(m);mpBindList();
-  const tt=$('.mp-ttl span');if(tt)tt.textContent=m.length?m.length+' aktiv':'keine aktiv';
+  const tt=$('.mp-ttl span');if(tt)tt.textContent=mpActive().length?mpActive().length+' aktiv':'keine aktiv';
   if(fit){const pts=m.map(o=>[o.x.loc.o,o.x.loc.a]);if(MP.meLL)pts.push([MP.meLL.lng,MP.meLL.lat]);
     if(pts.length>1){const b=pts.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(pts[0],pts[0]));MP.map.fitBounds(b,{padding:{top:110,bottom:200,left:60,right:60},maxZoom:15.5,pitch:MP.flat?0:MP_PITCH,duration:0})}
     else if(pts.length)MP.map.jumpTo({center:pts[0],zoom:15,pitch:MP.flat?0:MP_PITCH})}
@@ -3658,11 +3671,14 @@ function mpSelect(id,pan){MP.sel=id;MP.grp=null;const c=$('#mpCard');const o=mpM
   if(!o||!c){if(c)c.hidden=true;MP.sel=null;mpDraw();return}
   const gk=mpKey(o.x.loc),gn=(mpGroups()[gk]||[]).length;
   const x=o.x,k=mpKm(x.loc),url=`https://waze.com/ul?ll=${x.loc.a},${x.loc.o}&navigate=yes&zoom=17`;
-  c.innerHTML=`<div class="mp-kick mp-${mpState(o.d)}">${mpState(o.d)==='late'?'Mission überfällig':'Mission'} · ${esc(mpKind(x))}</div><div class="mp-name">${esc(x.text)}</div>
+  c.classList.toggle('mp-gta',mpReq(o));
+  if(mpReq(o))c.innerHTML=rqBrief(x.text,x.info)+`<div class="mp-info">${esc(mpWhen(o))}<br>📍 ${esc(x.loc.n)}${k!=null?` · ${mpKmTxt(k)} entfernt`:''}</div>
+    <div class="mp-btns">${o.sug?'<button type="button" class="mp-yes" id="mpYes">Annehmen</button><button type="button" id="mpNo">Ablehnen</button>':''}<a class="${o.sug?'mp-way':'mp-go'}" href="${url}" target="_blank" rel="noopener">Route in Waze</a>${o.sug?'':'<button type="button" id="mpDone" class="mp-ok">Erledigt</button>'}${gn>1?`<button type="button" id="mpAll">Alle ${gn} hier</button>`:''}${o.sug?'':'<button type="button" id="mpLoc">Ort ändern</button>'}<button type="button" id="mpX" aria-label="Schließen">✕</button></div>`;
+  else c.innerHTML=`<div class="mp-kick mp-${mpState(o.d)}">${mpState(o.d)==='late'?'Mission überfällig':'Mission'} · ${esc(mpKind(x))}</div><div class="mp-name">${esc(x.text)}</div>
     <div class="mp-info">${esc(mpWhen(o))}<br>📍 ${esc(x.loc.n)}${k!=null?` · ${mpKmTxt(k)} entfernt`:''}</div>
     <div class="mp-btns"><a class="mp-go" href="${url}" target="_blank" rel="noopener">Route in Waze</a>${x.kind==='imp'?'':'<button type="button" id="mpDone" class="mp-ok">Erledigt</button>'}${gn>1?`<button type="button" id="mpAll">Alle ${gn} hier</button>`:''}<button type="button" id="mpLoc">Ort ändern</button><button type="button" id="mpX" aria-label="Schließen">✕</button></div>`;
   c.hidden=false;w.style.setProperty('--card',c.offsetHeight+'px');
-  $('#mpX').onclick=()=>mpSelect(null);if($('#mpAll'))$('#mpAll').onclick=()=>mpGroup(gk);$('#mpLoc').onclick=()=>mpPick(id);
+  $('#mpX').onclick=()=>mpSelect(null);if($('#mpAll'))$('#mpAll').onclick=()=>mpGroup(gk);if($('#mpLoc'))$('#mpLoc').onclick=()=>mpPick(id);if($('#mpYes'))$('#mpYes').onclick=()=>rqAccept(o.sug);if($('#mpNo'))$('#mpNo').onclick=()=>{if(confirm(`„${x.text}“ ablehnen?`))rqDecline(o.sug)};
   const d=$('#mpDone');if(d)d.onclick=()=>mpComplete(id);
   if(pan)mpFly(x.loc);mpDraw()}
 function mpComplete(id){const x=S.todo.find(v=>v.id===id);if(!x)return;
@@ -3706,7 +3722,7 @@ async function bindMissions(){
   MP.map.on('click',()=>{if(MP.sel||MP.grp)mpSelect(null);else if(mpMobile()&&MP.list){MP.list=false;mpListToggle()}});
   MP.map.on('dragstart',()=>{if(MP.follow)mpFollow(false)});MP.map.on('error',e=>{if(e&&e.error&&/Failed to fetch|NetworkError/.test(e.error.message||''))mpMsg('Karte lädt nicht – bist du online?')});
   mpDraw(true);if(MP.sel)mpSelect(MP.sel);
-  mpLocate(false);mpAutoGeo();
+  mpLocate(false);mpAutoGeo();rqLoad();
 }
 /* Ort für ein ToDo wählen: Suche (OSM) oder aktueller Standort */
 /* Ortsvorschläge beim Tippen: Photon (OpenStreetMap, kostenlos, ohne Schlüssel) */
@@ -3811,9 +3827,9 @@ function rqPlain(r){const d=rqDay(r.t),w=(r.when||'').toLowerCase();let day='';
   return [{t:r.what||r.text.slice(0,120),w:r.where||'',d:day,h:time}]}
 async function rqAsk(r){
   const day=rqDay(r.t),wd=new Date(r.t).toLocaleDateString('en-GB',{weekday:'long',timeZone:TZ}),clock=new Date(r.t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',timeZone:TZ});
-  const tool={name:'missions',description:'Trägt die Bitten aus einer Nachricht als Missionen ein.',input_schema:{type:'object',required:['missions'],properties:{missions:{type:'array',minItems:1,maxItems:6,items:{type:'object',required:['title'],properties:{
+  const tool={name:'missions',description:'Trägt die Bitten aus einer Nachricht als Missionen ein.',input_schema:{type:'object',required:['missions'],properties:{missions:{type:'array',minItems:1,maxItems:6,items:{type:'object',required:['title','details'],properties:{
     title:{type:'string',description:'Kurze Aufgabe in der Sprache der Nachricht, höchstens 8 Wörter, ohne Ort und Zeit, ohne Höflichkeitsfloskeln'},
-    details:{type:'string',description:'Nur wichtige Zusatzangaben, die im Titel fehlen (Mengen, Sorten, Hinweise). Sonst weglassen.'},
+    details:{type:'string',description:'Der Auftrag als ein kurzer Satz wie in einem Videospiel, in der Sprache der Nachricht, direkt an den Nutzer („Buy some groceries and bring them back to the house.“). Mit allen genannten Mengen, Sorten und Hinweisen, ohne Uhrzeit, nichts dazuerfinden.'},
     place:{type:'string',description:'Ort, Laden oder Adresse, so wie man ihn in einer Karten-App sucht. Weglassen, wenn keiner genannt ist.'},
     date:{type:'string',description:'YYYY-MM-DD. Weglassen, wenn kein Tag genannt ist.'},
     time:{type:'string',description:'HH:MM (24 h). Weglassen, wenn keine Uhrzeit genannt ist.'}}}}}}};
@@ -3865,15 +3881,20 @@ async function rqLoad(force){
     rqStore();rqReconcile();await rqPush();
     const now=rqList(),neu=now.filter(s=>!before.has(s.id));
     if(neu.length&&!RQ.quiet)toast(`💚 ${neu.length===1?'Neuer Missionsvorschlag':neu.length+' neue Missionsvorschläge'}`);
+    if(view==='missions'&&MP.map&&(neu.length||now.length!==before.size))mpDraw();
     if(view==='todo'&&(neu.length||now.length!==before.size)&&!rqBusyUi()){const y=scrollY;render();scrollTo(0,y)}
   }catch(e){RQ.err=e.message}finally{RQ.busy=false}}
 function rqAccept(s,edit){const t=todayISO(),m=s.m,L=rqLoc(m),d=m.d&&m.d>=t?m.d:t;
   S.todo.push({id:s.id,date:d,text:m.t,time:m.h||'',src:'req',from:(RQ.cfg&&RQ.cfg.name)||'',done:0,c:Date.now(),...(m.n?{info:m.n}:{}),...(L&&L.a==null?{where:L.addr||L.n}:L?{loc:{n:L.n,a:L.a,o:L.o,...(L.q?{q:L.q}:{})}}:m.w?{where:m.w}:{})});
-  save();render();if(edit)editTodo(s.id);else toast(`✓ Angenommen · ${tdLabel(d)}`)}
-function rqDecline(s){RQ.p[s.r.id]=rqM(s.r).map((m,i)=>i===s.i?{...m,s:'denied'}:m);rqStore();rqTouch();render()}
+  save();if(view==='missions'){mpSelect(s.id);mpMsg(`✓ Angenommen · ${tdLabel(d)}`);return}render();if(edit)editTodo(s.id);else toast(`✓ Angenommen · ${tdLabel(d)}`)}
+function rqDecline(s){RQ.p[s.r.id]=rqM(s.r).map((m,i)=>i===s.i?{...m,s:'denied'}:m);rqStore();rqTouch();if(view==='missions')mpSelect(null);else render()}
+const rqWho=()=>(RQ.cfg&&RQ.cfg.name)||'';
+/* Missionskarte im Spielstil: Bildchen, Titel, „+♥ … would appreciate this“, ein Satz Auftrag */
+const RQ_PIC='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M0 0h48v48H0z" fill="#f07fb4"/><path d="M13 27c-3-12 2-20 11-20s14 8 11 20c-1 6 1 9 3 12H10c2-3 4-6 3-12Z" fill="#4a2a26"/><path d="M9 48c1-8 7-11 15-11s14 3 15 11Z" fill="#fbfaf1"/><path d="M20 30h8v7c0 3-8 3-8 0Z" fill="#d99a78"/><path d="M16.500 21c0-6 3-9 7.500-9s7.500 3 7.500 9c0 7-4 12-7.500 12s-7.500-5-7.500-12Z" fill="#ecb494"/><path d="M15.500 22c1-7 5-9 10-10 3 2 6 4 7 10 1-9-2-14-8.500-14S14.500 13 15.500 22Z" fill="#4a2a26"/></svg>'.replace(/\.500/g,'.5');
+function rqBrief(title,info){const w=rqWho();return `<div class="gta-h"><span class="gta-p">${RQ_PIC}</span><b>${esc(title)}</b></div>${w?`<div class="gta-l"><i>+</i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 16 2 12 2 8c0-3 2-5 5-5 2 0 4 1 5 3 1-2 3-3 5-3 3 0 5 2 5 5 0 4-3 8-10 13Z"/></svg><span lang="en">${esc(w)} would appreciate this</span></div>`:''}${info?`<p class="gta-d">${esc(info)}</p>`:''}`}
 function rqSection(){const l=rqList();if(!l.length)return RQ.err&&RQ.items.length?`<p class="muted" style="text-align:center;margin:10px 0 0">💚 Missionsanfragen: ${esc(RQ.err)}</p>`:'';const t=todayISO(),who=(RQ.cfg&&RQ.cfg.name)||'';
-  return `<h2>Missionsvorschläge${who?' von '+esc(who):''} (${l.length})</h2><div class="card fixcard rq">${l.map(s=>{const m=s.m,L=rqLoc(m),raw=s.r.text||[s.r.what,s.r.where,s.r.when].filter(Boolean).join(' · ');
-    return `<div class="rq-i"><div class="rq-t">${esc(m.t)}</div>${m.n?`<div class="rq-n">${esc(m.n)}</div>`:''}
+  return `<h2>Missionsvorschläge${who?' von '+esc(who):''} (${l.length})</h2><div class="rq">${l.map(s=>{const m=s.m,L=rqLoc(m),raw=s.r.text||[s.r.what,s.r.where,s.r.when].filter(Boolean).join(' · ');
+    return `<div class="rq-i">${rqBrief(m.t,m.n)}
       <div class="rq-m">🕑 ${m.d?tdLabel(m.d):'Kein Tag genannt'}${m.h?` · ${m.h} Uhr`:''}${L?`<br>📍 ${esc(L.n)}${L.addr?` <span>${esc(L.addr)}</span>`:''}`:m.w?`<br>📍 ${esc(m.w)} <span>(nicht auf der Karte gefunden)</span>`:''}</div>
       <details><summary>Originalnachricht</summary><p>„${esc(raw)}“</p></details>
       <div class="rq-b"><button type="button" class="primary" data-rqa="${s.id}">Annehmen</button><button type="button" data-rqe="${s.id}">Anpassen</button><button type="button" data-rqd="${s.id}">Ablehnen</button></div></div>`}).join('')}</div>`}
@@ -5251,7 +5272,7 @@ function navRun(a){
   if(v==='start'){goHome();return {ok:true,view:'start'}}
   if(v==='todos'){todoDay=a.day&&/^\d{4}-\d\d-\d\d$/.test(a.day)?a.day:now;view='todo';render();scrollTo(0,0);return {ok:true,view:'todos',day:todoDay}}
   if(v==='training'){woSel=a.day&&/^\d{4}-\d\d-\d\d$/.test(a.day)?a.day:now;view='workout';render();scrollTo(0,0);return {ok:true,view:'training',day:woSel}}
-  if(v==='missionskarte'){view='missions';render();const m=mpMissions();return {ok:true,zusammenfassung:m.length?`${m.length} Missionen mit Ort: `+m.slice(0,6).map(o=>o.x.text+' ('+o.x.loc.n+')').join(', '):'Noch keine ToDo hat einen Ort.'}}
+  if(v==='missionskarte'){view='missions';render();const m=mpActive();return {ok:true,zusammenfassung:m.length?`${m.length} Missionen mit Ort: `+m.slice(0,6).map(o=>o.x.text+' ('+o.x.loc.n+')').join(', '):'Noch keine ToDo hat einen Ort.'}}
   if(v==='kabinen'){view='kabine';render();scrollTo(0,0);kbLoad().then(()=>{if(view==='kabine')flRerender()});return {ok:true,zusammenfassung:kb.loadedAt?kabineSpeech():'Kabinenbuchung geöffnet.'}}
   if(v==='pakete'){view='parcels';render();scrollTo(0,0);pcLoad().then(()=>{if(view==='parcels')flRerender()});return {ok:true,zusammenfassung:pc.loadedAt?parcelsSpeech():'Pakete geöffnet.'}}
   if(v==='random'||v==='wohnungssuche'){view=v==='random'?'random':'flats';render();scrollTo(0,0);flLoad().then(()=>{if(view==='random'||view==='flats')flRerender()});return {ok:true,zusammenfassung:fl.loadedAt?flatsSpeech():'Wohnungssuche geöffnet.'}}
