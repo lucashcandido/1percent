@@ -147,6 +147,7 @@ body.mpv{overflow:hidden}body.mpv .orb,body.mpv #orbCanvas{display:none}
 @keyframes mpIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
 .mp-kick{font:800 italic 12px var(--serif);text-transform:uppercase;letter-spacing:.18em;color:#ff9cc8}.mp-kick.mp-late{color:#ff6b6b}.mp-kick.mp-soon{color:#f7b9d4}
 .mp-name{margin:4px 0 6px;font:900 italic 24px/1.1 var(--serif);text-transform:uppercase;color:#fff;text-shadow:0 2px 0 #000;overflow-wrap:anywhere}
+.mp-glist{max-height:34vh;overflow:auto;margin:6px -6px 0}
 .mp-info{font:500 13.5px/1.5 var(--sans);color:#b9c3d6}
 .mp-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.mp-btns>*{padding:8px 12px!important;font-size:13px!important;border-radius:4px!important}
 .mp-go{background:#f07fb4;color:#111!important;font:800 italic 13px var(--serif);text-transform:uppercase;text-decoration:none;letter-spacing:.04em}
@@ -189,7 +190,7 @@ body.mpv{overflow:hidden}body.mpv .orb,body.mpv #orbCanvas{display:none}
   .mp-nextwrap{display:block;flex:1;min-width:0}.mp-nextwrap:empty{display:none}
   .mp-wrap.sel .mp-nextwrap{display:none}
   .mp-fabs{top:auto;bottom:calc(var(--peek) + 18px);right:12px}
-  .mp-wrap.sel .mp-fabs{bottom:calc(250px + env(safe-area-inset-bottom))}
+  .mp-wrap.sel .mp-fabs{bottom:calc(var(--card,220px) + 58px + env(safe-area-inset-bottom))}
   .mp-wrap.lo:not(.sel) .mp-fabs{opacity:0;pointer-events:none}.mp-fabs{transition:opacity .2s,bottom .3s}
   .mp-list,.mp-list.off{top:auto!important;left:0!important;right:0;bottom:0;width:auto!important;max-height:min(72vh,560px)!important;border-radius:18px 18px 0 0;border:0;border-top:1px solid rgba(255,255,255,.16);
     background:rgba(8,10,15,.96);padding:0 0 calc(10px + env(safe-area-inset-bottom));opacity:1!important;pointer-events:auto!important;transform:translateY(0);transition:transform .3s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -10px 30px rgba(0,0,0,.5)}
@@ -205,7 +206,7 @@ body.mpv{overflow:hidden}body.mpv .orb,body.mpv #orbCanvas{display:none}
   .mp-card{bottom:calc(12px + env(safe-area-inset-bottom))!important;width:calc(100vw - 20px);border-radius:14px}
   .mp-name{font-size:22px}
   .mp-btns>*{flex:1 1 auto;text-align:center;padding:11px 12px!important}#mpX{flex:0 0 auto}
-  .mp-map .maplibregl-ctrl-bottom-left{bottom:calc(var(--peek) + 2px)}.mp-wrap.sel .mp-map .maplibregl-ctrl-bottom-left{bottom:calc(240px + env(safe-area-inset-bottom))}
+  .mp-map .maplibregl-ctrl-bottom-left{bottom:calc(var(--peek) + 2px)}.mp-wrap.sel .mp-map .maplibregl-ctrl-bottom-left{bottom:calc(var(--card,220px) + 14px + env(safe-area-inset-bottom))}
   .mp-msg{top:calc(84px + env(safe-area-inset-top))}
   .mp-vig{background:linear-gradient(180deg,rgba(10,25,35,.3),transparent 14%)}
 }
@@ -877,7 +878,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-22.3';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-22.4';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -3624,29 +3625,41 @@ function mpListHtml(m,nl){
   return `<div class="mp-h">Aktive Missionen</div>${m.length?m.map(it).join(''):'<p class="mp-empty">Noch keine ToDo hat einen Ort. Gib einer unten einen Ort – dann erscheint sie hier als Mission.</p>'}
   ${nl.length?`<div class="mp-h">Ohne Ort (${nl.length})</div>${nl.map(o=>`<div class="mp-nl"><span>${esc(o.x.text)}<small>${esc(mpWhen(o))}</small></span><button type="button" class="mp-set" data-mploc="${o.x.id}">Ort</button></div>`).join('')}`:''}
   <p class="mp-legend"><i class="mp-dot mp-today"></i>Heute <i class="mp-dot mp-soon"></i>Demnächst</p>`}
-function mpEl(o){const s=mpState(o.d),l=(o.x.text.match(/[A-Za-zÄÖÜäöü0-9]/)||['?'])[0].toUpperCase(),e=document.createElement('button');
-  e.type='button';e.className=`mp-blip mp-${s}${MP.sel===o.x.id?' on':''}`;e.title=o.x.text;e.setAttribute('aria-label','Mission: '+o.x.text);e.innerHTML=`<svg viewBox="0 0 40 50" aria-hidden="true"><path d="M20 47.5C17.5 42 13 38.2 9.2 34.4A17.6 17.6 0 1 1 30.8 34.4C27 38.2 22.5 42 20 47.5Z"/></svg><span>${esc(l)}</span>`;
-  e.onclick=ev=>{ev.stopPropagation();mpSelect(o.x.id,true)};if(MP.sel===o.x.id)e.style.zIndex=5;return e}
+/* Missionen am selben Ort (auf ~10 m genau) teilen sich einen Pin mit der Anzahl */
+const mpKey=l=>l.a.toFixed(4)+','+l.o.toFixed(4);
+function mpGroups(m){const g={};(m||mpMissions()).forEach(o=>(g[mpKey(o.x.loc)]=g[mpKey(o.x.loc)]||[]).push(o));return g}
+function mpEl(g,key){const o=g[0],n=g.length,on=MP.grp===key||g.some(v=>v.x.id===MP.sel),s=g.some(v=>mpState(v.d)==='today')?'today':mpState(o.d),e=document.createElement('button');
+  const l=n>1?String(n):(o.x.text.match(/[A-Za-zÄÖÜäöü0-9]/)||['?'])[0].toUpperCase(),t=n>1?`${n} Missionen: ${o.x.loc.n}`:o.x.text;
+  e.type='button';e.className=`mp-blip mp-${s}${on?' on':''}`;e.title=t;e.setAttribute('aria-label',n>1?t:'Mission: '+t);e.innerHTML=`<svg viewBox="0 0 40 50" aria-hidden="true"><path d="M20 47.5C17.5 42 13 38.2 9.2 34.4A17.6 17.6 0 1 1 30.8 34.4C27 38.2 22.5 42 20 47.5Z"/></svg><span>${esc(l)}</span>`;
+  e.onclick=ev=>{ev.stopPropagation();n>1?mpGroup(key,true):mpSelect(o.x.id,true)};if(on)e.style.zIndex=5;return e}
+function mpFly(l){mpFollow(false);MP.map.flyTo({center:[l.o,l.a],zoom:Math.max(MP.map.getZoom(),15.5),pitch:MP.flat?0:MP_PITCH,bearing:MP.flat?MP.map.getBearing():MP.map.getBearing()-12,duration:1400,essential:true,padding:{bottom:mpMobile()?230:160,top:0,left:0,right:0}})}
+function mpGroup(key,pan){const g=mpGroups()[key],c=$('#mpCard');if(!g||!c)return mpSelect(null);if(g.length===1)return mpSelect(g[0].x.id,pan);
+  MP.sel=null;MP.grp=key;const w=$('#mpWrap');if(w)w.classList.add('sel');const l=g[0].x.loc,k=mpKm(l);
+  c.innerHTML=`<div class="mp-kick">${g.length} Missionen${k!=null?` · ${mpKmTxt(k)} entfernt`:''}</div><div class="mp-name">${esc(l.n)}</div>
+    <div class="mp-glist">${g.map(o=>`<button type="button" class="mp-li mp-${mpState(o.d)}" data-mpg="${o.x.id}"><i class="mp-dot"></i><span><b>${esc(o.x.text)}</b><small>${esc(mpWhen(o))}</small></span></button>`).join('')}</div>
+    <div class="mp-btns"><a class="mp-go" href="https://waze.com/ul?ll=${l.a},${l.o}&navigate=yes&zoom=17" target="_blank" rel="noopener">Route in Waze</a><button type="button" id="mpX" aria-label="Schließen">✕</button></div>`;
+  c.hidden=false;w.style.setProperty('--card',c.offsetHeight+'px');$('#mpX').onclick=()=>mpSelect(null);c.querySelectorAll('[data-mpg]').forEach(b=>b.onclick=()=>mpSelect(b.dataset.mpg));
+  if(pan)mpFly(l);mpDraw()}
 function mpDraw(fit){if(!MP.map)return;const m=mpMissions();MP.mk.forEach(k=>k.remove());
-  /* mehrere Missionen am selben Ort: Pins nebeneinander auffächern */
-  const at={};MP.mk=m.map(o=>{const k=o.x.loc.a+','+o.x.loc.o,i=at[k]=(at[k]??-1)+1;return new maplibregl.Marker({element:mpEl(o),anchor:'bottom',offset:[i*20,0]}).setLngLat([o.x.loc.o,o.x.loc.a]).addTo(MP.map)});
+  MP.mk=Object.entries(mpGroups(m)).map(([k,g])=>new maplibregl.Marker({element:mpEl(g,k),anchor:'bottom'}).setLngLat([g[0].x.loc.o,g[0].x.loc.a]).addTo(MP.map));
   const ls=$('#mpListIn');if(ls)ls.innerHTML=mpListHtml(m,mpNoLoc());const nx=$('#mpNext');if(nx)nx.innerHTML=mpNextHtml();const gb=$('#mpGrab');if(gb)gb.innerHTML=mpGrabHtml(m);mpBindList();
   const tt=$('.mp-ttl span');if(tt)tt.textContent=m.length?m.length+' aktiv':'keine aktiv';
   if(fit){const pts=m.map(o=>[o.x.loc.o,o.x.loc.a]);if(MP.meLL)pts.push([MP.meLL.lng,MP.meLL.lat]);
     if(pts.length>1){const b=pts.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(pts[0],pts[0]));MP.map.fitBounds(b,{padding:{top:110,bottom:200,left:60,right:60},maxZoom:15.5,pitch:MP.flat?0:MP_PITCH,duration:0})}
     else if(pts.length)MP.map.jumpTo({center:pts[0],zoom:15,pitch:MP.flat?0:MP_PITCH})}
   if(MP.sel&&!m.some(o=>o.x.id===MP.sel))mpSelect(null)}
-function mpSelect(id,pan){MP.sel=id;const c=$('#mpCard');const o=mpMissions().find(v=>v.x.id===id);
+function mpSelect(id,pan){MP.sel=id;MP.grp=null;const c=$('#mpCard');const o=mpMissions().find(v=>v.x.id===id);
   const w=$('#mpWrap');if(w)w.classList.toggle('sel',!!o);
   if(!o||!c){if(c)c.hidden=true;MP.sel=null;mpDraw();return}
+  const gk=mpKey(o.x.loc),gn=(mpGroups()[gk]||[]).length;
   const x=o.x,k=mpKm(x.loc),url=`https://waze.com/ul?ll=${x.loc.a},${x.loc.o}&navigate=yes&zoom=17`;
   c.innerHTML=`<div class="mp-kick mp-${mpState(o.d)}">${mpState(o.d)==='late'?'Mission überfällig':'Mission'} · ${esc(mpKind(x))}</div><div class="mp-name">${esc(x.text)}</div>
     <div class="mp-info">${esc(mpWhen(o))}<br>📍 ${esc(x.loc.n)}${k!=null?` · ${mpKmTxt(k)} entfernt`:''}</div>
-    <div class="mp-btns"><a class="mp-go" href="${url}" target="_blank" rel="noopener">Route in Waze</a>${x.kind==='imp'?'':'<button type="button" id="mpDone" class="mp-ok">Erledigt</button>'}<button type="button" id="mpLoc">Ort ändern</button><button type="button" id="mpX" aria-label="Schließen">✕</button></div>`;
-  c.hidden=false;
-  $('#mpX').onclick=()=>mpSelect(null);$('#mpLoc').onclick=()=>mpPick(id);
+    <div class="mp-btns"><a class="mp-go" href="${url}" target="_blank" rel="noopener">Route in Waze</a>${x.kind==='imp'?'':'<button type="button" id="mpDone" class="mp-ok">Erledigt</button>'}${gn>1?`<button type="button" id="mpAll">Alle ${gn} hier</button>`:''}<button type="button" id="mpLoc">Ort ändern</button><button type="button" id="mpX" aria-label="Schließen">✕</button></div>`;
+  c.hidden=false;w.style.setProperty('--card',c.offsetHeight+'px');
+  $('#mpX').onclick=()=>mpSelect(null);if($('#mpAll'))$('#mpAll').onclick=()=>mpGroup(gk);$('#mpLoc').onclick=()=>mpPick(id);
   const d=$('#mpDone');if(d)d.onclick=()=>mpComplete(id);
-  if(pan){mpFollow(false);MP.map.flyTo({center:[x.loc.o,x.loc.a],zoom:Math.max(MP.map.getZoom(),15.5),pitch:MP.flat?0:MP_PITCH,bearing:MP.flat?MP.map.getBearing():MP.map.getBearing()-12,duration:1400,essential:true,padding:{bottom:mpMobile()?230:160,top:0,left:0,right:0}})}mpDraw()}
+  if(pan)mpFly(x.loc);mpDraw()}
 function mpComplete(id){const x=S.todo.find(v=>v.id===id);if(!x)return;
   if(x.kind==='uni'){x.col='fertig';x.done=Date.now()}else{if(typeof suppStock==='function')suppStock(x,true);x.done=Date.now()}
   save();MP.sel=null;const c=$('#mpCard');if(c)c.hidden=true;{const w=$('#mpWrap');if(w)w.classList.remove('sel')}
@@ -3670,7 +3683,7 @@ function mpLocate(fly){if(!navigator.geolocation){mpMsg('Standort wird hier nich
     e=>{if(e.code===1)mpMsg('Standort nicht erlaubt – die Karte geht trotzdem, nur ohne „Du bist hier“');},{enableHighAccuracy:true,maximumAge:15000,timeout:20000});
   if(fly&&MP.meLL&&MP.map)mpFollow(true)}
 function mpMsg(t){const m=$('#mpMsg');if(!m)return;m.textContent=t;m.classList.add('on');clearTimeout(MP.mt);MP.mt=setTimeout(()=>m.classList.remove('on'),4200)}
-function mpStop(){if(MP.watch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(MP.watch);MP.watch=null;if(MP.map){MP.map.remove();MP.map=null;MP.me=null;MP.mk=[]}}
+function mpStop(){MP.grp=null;if(MP.watch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(MP.watch);MP.watch=null;if(MP.map){MP.map.remove();MP.map=null;MP.me=null;MP.mk=[]}}
 async function bindMissions(){
   $('#mpBack').onclick=()=>{view='todo';render();scrollTo(0,0)};
   $('#mpTog').onclick=()=>{MP.list=!MP.list;mpListToggle()};
@@ -3685,7 +3698,7 @@ async function bindMissions(){
   MP.map=new maplibregl.Map({container:'mpMap',style:mpStyle(),center:[MP_HOME[1],MP_HOME[0]],zoom:12,pitch:MP.flat?0:MP_PITCH,bearing:0,maxPitch:60,attributionControl:false,dragRotate:true});
   MP.map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}),mpMobile()?'bottom-left':'bottom-right');
   MP.map.addControl(new maplibregl.NavigationControl({visualizePitch:true,showZoom:true}),'bottom-right');
-  MP.map.on('click',()=>{if(MP.sel)mpSelect(null);else if(mpMobile()&&MP.list){MP.list=false;mpListToggle()}});
+  MP.map.on('click',()=>{if(MP.sel||MP.grp)mpSelect(null);else if(mpMobile()&&MP.list){MP.list=false;mpListToggle()}});
   MP.map.on('dragstart',()=>{if(MP.follow)mpFollow(false)});MP.map.on('error',e=>{if(e&&e.error&&/Failed to fetch|NetworkError/.test(e.error.message||''))mpMsg('Karte lädt nicht – bist du online?')});
   mpDraw(true);if(MP.sel)mpSelect(MP.sel);
   mpLocate(false);mpAutoGeo();
