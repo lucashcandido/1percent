@@ -208,6 +208,7 @@ body.mpv{overflow:hidden}body.mpv .orb,body.mpv #orbCanvas{display:none}
   .mp-msg{top:calc(84px + env(safe-area-inset-top))}
   .mp-vig{background:linear-gradient(180deg,rgba(0,0,0,.45),transparent 18%,transparent 75%,rgba(0,0,0,.4))}
 }
+body:has(#mp_r) #mpMap{visibility:hidden}
 h2.fhead{cursor:pointer;user-select:none;-webkit-user-select:none;gap:8px}h2.fhead:hover{color:var(--tx,#dce8ff)}h2.fhead:focus-visible{outline:1px solid var(--acc);outline-offset:4px;border-radius:4px}
 .fchev{width:7px;height:7px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .18s;flex:none;opacity:.8}
 h2.fhead.shut .fchev{transform:rotate(-45deg)}h2.fhead.shut{margin-bottom:0}
@@ -872,7 +873,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-22.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-22.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -972,7 +973,7 @@ function migrateCats(){
    So lassen sich Änderungen von mehreren Geräten sauber zusammenführen. */
 function sig(t){return JSON.stringify([t.date,t.desc,t.amount,t.category,t.note||'',t.account||'',t.pend?1:0,t.rb||''])}
 function wsig(w){return JSON.stringify([w.ts,w.title||'',w.muscles||[],w.ex||[],w.note||'',w.kind||'',w.m||null])}
-function tsig(t){return JSON.stringify([t.date,t.text,!!t.done,t.c||0,t.kind||'',t.rep||'',t.time||'',t.col||'',t.fach||'',t.due||'',t.note||'',t.ord||0,t.tags||[],t.pin||0,t.title||'',t.sp||0,t.supp||'',...(t.loc?[[t.loc.a,t.loc.o,t.loc.n]]:[]),...(t.whereTried?[t.whereTried]:[])])}
+function tsig(t){return JSON.stringify([t.date,t.text,!!t.done,t.c||0,t.kind||'',t.rep||'',t.time||'',t.col||'',t.fach||'',t.due||'',t.note||'',t.ord||0,t.tags||[],t.pin||0,t.title||'',t.sp||0,t.supp||'',...(t.loc?[t.loc.pid?[t.loc.pid,t.loc.n]:[t.loc.a,t.loc.o,t.loc.n]]:[]),...(t.whereTried?[t.whereTried]:[])])}
 function initSigs(){sigs={};S.tx.forEach(t=>sigs[t.id]=sig(t));tsigs={};(S.todo||[]).forEach(t=>tsigs[t.id]=tsig(t));wsigs={};(S.wo||[]).forEach(w=>wsigs[w.id]=wsig(w));ssig=JSON.stringify([S.cats,S.rules,S.access,S.ai,S.accounts,S.owner,S.fixed,S.fixDone,S.recv,S.pay,S.learn,S.savings,S.shared,S.bal,S.yoff,S.budgets,S.push])}
 function stamp(){
   const now=Date.now(),ids=new Set();
@@ -3580,7 +3581,20 @@ function mpAll(){const t=todayISO(),lo=t,hi=shiftDay(t,30);  /* nur heute und k�
   return (S.todo||[]).filter(x=>(!x.kind||x.kind==='imp'||x.kind==='uni')&&mpOpen(x)).map(x=>({x,d:mpDate(x,t)})).filter(o=>o.d&&o.d>=lo&&o.d<=hi)
     .sort((a,b)=>a.d.localeCompare(b.d)||(a.x.time||'99').localeCompare(b.x.time||'99'))}
 const mpOnline=w=>/https?:|zoom|teams|meet\.|webex|online|discord|skype/i.test(w||'');
-function mpMissions(){return mpAll().filter(o=>o.x.loc)}
+/* Google-Orte (EWR-Bedingungen der Places API): gespeichert werden nur place_id und dein eigener Suchtext.
+   Koordinaten liegen nur lokal und höchstens 29 Tage; Google-Namen/-Adressen werden weder gespeichert noch auf der Karte gezeigt. */
+const GP_CACHE='1percent-gcoord',GP_MAX=29*864e5;
+function gpCache(){let c={};try{c=JSON.parse(localStorage.getItem(GP_CACHE)||'{}')}catch(e){}
+  let ch=0;for(const k in c)if(!(Date.now()-c[k].t<GP_MAX)){delete c[k];ch=1}
+  if(ch)try{localStorage.setItem(GP_CACHE,JSON.stringify(c))}catch(e){}return c}
+function gpPut(pid,a,o){const c=gpCache();c[pid]={a,o,t:Date.now()};try{localStorage.setItem(GP_CACHE,JSON.stringify(c))}catch(e){}}
+gpCache();
+function mpMissions(){const c=gpCache();return mpAll().filter(o=>o.x.loc).map(o=>{const l=o.x.loc;if(!l.pid)return o;const g=c[l.pid];return g?{...o,x:{...o.x,loc:{...l,a:g.a,o:g.o}}}:null}).filter(Boolean)}
+async function gpResolve(){if(MP.gres)return;MP.gres=1;let n=0;
+  try{const c=gpCache(),pids=[...new Set(mpAll().map(o=>o.x.loc&&o.x.loc.pid).filter(p=>p&&!c[p]))].slice(0,20);
+    if(pids.length&&await gpKey())for(const pid of pids){try{const g=await gpPlace(pid);gpPut(pid,g.a,g.o);n++}catch(e){}}}
+  finally{MP.gres=0}
+  if(n&&view==='missions')mpDraw(!MP.meLL)}
 function mpNoLoc(){const t=todayISO();return mpAll().filter(o=>!o.x.loc&&!o.x.kind&&o.d<=shiftDay(t,1)&&(!o.x.where||mpOpen(o.x)))}
 function mpState(d){const t=todayISO();return d<t?'late':d===t?'today':'soon'}
 function mpKm(l){if(!MP.meLL||!l)return null;const R=6371,r=Math.PI/180,dA=(l.a-MP.meLL.lat)*r,dO=(l.o-MP.meLL.lng)*r;
@@ -3680,7 +3694,7 @@ async function bindMissions(){
   MP.map.on('click',()=>{if(MP.sel)mpSelect(null);else if(mpMobile()&&MP.list){MP.list=false;mpListToggle()}});
   MP.map.on('dragstart',()=>{if(MP.follow)mpFollow(false)});MP.map.on('error',e=>{if(e&&e.error&&/Failed to fetch|NetworkError/.test(e.error.message||''))mpMsg('Karte lädt nicht – bist du online?')});
   mpDraw(true);if(MP.sel)mpSelect(MP.sel);
-  mpLocate(false);mpAutoGeo();
+  mpLocate(false);mpAutoGeo();gpResolve();
 }
 /* Ort für ein ToDo wählen: Suche (OSM) oder aktueller Standort */
 /* Ortsvorschläge beim Tippen: Google Maps (Places API New, eigener Schlüssel) – ohne Schlüssel Photon (OpenStreetMap, frei) */
@@ -3695,8 +3709,8 @@ async function gpSuggest(q,tok){const k=await gpKey(),c=MP.meLL||{lat:MP_HOME[0]
   return (d.suggestions||[]).filter(s=>s.placePrediction).slice(0,6).map(s=>{const p=s.placePrediction,f=p.structuredFormat||{};
     return {src:'g',pid:p.placeId,n:(f.mainText&&f.mainText.text)||p.text.text,full:(f.secondaryText&&f.secondaryText.text)||'',km:p.distanceMeters!=null?p.distanceMeters/1000:null}})}
 async function gpPlace(pid,tok){const k=await gpKey();
-  const r=await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(pid)}?languageCode=de&sessionToken=${encodeURIComponent(tok)}`,{headers:{'X-Goog-Api-Key':k,'X-Goog-FieldMask':'location,formattedAddress'}});
-  const d=await r.json().catch(()=>({}));if(!r.ok||!d.location)throw new Error('Ort konnte nicht geladen werden');return {a:+d.location.latitude.toFixed(6),o:+d.location.longitude.toFixed(6),addr:d.formattedAddress||''}}
+  const r=await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(pid)}${tok?'?sessionToken='+encodeURIComponent(tok):''}`,{headers:{'X-Goog-Api-Key':k,'X-Goog-FieldMask':'location'}});
+  const d=await r.json().catch(()=>({}));if(!r.ok||!d.location)throw new Error('Ort konnte nicht geladen werden');return {a:+d.location.latitude.toFixed(6),o:+d.location.longitude.toFixed(6)}}
 async function phSuggest(q){const c=MP.meLL||{lat:MP_HOME[0],lng:MP_HOME[1]};
   const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lang=de&limit=7&lat=${c.lat}&lon=${c.lng}&location_bias_scale=0.4`);if(!r.ok)throw new Error('Ortssuche nicht erreichbar');
   const d=await r.json();return (d.features||[]).map(f=>{const p=f.properties||{},st=[p.street,p.housenumber].filter(Boolean).join(' ');
@@ -3744,7 +3758,7 @@ function mpPick(id,after){const x=S.todo.find(v=>v.id===id);if(!x)return;
       return `<button type="button" class="mp-opt" data-i="${i}"><b>${esc(v.n)}</b><small>${esc(v.full)}${k!=null?' · '+mpKmTxt(k):''}</small></button>`}).join(''):'<p class="muted">Nichts gefunden – versuch es mit Straße oder Stadtteil.</p>');
     r.querySelectorAll('.mp-opt').forEach(b=>b.onclick=async()=>{const v=l[+b.dataset.i];
       if(v.src!=='g'){set({n:v.n,a:v.a,o:v.o});return}
-      b.disabled=true;try{const g=await gpPlace(v.pid,tok);set({n:v.n,a:g.a,o:g.o,addr:g.addr||v.full})}catch(e){b.disabled=false;toast('⚠ '+e.message)}})};
+      b.disabled=true;try{const own=$('#mp_q').value.trim().slice(0,60),g=await gpPlace(v.pid,tok);gpPut(v.pid,g.a,g.o);set({n:own,pid:v.pid})}catch(e){b.disabled=false;toast('⚠ '+e.message)}})};
   $('#mp_q').oninput=()=>{clearTimeout(tm);tm=setTimeout(run,280)};$('#mp_q').onkeydown=e=>{if(e.key==='Enter'){clearTimeout(tm);run()}};
   setTimeout(()=>{const q=$('#mp_q');if(q){q.focus();if(q.value)run()}},50)}
 function editTodo(id){
