@@ -882,7 +882,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-22.6';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-22.7';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -996,7 +996,7 @@ function stamp(){
 }
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let saveTimer;
-function save(){stamp();persist();clearTimeout(saveTimer);saveTimer=setTimeout(()=>syncNow(),1000)}
+function save(){stamp();persist();rqTouch();clearTimeout(saveTimer);saveTimer=setTimeout(()=>syncNow(),1000)}
 
 /* ============ Helpers ============ */
 const $=(s,r=document)=>r.querySelector(s);
@@ -3758,20 +3758,30 @@ function mpPick(id,after,setup,assign){const x=S.todo.find(v=>v.id===id);if(!x)r
 /* ============ Missionsanfragen: eine eigene Seite (Repo cortana-mission-request) wirft Wünsche in einen Apps-Script-Briefkasten,
    Cortana holt sie ab, Claude (immer das günstige Haiku) macht daraus Vorschläge, die oben in den ToDos stehen.
    Zugang: config/requests.json im privaten Daten-Repo {url,read,send,name}. Der Lese-Schlüssel verlässt Cortana nie. ============ */
-const RQ_SCRIPT="/* Cortana · Missionsanfragen (Google Apps Script).\n   Ein kleiner Briefkasten: Die Anfrage-Seite wirft mit dem SENDE-Schlüssel etwas ein, Cortana holt es mit dem LESE-Schlüssel ab.\n   Braucht KEINE Berechtigungen im Google-Konto (kein Gmail, kein Kalender, kein Drive).\n   Einrichten: Cortana → Einstellungen → „Missionsanfragen“ – dort wird der Code mit deinen Schlüsseln kopiert. */\nconst READ = '%READ%';\nconst SEND = '%SEND%';\nconst MAX = 60; // so viele offene Anfragen passen in den Briefkasten\n\nfunction doPost(e) {\n  let r;\n  try {\n    const q = JSON.parse((e && e.postData && e.postData.contents) || '{}');\n    if (READ.indexOf('%') === 0) throw new Error('Schlüssel fehlen im Skript');\n    if (q.key === SEND && q.action === 'send') r = send_(q);\n    else if (q.key !== READ) throw new Error('Falscher Schlüssel');\n    else if (q.action === 'ping') r = { ok: true, v: 1 };\n    else if (q.action === 'list') r = { ok: true, items: list_() };\n    else if (q.action === 'done') r = done_(q.ids);\n    else throw new Error('Unbekannte Aktion');\n  } catch (err) { r = { error: String((err && err.message) || err) }; }\n  return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);\n}\nfunction doGet() { return ContentService.createTextOutput('Cortana-Missionsanfragen läuft.'); }\n\nfunction clip_(s, n) { return String(s || '').trim().slice(0, n); }\nfunction send_(q) {\n  const o = { what: clip_(q.what, 200), where: clip_(q.where, 160), when: clip_(q.when, 100), text: clip_(q.text, 1500), t: Date.now() };\n  if (!o.what && !o.text) throw new Error('Leere Anfrage');\n  const id = /^[a-z0-9]{6,40}$/.test(q.id || '') ? q.id : Utilities.getUuid().replace(/-/g, '');\n  const p = PropertiesService.getScriptProperties();\n  if (p.getProperty('r_' + id)) return { ok: true }; // schon da (zweiter Versuch nach Netzfehler)\n  if (list_().length >= MAX) throw new Error('Briefkasten voll');\n  p.setProperty('r_' + id, JSON.stringify(o));\n  return { ok: true };\n}\nfunction list_() {\n  const all = PropertiesService.getScriptProperties().getProperties();\n  return Object.keys(all).filter(function (k) { return k.indexOf('r_') === 0; })\n    .map(function (k) { const o = JSON.parse(all[k]); o.id = k.slice(2); return o; })\n    .sort(function (a, b) { return a.t - b.t; });\n}\nfunction done_(ids) {\n  const p = PropertiesService.getScriptProperties();\n  (Array.isArray(ids) ? ids : []).slice(0, MAX).forEach(function (id) { p.deleteProperty('r_' + String(id)); });\n  return { ok: true };\n}\n";
+const RQ_SCRIPT="/* Cortana · Missionsanfragen (Google Apps Script).\n   Ein kleiner Briefkasten: Die Anfrage-Seite wirft mit dem SENDE-Schlüssel etwas ein und sieht den Stand der Anfragen,\n   Cortana holt sie mit dem LESE-Schlüssel ab und meldet zurück: pending, accepted, denied oder done.\n   Braucht KEINE Berechtigungen im Google-Konto (kein Gmail, kein Kalender, kein Drive).\n   Einrichten: Cortana → Einstellungen → „Missionsanfragen“ – dort wird der Code mit deinen Schlüsseln kopiert. */\nconst READ = '%READ%';\nconst SEND = '%SEND%';\nconst MAX = 60;   // so viele offene Anfragen passen in den Briefkasten\nconst KEEP = 200; // so viele Anfragen bleiben insgesamt, danach fallen die ältesten erledigten weg\nconst STATES = ['pending', 'accepted', 'denied', 'done'];\n\nfunction doPost(e) {\n  let r;\n  try {\n    const q = JSON.parse((e && e.postData && e.postData.contents) || '{}');\n    if (READ.indexOf('%') === 0) throw new Error('Schlüssel fehlen im Skript');\n    if (q.key === SEND && q.action === 'send') r = send_(q);\n    else if (q.key === SEND && q.action === 'mine') r = { ok: true, items: mine_() };\n    else if (q.key !== READ) throw new Error('Falscher Schlüssel');\n    else if (q.action === 'ping') r = { ok: true, v: 2 };\n    else if (q.action === 'list') r = { ok: true, items: list_() };\n    else if (q.action === 'save') r = save_(q);\n    else throw new Error('Unbekannte Aktion');\n  } catch (err) { r = { error: String((err && err.message) || err) }; }\n  return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);\n}\nfunction doGet() { return ContentService.createTextOutput('Cortana-Missionsanfragen läuft.'); }\n\nfunction clip_(s, n) { return String(s || '').trim().slice(0, n); }\nfunction props_() { return PropertiesService.getScriptProperties(); }\nfunction all_() {\n  const all = props_().getProperties();\n  return Object.keys(all).filter(function (k) { return k.indexOf('r_') === 0; })\n    .map(function (k) { const o = JSON.parse(all[k]); o.id = k.slice(2); return o; })\n    .sort(function (a, b) { return a.t - b.t; });\n}\nconst CLOSED = { denied: 1, done: 1 };\nfunction closed_(o) { return !!(o.m && o.m.length && o.m.every(function (m) { return CLOSED[m.s]; })); }\nfunction changed_(o) { return (o.m || []).reduce(function (u, m) { return Math.max(u, m.u || 0); }, o.t); }\n\n/* einwerfen (Sende-Schlüssel) */\nfunction send_(q) {\n  const o = { what: clip_(q.what, 200), where: clip_(q.where, 160), when: clip_(q.when, 100), text: clip_(q.text, 1500), t: Date.now() };\n  if (!o.what && !o.text) throw new Error('Leere Anfrage');\n  const id = /^[a-z0-9]{6,40}$/.test(q.id || '') ? q.id : Utilities.getUuid().replace(/-/g, '');\n  const p = props_();\n  if (p.getProperty('r_' + id)) return { ok: true }; // schon da (zweiter Versuch nach Netzfehler)\n  const all = all_(), done = all.filter(closed_);\n  if (all.length - done.length >= MAX) throw new Error('Briefkasten voll');\n  done.slice(0, Math.max(0, all.length + 1 - KEEP)).forEach(function (x) { p.deleteProperty('r_' + x.id); });\n  p.setProperty('r_' + id, JSON.stringify(o));\n  return { ok: true };\n}\n/* Stand der eigenen Anfragen (Sende-Schlüssel): nur Text und Status, keine Adressen oder Koordinaten */\nfunction mine_() {\n  return all_().reverse().map(function (o) {\n    return { id: o.id, t: o.t, what: o.what, where: o.where, when: o.when, text: o.text,\n      m: (o.m || []).map(function (m) { return { t: m.t, w: m.w, d: m.d, h: m.h, s: m.s, u: m.u }; }) };\n  });\n}\n/* für Cortana (Lese-Schlüssel): alles Offene und was sich in den letzten 7 Tagen geändert hat */\nfunction list_() { const old = Date.now() - 7 * 864e5; return all_().filter(function (o) { return !closed_(o) || changed_(o) > old; }); }\nfunction save_(q) {\n  const p = props_(), key = 'r_' + String(q.id), raw = p.getProperty(key);\n  if (!raw) return { ok: true, gone: true };\n  const o = JSON.parse(raw), old = o.m || [];\n  if (!Array.isArray(q.m) || !q.m.length) throw new Error('Keine Missionen');\n  o.m = q.m.slice(0, 6).map(function (m, i) {\n    const was = old[i], s = STATES.indexOf(m.s) >= 0 ? m.s : 'pending';\n    if (was && was.s !== 'pending' && s === 'pending') return was; // Entschiedenes wird nie wieder offen\n    const n = { t: clip_(m.t, 160), n: clip_(m.n, 300), w: clip_(m.w, 160), d: clip_(m.d, 10), h: clip_(m.h, 5), s: s, u: was && was.s === s ? was.u : Date.now() };\n    if (m.l) n.l = { n: clip_(m.l.n, 80), a: +m.l.a, o: +m.l.o, q: clip_(m.l.q, 20), addr: clip_(m.l.addr, 120) };\n    return n;\n  });\n  if (closed_(o)) { o.text = clip_(o.text, 300); o.m.forEach(function (m) { delete m.l; delete m.n; }); } // Historie schlank halten\n  p.setProperty(key, JSON.stringify(o));\n  return { ok: true, m: o.m };\n}\n";
 const RQ_PAGE='https://lucashcandido.github.io/cortana-mission-request/',RQ_CFG='1percent-req',RQ_PARSED='1percent-req-parsed';
 const RQ={cfg:null,items:[],p:{},busy:false,at:0,err:''};
 try{RQ.cfg=JSON.parse(localStorage.getItem(RQ_CFG)||'null');RQ.p=JSON.parse(localStorage.getItem(RQ_PARSED)||'{}')}catch(e){}
+/* RQ.p = Änderungen, die noch nicht im Briefkasten stehen {id:[Missionen]}; sonst gilt der Stand von dort (r.m) */
 const rqStore=()=>{try{localStorage.setItem(RQ_PARSED,JSON.stringify(RQ.p))}catch(e){}};
+const rqM=r=>RQ.p[r.id]||r.m||null;
 const rqBusyUi=()=>$('#modalBg')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
 async function rqCfgLoad(){if(RQ.cfg||RQ.asked||!cfg())return;RQ.asked=1;try{const c=await ghRaw('config/requests.json');if(c&&c.url&&c.read){RQ.cfg=c;localStorage.setItem(RQ_CFG,JSON.stringify(c))}}catch(e){RQ.asked=0}}
 async function rqCall(action,q,c){c=c||RQ.cfg;let r;try{r=await fetch(c.url,{method:'POST',body:JSON.stringify({...q,action,key:c.read})})}catch(e){throw new Error('Briefkasten nicht erreichbar – stimmt die Web-App-URL und ist „Zugriff: Jeder“ eingestellt?')}
   let j;try{j=JSON.parse(await r.text())}catch(e){throw new Error('Das Skript antwortet nicht als Web-App – bitte „Zugriff: Jeder“ und „Ausführen als: Ich“ prüfen')}
   if(j.error)throw new Error(j.error);return j}
 const rqTid=(id,i)=>`rq_${id}_${i}`;
-const rqGone=id=>S.todo.some(t=>t.id===id)||(S.ttomb||[]).some(t=>t.id===id);
+/* Status einer Mission aus dem ToDo ableiten: abgehakt = done, gelöscht = denied (außer sie war schon erledigt); Tag und Uhrzeit mitnehmen */
+function rqState(m,id){const t=S.todo.find(t=>t.id===id);if(t)return {...m,s:t.done?'done':'accepted',d:t.date,h:t.time||''};
+  if((S.ttomb||[]).some(t=>t.id===id)&&m.s!=='done')return {...m,s:'denied'};return m}
+function rqReconcile(){let n=0;for(const r of RQ.items){const m=rqM(r);if(!m)continue;const x=m.map((v,i)=>rqState(v,rqTid(r.id,i)));
+    if(JSON.stringify(x)!==JSON.stringify(m)){RQ.p[r.id]=x;n++}}if(n)rqStore();return n}
+async function rqPush(){for(const id of Object.keys(RQ.p)){const m=RQ.p[id],r=RQ.items.find(r=>r.id===id);const j=await rqCall('save',{id,m});
+    if(r&&j.m)r.m=j.m;if(RQ.p[id]===m)delete RQ.p[id]}rqStore()}
+/* nach jeder Änderung an den ToDos (save) kurz warten, dann den Stand melden */
+function rqTouch(){try{if(!RQ.cfg||!RQ.items.length)return;clearTimeout(RQ.tt);RQ.tt=setTimeout(()=>{if(rqReconcile()||Object.keys(RQ.p).length)rqPush().catch(()=>{})},1200)}catch(e){}}
 /* offene Vorschläge: eine Anfrage kann mehrere Missionen enthalten */
-function rqList(){return RQ.items.flatMap(r=>{const p=RQ.p[r.id];return p&&p.m?p.m.map((m,i)=>({r,m,i,id:rqTid(r.id,i)})).filter(s=>!s.m.x&&!rqGone(s.id)):[]})}
+function rqList(){return RQ.items.flatMap(r=>(rqM(r)||[]).map((m,i)=>({r,m:rqState(m,rqTid(r.id,i)),i,id:rqTid(r.id,i)})).filter(s=>(s.m.s||'pending')==='pending'))}
 const rqDay=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:TZ});
 /* einfache Auswertung ohne Claude (kein Schlüssel hinterlegt) */
 function rqPlain(r){const d=rqDay(r.t),w=(r.when||'').toLowerCase();let day='';
@@ -3804,25 +3814,24 @@ async function rqPlace(w){if(!w||mpOnline(w))return null;const q=qpAll().find(q=
   if(q)return null;const l=await phSuggest(w);return l[0]?{n:l[0].n,a:l[0].a,o:l[0].o,addr:l[0].full}:null}
 async function rqLoad(force){
   await rqCfgLoad();if(!RQ.cfg||RQ.busy||(!force&&Date.now()-RQ.at<60000))return;RQ.busy=true;RQ.at=Date.now();
-  try{const before=new Set(rqList().map(s=>s.id));RQ.items=(await rqCall('list')).items||[];RQ.err='';
-    const ids=new Set(RQ.items.map(r=>r.id));for(const k in RQ.p)if(!ids.has(k))delete RQ.p[k];
-    for(const r of RQ.items){if(RQ.p[r.id])continue;let m;
+  try{/* erst die ToDos abgleichen, damit ein veraltetes Gerät keinen alten Status meldet */
+    if(cfg()){for(let i=0;syncing&&i<20;i++)await new Promise(r=>setTimeout(r,500));if(!syncing)await syncNow(true)}
+    const before=new Set(rqList().map(s=>s.id));RQ.items=(await rqCall('list')).items||[];RQ.err='';
+    const ids=new Set(RQ.items.map(r=>r.id));for(const k in RQ.p)if(!ids.has(k)||!Array.isArray(RQ.p[k]))delete RQ.p[k];
+    for(const r of RQ.items){if(rqM(r)&&rqM(r).length)continue;let m;
       if(aiKey()){try{m=await rqAsk(r)}catch(e){RQ.err=e.message;m=null}}else m=rqPlain(r);
       if(!m){if(!RQ.fail)RQ.fail={};RQ.fail[r.id]=(RQ.fail[r.id]||0)+1;if(RQ.fail[r.id]<3)continue;m=rqPlain(r)}   /* Claude 3× nicht erreichbar → Text unverändert zeigen */
-      for(const x of m)if(x.w){try{x.l=await rqPlace(x.w)}catch(e){}}
-      RQ.p[r.id]={m}}
-    rqStore();await rqClean();
+      for(const x of m){x.s='pending';if(x.w){try{x.l=await rqPlace(x.w)}catch(e){}}}
+      RQ.p[r.id]=m}
+    rqStore();rqReconcile();await rqPush();
     const now=rqList(),neu=now.filter(s=>!before.has(s.id));
     if(neu.length&&!RQ.quiet)toast(`💚 ${neu.length===1?'Neuer Missionsvorschlag':neu.length+' neue Missionsvorschläge'}`);
     if(view==='todo'&&(neu.length||now.length!==before.size)&&!rqBusyUi()){const y=scrollY;render();scrollTo(0,y)}
   }catch(e){RQ.err=e.message}finally{RQ.busy=false}}
-/* vollständig bearbeitete Anfragen aus dem Briefkasten nehmen */
-async function rqClean(){const open=new Set(rqList().map(s=>s.r.id)),fin=RQ.items.filter(r=>RQ.p[r.id]&&!open.has(r.id)).map(r=>r.id);if(!fin.length)return;
-  await rqCall('done',{ids:fin});RQ.items=RQ.items.filter(r=>!fin.includes(r.id));fin.forEach(id=>delete RQ.p[id]);rqStore()}
 function rqAccept(s,edit){const t=todayISO(),m=s.m,d=m.d&&m.d>=t?m.d:t;
   S.todo.push({id:s.id,date:d,text:m.t,time:m.h||'',src:'req',from:(RQ.cfg&&RQ.cfg.name)||'',done:0,c:Date.now(),...(m.n?{info:m.n}:{}),...(m.l?{loc:{n:m.l.n,a:m.l.a,o:m.l.o,...(m.l.q?{q:m.l.q}:{})}}:m.w?{where:m.w}:{})});
-  save();rqClean().catch(()=>{});render();if(edit)editTodo(s.id);else toast(`✓ Angenommen · ${tdLabel(d)}`)}
-function rqDecline(s){s.m.x=1;rqStore();rqClean().catch(()=>{});render()}
+  save();render();if(edit)editTodo(s.id);else toast(`✓ Angenommen · ${tdLabel(d)}`)}
+function rqDecline(s){RQ.p[s.r.id]=rqM(s.r).map((m,i)=>i===s.i?{...m,s:'denied'}:m);rqStore();rqTouch();render()}
 function rqSection(){const l=rqList();if(!l.length)return RQ.err&&RQ.items.length?`<p class="muted" style="text-align:center;margin:10px 0 0">💚 Missionsanfragen: ${esc(RQ.err)}</p>`:'';const t=todayISO(),who=(RQ.cfg&&RQ.cfg.name)||'';
   return `<h2>Missionsvorschläge${who?' von '+esc(who):''} (${l.length})</h2><div class="card fixcard rq">${l.map(s=>{const m=s.m,raw=s.r.text||[s.r.what,s.r.where,s.r.when].filter(Boolean).join(' · ');
     return `<div class="rq-i"><div class="rq-t">${esc(m.t)}</div>${m.n?`<div class="rq-n">${esc(m.n)}</div>`:''}
@@ -3834,7 +3843,7 @@ function rqBind(){const by=id=>rqList().find(s=>s.id===id);
   document.querySelectorAll('[data-rqe]').forEach(b=>b.onclick=()=>{const s=by(b.dataset.rqe);if(s)rqAccept(s,true)});
   document.querySelectorAll('[data-rqd]').forEach(b=>b.onclick=()=>{const s=by(b.dataset.rqd);if(s&&confirm(`„${s.m.t}“ ablehnen?`))rqDecline(s)})}
 const rqLink=c=>RQ_PAGE+'#d='+((c.url.match(/\/s\/([\w-]+)\/exec/)||[])[1]||'')+'&k='+c.send;
-function rqSettings(){return `<h2>Missionsanfragen</h2><div class="card"><p class="muted" style="margin-top:0">Eine kleine Seite, über die dich jemand um einen Gefallen bitten kann. Die Anfragen stehen als Vorschläge oben in deinen ToDos.</p>
+function rqSettings(){return `<h2>Missionsanfragen</h2><div class="card"><p class="muted" style="margin-top:0">Eine kleine Seite, über die dich jemand um einen Gefallen bitten kann. Die Anfragen stehen als Vorschläge oben in deinen ToDos. Auf der Seite ist zu sehen, ob du sie angenommen, abgelehnt oder erledigt hast.</p>
   <p style="margin:0 0 10px">${RQ.cfg?`✓ Verbunden${RQ.cfg.name?' · '+esc(RQ.cfg.name):''}${RQ.err?`<br><span class="neg">${esc(RQ.err)}</span>`:''}`:'Noch nicht eingerichtet'}</p>
   <div class="row">${RQ.cfg?'<button type="button" class="primary" id="rq_share">Link teilen</button>':''}<button type="button" id="rq_set">${RQ.cfg?'Einstellungen':'Einrichten'}</button></div></div>`}
 async function rqShare(){const url=rqLink(RQ.cfg);if(navigator.share){try{await navigator.share({url});return}catch(e){if(e.name==='AbortError')return}}
@@ -3857,7 +3866,7 @@ function rqSetup(){const rnd=()=>b64u(crypto.getRandomValues(new Uint8Array(24))
     try{if(cfg())await ghWrite('config/requests.json',{off:1,t:Date.now()},'Cortana: Missionsanfragen getrennt')}catch(e){msg('⚠ '+e.message);return}RQ.cfg=null;RQ.items=[];['1percent-req','1percent-req-draft'].forEach(k=>localStorage.removeItem(k));closeModal();render()};
   $('#rq_save').onclick=async()=>{const n={...c,url:$('#rq_url').value.trim(),name:$('#rq_name').value.trim()};
     if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(n.url)){msg('⚠ Die Web-App-URL sieht aus wie https://script.google.com/macros/s/…/exec');return}
-    msg('Teste …');try{await rqCall('ping',{},n);if(cfg())await ghWrite('config/requests.json',n,'Cortana: Missionsanfragen eingerichtet')}catch(e){msg('⚠ '+(/Schlüssel/.test(e.message)?'Der Code im Skript passt nicht zu dieser Einrichtung. Kopier ihn hier noch einmal, speichere und stell eine neue Version bereit.':e.message));return}
+    msg('Teste …');try{const pg=await rqCall('ping',{},n);if(!(pg.v>=2)){msg('⚠ Im Skript steckt noch die alte Version. Kopier den Code hier neu, speichere ihn und wähl Bereitstellen → Bereitstellungen verwalten → Stift → Neue Version.');return}if(cfg())await ghWrite('config/requests.json',n,'Cortana: Missionsanfragen eingerichtet')}catch(e){msg('⚠ '+(/Schlüssel/.test(e.message)?'Der Code im Skript passt nicht zu dieser Einrichtung. Kopier ihn hier noch einmal, speichere und stell eine neue Version bereit.':e.message));return}
     RQ.cfg=n;try{localStorage.setItem(RQ_CFG,JSON.stringify(n));localStorage.removeItem('1percent-req-draft')}catch(e){}closeModal();render();toast('✓ Verbunden – jetzt den Link teilen');rqLoad(true)}}
 setTimeout(()=>rqLoad(),2500);setInterval(()=>{if(!document.hidden)rqLoad()},180000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)rqLoad()});
