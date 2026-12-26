@@ -904,7 +904,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-26.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-26.3';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1793,9 +1793,9 @@ let vnRec=null;
 const VMONTHS=['januar','februar','märz','april','mai','juni','juli','august','september','oktober','november','dezember'];
 /* ToDos vorlesen: kurze, sprechbare Zusammenfassung eines Tages (Kalendertermine mit Uhrzeit zuerst) */
 function todoList(day,inclDone){if(suppEnsure(day))save();const tk=x=>x.time&&(x.src==='gcal'||x.src==='supp'||x.src==='req')?'1'+x.time:x.src==='gcal'?'0':'2';
-  return (S.todo||[]).filter(x=>!x.kind&&x.date===day&&(inclDone||!x.done)).sort((a,b)=>(tk(a)<tk(b)?-1:tk(a)>tk(b)?1:0)||(a.c||0)-(b.c||0))}
+  return (S.todo||[]).filter(x=>!x.kind&&x.src!=='supp'&&x.date===day&&(inclDone||!x.done)).sort((a,b)=>(tk(a)<tk(b)?-1:tk(a)>tk(b)?1:0)||(a.c||0)-(b.c||0))}
 function todoSpeech(day){
-  const t=todayISO(),all=(S.todo||[]).filter(x=>!x.kind&&x.date===day),open=todoList(day),done=all.filter(x=>x.done).length;
+  const t=todayISO(),all=(S.todo||[]).filter(x=>!x.kind&&x.src!=='supp'&&x.date===day),open=todoList(day),done=all.filter(x=>x.done).length;
   const when=day===t?'Heute':day===shiftDay(t,1)?'Morgen':day===shiftDay(t,2)?'Übermorgen':day===shiftDay(t,-1)?'Gestern':'Am '+new Date(day+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
   const item=x=>(x.time?`um ${x.time.replace(/^0/,'').replace(':00','')} Uhr `:'')+x.text;
   const join=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' und '+a[a.length-1];
@@ -1805,8 +1805,8 @@ function todoSpeech(day){
   else{const shown=open.slice(0,8).map(item),rest=open.length-shown.length;
     const n=open.length,one=n===1;
     out=`${when} ${day>t?(one?'steht eine Sache an':'stehen '+n+' Sachen an'):day<t?(one?'ist eine Sache offen geblieben':'sind '+n+' Sachen offen geblieben'):(one?'ist noch eine Sache offen':'sind noch '+n+' Sachen offen')}: ${join(shown)}${rest?` – und ${rest} weitere`:''}.`+(done?` ${done===1?'Eine ist':done+' sind'} schon erledigt.`:'')}
-  if(day===t){const old=(S.todo||[]).filter(x=>!x.kind&&x.src!=='gcal'&&!x.done&&x.date<t).length;if(old)out+=` Von früheren Tagen ${old===1?'ist noch eins':'sind noch '+old} offen.`}
-  if(day===t){const o=hbList(day).filter(o=>!o.done).map(o=>o.x.text);if(o.length)out+=` ${o.length===1?'Ein Habit ist':o.length+' Habits sind'} noch dran: ${join(o.slice(0,6))}.`}
+  if(day===t){const old=(S.todo||[]).filter(x=>!x.kind&&x.src!=='gcal'&&x.src!=='supp'&&!x.done&&x.date<t).length;if(old)out+=` Von früheren Tagen ${old===1?'ist noch eins':'sind noch '+old} offen.`}
+  if(day===t){const o=hbList(day).filter(o=>!o.done).map(o=>o.x.text);if(o.length)out+=` ${o.length===1?'Ein Habit ist':o.length+' Habits sind'} noch dran: ${join(o.slice(0,6))}.`;const s=hbSupps(day).filter(x=>!x.done).map(x=>x.text.replace(/^💊\s*/,''));if(s.length)out+=` ${s.length===1?'Ein Supplement fehlt':s.length+' Supplements fehlen'} noch: ${join(s.slice(0,6))}.`}
   return out;
 }
 function voiceDay(t,now){
@@ -2006,7 +2006,7 @@ function voiceCommand(raw,conversational){
 const isHud=()=>getTheme()==='hud';
 function hubNodes(){
   const t=todayISO(),m=t.slice(0,7),sm=sums(S.tx.filter(x=>x.date.startsWith(m)));
-  const td=(S.todo||[]).filter(x=>!x.kind),open=td.filter(x=>x.date===t&&!x.done).length,late=0;
+  const td=(S.todo||[]).filter(x=>!x.kind&&x.src!=='supp'),open=td.filter(x=>x.date===t&&!x.done).length,late=0;
   const lw=(S.wo||[]).filter(w=>!w.kind&&w.ts).sort((a,b)=>b.ts.localeCompare(a.ts))[0];
   const ago=lw?Math.floor((Date.parse(t)-Date.parse(lw.ts.slice(0,10)))/864e5):null;
   const go=v=>()=>{if(v==='todo')todoDay=t;if(v==='workout')woSel=t;view=v;render();scrollTo(0,0)};
@@ -2574,7 +2574,7 @@ function briefData(){
   const t=todayISO(),now=nowLocal().slice(11,16),m=t.slice(0,7),in7=shiftDay(t,7);
   const todos=(S.todo||[]).filter(x=>!x.kind);
   const events=todos.filter(x=>x.src==='gcal'&&x.date===t).sort((a,b)=>String(a.time||'').localeCompare(String(b.time||'')));
-  const open=todoList(t).filter(x=>x.src!=='gcal'),done=todos.filter(x=>x.date===t&&x.done&&x.src!=='gcal').length;
+  const open=todoList(t).filter(x=>x.src!=='gcal'),done=todos.filter(x=>x.date===t&&x.done&&x.src!=='gcal'&&x.src!=='supp').length;
   const late=[];  /* überfällige ToDos zeigt die Overview bewusst nicht an */
   const uni=uniCards().filter(x=>x.col!=='fertig'&&x.due&&x.due<=in7).sort(uniSort);
   const pcards=projects().filter(p=>!p.done).flatMap(p=>kbCards(projCtx(p)).filter(x=>x.col!=='fertig'&&x.due&&x.due<=in7).map(x=>({...x,proj:p.text}))).sort(uniSort);
@@ -2592,7 +2592,7 @@ function briefView(){
   const evs=b.events.length?`<ul class="blist">${b.events.map(e=>`<li class="${e.time&&e.time<b.now?'past':''}"><b class="btime">${e.time||'ganztags'}</b><span>${esc(e.text)}</span>${e.cal?`<small>${esc(e.cal)}</small>`:''}</li>`).join('')}</ul>`:'<p class="muted">Keine Termine heute.</p>';
   const tds=(b.open.length||b.late.length)?`<ul class="blist chk">${[...b.late.slice(0,3).map(x=>({x,late:1})),...b.open.slice(0,7).map(x=>({x}))].map(({x,late})=>`<li data-sw="${x.id}"><button type="button" class="bchk" data-bt="${x.id}" aria-label="Erledigt: ${esc(x.text)}"></button><span>${esc(x.text)}</span>${late?`<small class="neg">${dateDE(x.date)}</small>`:x.time?`<small>${x.time}</small>`:''}</li>`).join('')}</ul>`
     +(b.open.length>7?`<p class="muted">… und ${b.open.length-7} weitere</p>`:''):`<p class="muted">${b.done?`Alles erledigt – ${b.done} abgehakt ✓`:'Nichts offen für heute.'}</p>`;
-  const hbs=hbList(b.t),hbo=hbs.filter(o=>!o.done),hbh=hbs.length?`<div class="bhab"><small>Habits · ${hbs.length-hbo.length} von ${hbs.length}</small>${hbo.length?`<ul class="blist chk">${hbo.slice(0,6).map(({x})=>`<li data-sw="hab:${x.id}:${b.t}"><button type="button" class="bchk" data-bh="${x.id}" aria-label="Erledigt: ${esc(x.text)}"></button><span>${esc(x.text)}</span>${(x.sp||{}).time?`<small>${esc(x.sp.time)}</small>`:''}</li>`).join('')}</ul>`:'<p class="muted">Alle geschafft ✓</p>'}</div>`:'';
+  const hbs=[...hbList(b.t),...hbSupps(b.t).map(x=>({x,done:!!x.done,sup:1}))],hbo=hbs.filter(o=>!o.done),hbh=hbs.length?`<div class="bhab"><small>Habits · ${hbs.length-hbo.length} von ${hbs.length}</small>${hbo.length?`<ul class="blist chk">${hbo.slice(0,8).map(({x,sup})=>`<li class="hbrow" data-sw="${sup?x.id:`hab:${x.id}:${b.t}`}"><button type="button" class="bchk" ${sup?'data-bt':'data-bh'}="${x.id}" aria-label="Erledigt: ${esc(x.text)}"></button><span>${esc(x.text)}</span>${(x.time||(x.sp||{}).time)?`<small>${esc(x.time||x.sp.time)}</small>`:''}</li>`).join('')}</ul>`:'<p class="muted">Alle geschafft ✓</p>'}</div>`:'';
   const due=[...b.uni.map(x=>({x,tag:x.fach||'Uni'})),...b.pcards.map(x=>({x,tag:x.proj}))].sort((a,c)=>uniSort(a.x,c.x));
   const dues=due.length?`<ul class="blist">${due.slice(0,6).map(({x,tag})=>`<li><span>${esc(x.text)}</span>${fachChip(tag)}${dueTxt(x.due)}</li>`).join('')}</ul>`:'<p class="muted">Nichts fällig in den nächsten 7 Tagen.</p>';
   const fin=`<div class="bkpis"><div><small>Saldo ${esc(monthLabel(b.t.slice(0,7)).replace(/ \d{4}$/,''))}</small><b class="${b.sm.net<0?'neg':'pos'}">${fmt(b.sm.net)}</b></div><div><small>Heute ausgegeben</small><b>${fmt(b.spent)}</b></div></div>
@@ -2619,7 +2619,7 @@ function bindBrief(){
   document.querySelectorAll('[data-bgo]').forEach(c=>c.onclick=e=>{if(e.target.closest('button'))return;const g=c.dataset.bgo;
     if(g==='todo'){todoDay=todayISO();view='todo'}else if(g==='fin'){view=period==='year'?'month':period;curMonth=todayISO().slice(0,7)}else if(g==='workout'){woSel=todayISO();view='workout'}
     else if(g==='uni'){const b=briefData();view=b.uni.length||!b.pcards.length?'uni':'proj';projSel=null}render();scrollTo(0,0)});
-  document.querySelectorAll('[data-bt]').forEach(b=>b.onclick=()=>{const x=(S.todo||[]).find(v=>v.id===b.dataset.bt);if(!x)return;x.done=Date.now();save();b.classList.add('on');setTimeout(render,350)});
+  document.querySelectorAll('[data-bt]').forEach(b=>b.onclick=()=>{const x=(S.todo||[]).find(v=>v.id===b.dataset.bt);if(!x)return;suppStock(x,true);x.done=Date.now();save();b.classList.add('on');setTimeout(render,350)});
   document.querySelectorAll('[data-bh]').forEach(b=>b.onclick=()=>{hbSet(b.dataset.bh,todayISO(),true);save();b.classList.add('on');setTimeout(render,350)});
   rqBind();rqLoad();bindInbox();const r=$('#bRead');if(r)r.onclick=()=>{unlockAudio();speak(briefSpeech())};
 }
@@ -3428,13 +3428,13 @@ function projSpeech(){
    Kurz wischen zeigt „Löschen“ zum Antippen, weit oder schnell wischen löscht sofort. Danach 6 s „Rückgängig“. ============ */
 const SW={el:null,open:null,x:0,y:0,dx:0,base:0,on:false,t:0,skip:0};
 function swSet(el,dx,anim){el.classList.toggle('sw-a',!!anim);el.style.setProperty('--sw',dx+'px');el.classList.toggle('sw-full',-dx>=el.offsetWidth*.5)}
-function swPrep(el){if(el.querySelector(':scope>.sw-del'))return;const b=document.createElement('button');b.type='button';b.className='sw-del';b.textContent=el.dataset.sw.startsWith('hab:')?'Auslassen':'Löschen';b.tabIndex=-1;
+function swPrep(el){if(el.querySelector(':scope>.sw-del'))return;const b=document.createElement('button');b.type='button';b.className='sw-del';b.textContent=el.dataset.sw.startsWith('hab:')||el.classList.contains('hbrow')?'Auslassen':'Löschen';b.tabIndex=-1;
   b.onclick=e=>{e.preventDefault();e.stopPropagation();swGo(el)};el.appendChild(b);el.classList.add('sw-on')}
 function swClose(el){if(!el)return;swSet(el,0,true);if(SW.open===el)SW.open=null;setTimeout(()=>{if(SW.open!==el&&SW.el!==el){el.classList.remove('sw-on','sw-a','sw-full');el.style.removeProperty('--sw');const b=el.querySelector(':scope>.sw-del');if(b)b.remove()}},240)}
 function swGo(el){const id=el.dataset.sw;SW.open=null;swSet(el,-el.offsetWidth,true);el.classList.add('sw-full');
   setTimeout(()=>{el.style.height=el.offsetHeight+'px';void el.offsetHeight;el.classList.add('sw-gone')},150);setTimeout(()=>{const h=id.split(':');h[0]==='hab'?hbSkip(h[1],h[2]):tdDelete(id)},340)}
 function tdDelete(id){const x=S.todo.find(t=>t.id===id);if(!x)return;S.todo=S.todo.filter(t=>t.id!==id);save();const y=scrollY;render();scrollTo(0,y);
-  undoToast(`„${x.text.length>32?x.text.slice(0,31)+'…':x.text}“ gelöscht`,()=>{if(S.todo.some(t=>t.id===id))return;S.ttomb=(S.ttomb||[]).filter(t=>t.id!==id);S.todo.push(x);save();const y=scrollY;render();scrollTo(0,y)})}
+  undoToast(`„${x.text.length>32?x.text.slice(0,31)+'…':x.text}“ ${x.src==='supp'?'ausgelassen':'gelöscht'}`,()=>{if(S.todo.some(t=>t.id===id))return;S.ttomb=(S.ttomb||[]).filter(t=>t.id!==id);S.todo.push(x);save();const y=scrollY;render();scrollTo(0,y)})}
 function undoToast(text,undo){document.querySelectorAll('.toast.undo').forEach(e=>e.remove());const e=document.createElement('div'),s=document.createElement('span'),b=document.createElement('button');e.className='toast undo';e.setAttribute('role','status');
   s.textContent=text;b.type='button';b.textContent='Rückgängig';b.onclick=()=>{e.remove();undo()};e.append(s,b);document.body.appendChild(e);setTimeout(()=>e.remove(),6000)}
 document.addEventListener('pointerdown',e=>{if(SW.open&&!SW.open.contains(e.target)){swClose(SW.open);SW.skip=Date.now()+400}
@@ -3451,10 +3451,10 @@ document.addEventListener('pointerup',e=>swEnd(e),{passive:true});document.addEv
 document.addEventListener('click',e=>{if(Date.now()<SW.skip&&e.target.closest('[data-sw]')&&!e.target.closest('.sw-del')){e.preventDefault();e.stopPropagation()}},true);
 function todoView(){
   if(suppEnsure(todayISO())+(todoDay>todayISO()?suppEnsure(todoDay):0))save();
-  const t=todayISO(),list=S.todo.filter(x=>!x.kind&&x.date===todoDay),tk=x=>x.time&&(x.src==='gcal'||x.src==='supp'||x.src==='req')?'1'+x.time:x.src==='gcal'?'0':'2',open=list.filter(x=>!x.done).sort((a,b)=>(tk(a)<tk(b)?-1:tk(a)>tk(b)?1:0)||(a.c||0)-(b.c||0)),done=list.filter(x=>x.done).sort((a,b)=>(a.done||0)-(b.done||0));
+  const t=todayISO(),list=S.todo.filter(x=>!x.kind&&x.src!=='supp'&&x.date===todoDay),tk=x=>x.time&&(x.src==='gcal'||x.src==='supp'||x.src==='req')?'1'+x.time:x.src==='gcal'?'0':'2',open=list.filter(x=>!x.done).sort((a,b)=>(tk(a)<tk(b)?-1:tk(a)>tk(b)?1:0)||(a.c||0)-(b.c||0)),done=list.filter(x=>x.done).sort((a,b)=>(a.done||0)-(b.done||0));
   const old=todoDay===t?S.todo.filter(x=>!x.kind&&x.src!=='gcal'&&x.src!=='supp'&&!x.done&&x.date<t).sort((a,b)=>a.date.localeCompare(b.date)||(a.c||0)-(b.c||0)):[];
   const sub=todoDay===t?new Date(t+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}):'';
-  const row=(x,showDate)=>`<div class="fixrow tdrow${x.done?' done':''}" data-sw="${x.id}">
+  const row=(x,showDate)=>`<div class="fixrow tdrow${x.src==='supp'?' hbrow':''}${x.done?' done':''}" data-sw="${x.id}">
       <label class="fixchk tdchk" title="${x.done?'Wieder öffnen':'Erledigt'}"><input type="checkbox" data-tdc="${x.id}" ${x.done?'checked':''} aria-label="${esc(x.text)} erledigt"><span></span></label>
       <div class="fixmain" data-tde="${x.id}" role="button" tabindex="0"><div class="fixname">${esc(x.text)}</div>${x.src==='gcal'?`<div class="muted tdcal">📅 ${[x.time,x.cal].filter(Boolean).map(esc).join(' · ')||'Kalender'}</div>`:''}${x.src==='supp'&&x.time?`<div class="muted tdcal">⏰ ${esc(x.time)} Uhr</div>`:''}${x.src==='req'?`<div class="muted tdcal">💚 ${[x.time&&x.time+' Uhr',x.from&&'für '+x.from,x.info].filter(Boolean).map(esc).join(' · ')||'Gefallen'}</div>`:''}${showDate?`<div class="muted">${tdLabel(x.date)}</div>`:''}</div>
       ${showDate?`<button type="button" class="tdmove" data-tdm="${x.id}" title="Auf heute verschieben">Heute</button>`:''}</div>`;
@@ -3466,7 +3466,7 @@ function todoView(){
     <form id="tdForm" class="row tdadd" autocomplete="off"><input id="tdIn" class="grow" placeholder="Neues ToDo …" enterkeyhint="done" aria-label="Neues ToDo"><button class="primary" type="submit">Hinzufügen</button></form>
     ${list.length?`<div class="fixbar" style="margin-top:14px"><div style="width:${done.length/list.length*100}%"></div></div>
       <div class="fixsum"><span>${open.length?`Offen: <b>${open.length}</b>`:'<b>Alles erledigt ✓</b>'}</span><span class="muted">${done.length} von ${list.length} erledigt</span></div>`:'<p class="muted" style="margin:12px 0 0">Noch nichts für diesen Tag. Schreib oben dein erstes ToDo rein.</p>'}
-    ${open.map(x=>row(x)).join('')}${hbSection(todoDay)}${done.length?`<div class="hbhead"><b>Erledigt</b><span class="muted">${done.length}</span></div>`:''}${done.map(x=>row(x)).join('')}
+    ${open.map(x=>row(x)).join('')}${hbSection(todoDay,hbSupps(todoDay).map(x=>row(x)).join(''))}${done.length?`<div class="hbhead"><b>Erledigt</b><span class="muted">${done.length}</span></div>`:''}${done.map(x=>row(x)).join('')}
   </div>
   ${old.length?`<h2>Offen von früheren Tagen (${old.length})</h2><div class="card fixcard">${old.map(x=>row(x,true)).join('')}
     <div class="row" style="margin-top:10px"><button type="button" id="tdMoveAll">Alle auf heute übernehmen</button></div></div>`:''}
@@ -3504,7 +3504,7 @@ function suppSection(){const l=supps().sort((a,b)=>(a.sp&&a.sp.off?1:0)-(b.sp&&b
       <div class="fixmain"><div class="fixname">${esc(x.text)}${p.dose?` <span class="muted">· ${esc(p.dose)}</span>`:''}</div>
         <div class="muted">${p.off?'pausiert':esc(suppRhythm(x))}${!p.off&&s.todayAll?` · heute ${s.todayDone}/${s.todayAll}${s.todayDone===s.todayAll?' ✓':''}`:''}${s.streak>1?` · 🔥 ${s.streak} Tage am Stück`:''}${p.stock!=null&&p.stock!==''&&+p.stock<=7?` · <span class="neg">Vorrat: noch ${+p.stock}</span>`:''}</div></div></div>`};
   return `<h2>Supplements ${l.length?`(${l.filter(x=>!(x.sp||{}).off).length})`:''}</h2>
-  <div class="card fixcard">${l.length?l.map(row).join(''):'<p class="muted" style="margin:0">Leg ein Supplement mit Rhythmus an – es erscheint dann automatisch in deinen ToDos.</p>'}
+  <div class="card fixcard">${l.length?l.map(row).join(''):'<p class="muted" style="margin:0">Leg ein Supplement mit Rhythmus an – es erscheint dann automatisch oben bei den Habits, wenn es dran ist.</p>'}
     <div class="row" style="margin-top:10px"><button type="button" id="suppAdd">+ Supplement</button></div></div>`}
 function editSupp(id){const x=id?S.todo.find(v=>v.id===id):{text:'',sp:{rep:'d',every:2,wd:[0,1,2,3,4,5,6],times:[''],start:todayISO()}},p={rep:'d',every:2,wd:[],times:[''],...(x.sp||{})};
   const times=(p.times&&p.times.length?p.times:['']).slice(0,3);
@@ -3530,7 +3530,7 @@ function editSupp(id){const x=id?S.todo.find(v=>v.id===id):{text:'',sp:{rep:'d',
     const stock=$('#sp_stock').value;
     const sp={dose:$('#sp_dose').value.trim(),rep,every:Math.max(2,+$('#sp_every').value||2),wd,times:tms,start:$('#sp_start').value||todayISO(),off:$('#sp_off')&&$('#sp_off').checked?1:0,...(stock!==''?{stock:+stock}:{})};
     let sid=id;if(id){x.text=name;x.sp=sp}else{sid=uid();S.todo.push({id:sid,kind:'supp',text:name,date:todayISO(),done:0,c:Date.now(),sp})}
-    suppRebuild(sid);save();closeModal();const y=scrollY;render();scrollTo(0,y);toast(id?'✓ Gespeichert':'💊 Angelegt – steht ab jetzt in deinen ToDos')};
+    suppRebuild(sid);save();closeModal();const y=scrollY;render();scrollTo(0,y);toast(id?'✓ Gespeichert':'💊 Angelegt – steht ab jetzt bei den Habits')};
   $('#sp_name').onkeydown=e=>{if(e.key==='Enter')$('#sp_save').click()};
   if(id)$('#sp_del').onclick=()=>{if(!confirm(`„${x.text}“ löschen? Bereits abgehakte Einträge bleiben in deinen ToDos.`))return;
     const t=todayISO();S.todo=S.todo.filter(v=>v.id!==id&&!(v.src==='supp'&&v.supp===id&&!v.done&&v.date>=t));save();closeModal();render()};
@@ -3568,14 +3568,16 @@ function hbStreak(x,logs){const p=x.sp||{},t=todayISO(),s=p.start||t;let n=0;
   return {n,u:n===1?'Tag':'Tage'}}
 function hbSet(h,day,done,skip){const id=hbId(h,day);let l=S.todo.find(v=>v.id===id);if(!l){l={id,kind:'hlog',h,date:day,text:'',done:0,c:Date.now()};S.todo.push(l);if(S.ttomb)S.ttomb=S.ttomb.filter(v=>v.id!==id)}
   l.done=done?Date.now():0;l.text=skip?'skip':''}
-function hbSection(day){const logs=hbLogs(),l=hbList(day,logs),all=habits(),t=todayISO(),nd=l.filter(o=>o.done).length;
+/* fällige Supplements stehen immer unter den Habits (nicht zwischen den normalen ToDos) */
+const hbSupps=day=>(S.todo||[]).filter(x=>!x.kind&&x.src==='supp'&&x.date===day).sort((a,b)=>!!a.done-!!b.done||(a.time||'99').localeCompare(b.time||'99')||(a.c||0)-(b.c||0));
+function hbSection(day,suppRows){const logs=hbLogs(),l=hbList(day,logs),all=habits(),t=todayISO(),sup=hbSupps(day),nd=l.filter(o=>o.done).length+sup.filter(x=>x.done).length,n=l.length+sup.length;
   const row=({x,done})=>{const p=x.sp||{},s=hbStreak(x,logs),w=p.rep==='c'?` · diese Woche ${hbCount(x,hbWeek(day),logs)}/${p.cnt||1}`:'';
     return `<div class="fixrow tdrow hbrow${done?' done':''}" data-sw="hab:${x.id}:${day}">
       <label class="fixchk tdchk" title="${done?'Wieder öffnen':'Erledigt'}"><input type="checkbox" data-hbc="${x.id}" ${done?'checked':''} ${day>t?'disabled':''} aria-label="${esc(x.text)} erledigt"><span></span></label>
       <div class="fixmain" data-hbe="${x.id}" role="button" tabindex="0"><div class="fixname">${esc(x.text)}</div><div class="muted tdcal">${p.time?`${esc(p.time)} Uhr · `:''}${esc(hbRhythm(x))}${w}</div></div>
       ${s.n>1?`<span class="hbfire" title="${s.n} ${s.u} in Folge">🔥 ${s.n}</span>`:''}</div>`};
-  return `<div class="hbhead"><b>Habits</b><span class="muted">${l.length?`${nd} von ${l.length}`:''}</span><span class="grow"></span>${all.length?'<button type="button" id="hbAll">Alle</button>':''}<button type="button" id="hbAdd">+ Habit</button></div>
-    ${l.length?l.map(row).join(''):`<p class="muted" style="margin:4px 0 8px">${all.length?(all.every(x=>(x.sp||{}).off)?'Alle Habits sind pausiert.':'An diesem Tag ist kein Habit dran.'):'Leg eine Gewohnheit mit Rhythmus an, zum Beispiel „Lesen“ täglich. Sie erscheint dann hier, wenn sie dran ist.'}</p>`}`}
+  return `<div class="hbhead"><b>Habits</b><span class="muted">${n?`${nd} von ${n}`:''}</span><span class="grow"></span>${all.length?'<button type="button" id="hbAll">Alle</button>':''}<button type="button" id="hbAdd">+ Habit</button></div>
+    ${n?l.map(row).join('')+suppRows:`<p class="muted" style="margin:4px 0 8px">${all.length?(all.every(x=>(x.sp||{}).off)?'Alle Habits sind pausiert.':'An diesem Tag ist kein Habit dran.'):'Leg eine Gewohnheit mit Rhythmus an, zum Beispiel „Lesen“ täglich. Sie erscheint dann hier, wenn sie dran ist.'}</p>`}`}
 function hbBind(day){const redo=()=>{save();const y=scrollY;render();scrollTo(0,y)};
   document.querySelectorAll('[data-hbc]').forEach(e=>e.onchange=()=>{hbSet(e.dataset.hbc,day,e.checked);redo()});
   document.querySelectorAll('[data-hbe]').forEach(e=>{const go=()=>editHabit(e.dataset.hbe);e.onclick=go;e.onkeydown=ev=>{if(ev.key==='Enter')go()}});
@@ -3713,7 +3715,7 @@ const mpReq=o=>o.x.src==='req';
 function mpSugs(){const t=todayISO();try{return rqList().map(s=>{const l=rqLoc(s.m);return l&&l.a!=null?{d:s.m.d&&s.m.d>=t?s.m.d:t,sug:s,x:{id:s.id,text:s.m.t,time:s.m.h||'',src:'req',info:s.m.n||'',loc:l}}:null}).filter(o=>o&&o.d<=shiftDay(t,1))}catch(e){return []}}
 function mpActive(){return mpAll().filter(o=>o.x.loc&&o.x.loc.a!=null)}
 function mpMissions(){return [...mpActive(),...mpSugs()]}
-function mpNoLoc(){const t=todayISO();return mpAll().filter(o=>!o.x.loc&&!o.x.kind&&o.d<=shiftDay(t,1)&&(!o.x.where||mpOpen(o.x)))}
+function mpNoLoc(){const t=todayISO();return mpAll().filter(o=>!o.x.loc&&!o.x.kind&&o.x.src!=='supp'&&o.d<=shiftDay(t,1)&&(!o.x.where||mpOpen(o.x)))}
 function mpState(d){const t=todayISO();return d<t?'late':d===t?'today':'soon'}
 function mpKm(l){if(!MP.meLL||!l)return null;const R=6371,r=Math.PI/180,dA=(l.a-MP.meLL.lat)*r,dO=(l.o-MP.meLL.lng)*r;
   const h=Math.sin(dA/2)**2+Math.cos(MP.meLL.lat*r)*Math.cos(l.a*r)*Math.sin(dO/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
