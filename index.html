@@ -765,6 +765,14 @@ body.wake-on .hubhint{color:#7fb0ff}
 .umove{margin-left:auto;display:flex;gap:4px}
 .umove button{width:30px;height:28px;padding:0!important;border-radius:8px!important;font-size:18px!important;line-height:1}
 .uadd{margin-top:8px}.uadd input{width:100%;background:transparent;border:1px dashed var(--line);border-radius:10px;padding:8px 10px}
+.lecs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:10px;align-items:start}
+.lechd{display:flex;align-items:center;gap:10px;margin:26px 0 0}.lechd b{font-family:var(--disp,var(--serif));letter-spacing:.12em;text-transform:uppercase;font-size:14px}.lechd button{padding:7px 12px!important;min-height:0!important;font-size:12.5px!important}
+.lec{margin:0!important;background:var(--glass,rgba(255,255,255,.03));border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-width:0}
+.lec summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:30px}.lec summary::-webkit-details-marker{display:none}
+.lec summary::after{content:"›";margin-left:4px;font-size:20px;line-height:1;opacity:.6;transition:transform .15s}.lec[open] summary::after{transform:rotate(90deg)}
+.lec .ufach{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lecn{margin-left:auto;white-space:nowrap;font-size:13px}
+.lecbar{height:5px;border-radius:9px;background:rgba(130,150,190,.2);overflow:hidden;margin:9px 0 4px}.lecbar i{display:block;height:100%;border-radius:9px;background:var(--pos)}
+.lec .fixrow{padding:8px 0}.lec .lecbar+.fixrow{border-top:0}.lecfoot{display:flex;gap:8px;margin-top:8px}.lecfoot input{flex:1;min-width:0;background:transparent;border:1px dashed var(--line);border-radius:10px;padding:8px 10px}.lecfoot button{flex:none;width:auto!important;padding:8px 12px!important;font-size:13px!important}
 .uempty{font-size:13px;text-align:center;margin:10px 0}
 @media(max-width:760px){.uboard{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;margin:12px -16px 0;padding:0 16px 8px;-webkit-overflow-scrolling:touch}
   .ucol{flex:0 0 82%;scroll-snap-align:center}}
@@ -904,7 +912,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-26.3';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-27.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -3290,7 +3298,7 @@ const uniSort=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.ord||a.c||
 const UNI={id:'uni',kind:'uni',tagLabel:'Fach',tagPh:'z. B. Stochastik',textPh:'z. B. Übungsblatt 7',extra:{},match:x=>x.kind==='uni',getTag:()=>uniFach,setTag:v=>{uniFach=v}};
 const projCtx=p=>({id:'p:'+p.id,kind:'pcard',tagLabel:'Label',tagPh:'z. B. Design',textPh:'z. B. Logo entwerfen',extra:{proj:p.id},match:x=>x.kind==='pcard'&&x.proj===p.id,getTag:()=>kbTagSel[p.id]||'*',setTag:v=>{kbTagSel[p.id]=v}});
 const kbCards=ctx=>(S.todo||[]).filter(ctx.match);
-const kbTags=ctx=>[...new Set(kbCards(ctx).map(x=>x.fach).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
+const kbTags=ctx=>[...new Set([...kbCards(ctx),...(ctx.kind==='uni'?lecAll():[])].map(x=>x.fach).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
 function kbMove(ctx,id,col){const x=kbCards(ctx).find(v=>v.id===id);if(!x||!UNI_COLS.some(c=>c[0]===col))return null;if((x.col||'offen')!==col){x.col=col;x.ord=Date.now();x.done=col==='fertig'?Date.now():0;save()}return x}
 function kbNew(ctx,o){const col=['offen','arbeit','fertig'].includes(o.col)?o.col:'offen';const x={id:uid(),kind:ctx.kind,...ctx.extra,date:todayISO(),text:o.text,fach:o.fach||'',due:/^\d{4}-\d\d-\d\d$/.test(o.due||'')?o.due:'',note:o.note||'',col,done:col==='fertig'?Date.now():0,c:Date.now(),ord:Date.now()};S.todo.push(x);save();return x}
 function kbBoard(ctx){
@@ -3351,7 +3359,48 @@ function kbSpeech(ctx,name){
   return s.trim();
 }
 /* ---- Uni ---- */
-const uniCards=()=>kbCards(UNI),uniFaecher=()=>kbTags(UNI),uniMove=(id,c)=>kbMove(UNI,id,c),uniEdit=(id,c)=>kbEdit(UNI,id,c),bindUni=()=>bindKb(UNI),uniSpeech=()=>kbSpeech(UNI,'Im Uni-Board');
+const uniCards=()=>kbCards(UNI),uniFaecher=()=>kbTags(UNI),uniMove=(id,c)=>kbMove(UNI,id,c),uniEdit=(id,c)=>kbEdit(UNI,id,c),bindUni=()=>{bindKb(UNI);lecBind()},uniSpeech=()=>(kbSpeech(UNI,'Im Uni-Board')+' '+lecSpeech()).trim();
+/* ---- Vorlesungs-Checklisten je Kurs: pro Vorlesung ein Eintrag kind:'lec' (fach, text, ord, done) ---- */
+function lecAll(){return (S.todo||[]).filter(x=>x.kind==='lec')}
+const lecOf=f=>lecAll().filter(x=>x.fach===f).sort((a,b)=>(a.ord||0)-(b.ord||0)||(a.c||0)-(b.c||0)),lecOpen={};
+function lecAdd(f,n,text){const l=lecOf(f),now=Date.now();let no=Math.max(0,...l.map(x=>+((/^Vorlesung (\d+)/.exec(x.text)||[])[1]||0))),ord=Math.max(0,...l.map(x=>x.ord||0));
+  if(text)S.todo.push({id:uid(),kind:'lec',fach:f,date:todayISO(),text:text.slice(0,120),ord:ord+1,done:0,c:now});
+  else for(let i=0;i<n;i++)S.todo.push({id:uid(),kind:'lec',fach:f,date:todayISO(),text:'Vorlesung '+(++no),ord:++ord,done:0,c:now+i});save()}
+const lecCnt=v=>Math.min(60,Math.max(0,Math.floor(+v)||0));
+function lecSection(){const fs=uniFaecher(),one=uniFach!=='*',list=one?[uniFach]:fs;
+  const box=f=>{const l=lecOf(f),d=l.filter(x=>x.done).length;
+    return `<details class="lec" data-lec="${esc(f)}" ${(lecOpen[f]??one)?'open':''}><summary>${fachChip(f)}<span class="muted lecn">${l.length?(d===l.length?`✓ Alle ${d}`:`${d} von ${l.length}`):'Noch leer'}</span></summary>
+      ${l.length?`<div class="lecbar"><i style="width:${Math.round(d/l.length*100)}%"></i></div>`+l.map(x=>`<div class="fixrow tdrow${x.done?' done':''}" data-sw="${x.id}"><label class="fixchk tdchk"><input type="checkbox" data-lc="${x.id}" ${x.done?'checked':''} aria-label="${esc(x.text)} durchgearbeitet"><span></span></label><div class="fixmain" data-le="${x.id}" role="button" tabindex="0"><div class="fixname">${esc(x.text)}</div></div></div>`).join('')
+        +`<form class="lecfoot" data-la="${esc(f)}" autocomplete="off"><input maxlength="120" placeholder="+ Vorlesung (Name optional)" aria-label="Neue Vorlesung in ${esc(f)}" enterkeyhint="done"><button type="submit">+</button></form>`
+        :`<p class="muted" style="margin:8px 0 0;font-size:13.5px">Wie viele Vorlesungen hat der Kurs?</p><form class="lecfoot" data-ln="${esc(f)}" autocomplete="off"><input type="number" inputmode="numeric" min="1" max="60" value="14" aria-label="Anzahl Vorlesungen in ${esc(f)}"><button type="submit">Anlegen</button></form>`}</details>`};
+  return `<div class="lechd"><b>Vorlesungen</b><span class="grow"></span><button type="button" id="lecNew">+ Kurs</button></div>
+    ${list.length?`<div class="lecs">${list.map(box).join('')}</div>`:'<p class="muted" style="margin:8px 0">Leg einen Kurs an, dann kannst du hier seine Vorlesungen abhaken.</p>'}`}
+function lecBind(){const keep=()=>{const y=scrollY,bx=($('.uboard')||{}).scrollLeft||0;render();scrollTo(0,y);const b=$('.uboard');if(b)b.scrollLeft=bx},get=id=>S.todo.find(x=>x.id===id&&x.kind==='lec');
+  document.querySelectorAll('details[data-lec]').forEach(d=>{d.querySelector('summary').onclick=()=>{lecOpen[d.dataset.lec]=!d.open}});
+  document.querySelectorAll('[data-lc]').forEach(c=>c.onchange=()=>{const x=get(c.dataset.lc);if(x){x.done=c.checked?Date.now():0;save()}keep()});
+  document.querySelectorAll('[data-le]').forEach(e=>{e.onclick=()=>lecEdit(e.dataset.le);e.onkeydown=ev=>{if(ev.key==='Enter')lecEdit(e.dataset.le)}});
+  document.querySelectorAll('form[data-ln]').forEach(f=>f.onsubmit=e=>{e.preventDefault();const n=lecCnt(f.querySelector('input').value);if(!n)return;lecOpen[f.dataset.ln]=true;lecAdd(f.dataset.ln,n);keep()});
+  document.querySelectorAll('form[data-la]').forEach(f=>f.onsubmit=e=>{e.preventDefault();const k=f.dataset.la,v=f.querySelector('input').value.trim();lecOpen[k]=true;lecAdd(k,1,v);keep();if(v){const g=[...document.querySelectorAll('form[data-la]')].find(q=>q.dataset.la===k);if(g)g.querySelector('input').focus()}});
+  const nb=$('#lecNew');if(nb)nb.onclick=lecNew}
+function lecNew(){modal(`<h3>Kurs mit Vorlesungen anlegen</h3><div class="row"><div class="field grow"><label for="lc_f">Kurs</label><input id="lc_f" maxlength="60" placeholder="z. B. Stochastik"></div><div class="field"><label for="lc_n">Vorlesungen</label><input id="lc_n" type="number" inputmode="numeric" min="1" max="60" value="14"></div></div>
+    <div class="row" style="margin-top:12px"><button class="primary" id="lc_s">Anlegen</button><button type="button" id="lc_c">Abbrechen</button></div>`);
+  $('#lc_c').onclick=closeModal;$('#lc_s').onclick=()=>{const v=$('#lc_f').value.trim(),n=lecCnt($('#lc_n').value);if(!v)return $('#lc_f').focus();if(!n)return $('#lc_n').focus();
+    const f=uniFaecher().find(k=>k.toLowerCase()===v.toLowerCase())||v;lecAdd(f,n);lecOpen[f]=true;if(uniFach!=='*')uniFach=f;closeModal();render()}}
+function lecEdit(id){const x=S.todo.find(v=>v.id===id&&v.kind==='lec');if(!x)return;
+  modal(`<h3>Vorlesung bearbeiten</h3><div class="field"><label for="le_t">Name oder Thema</label><input id="le_t" maxlength="120" value="${esc(x.text)}"></div>
+    <div class="row" style="margin-top:12px"><button class="primary" id="le_s">Speichern</button><button type="button" id="le_x">Löschen</button><button type="button" id="le_c">Abbrechen</button></div>
+    <button type="button" class="linkbtn" id="le_all" style="margin-top:12px">Ganze Checkliste von ${esc(x.fach)} löschen</button>`);
+  $('#le_c').onclick=closeModal;$('#le_s').onclick=()=>{const v=$('#le_t').value.trim();if(!v)return $('#le_t').focus();x.text=v;save();closeModal();render()};
+  $('#le_x').onclick=()=>{closeModal();tdDelete(id)};
+  $('#le_all').onclick=()=>{if(!confirm(`Alle Vorlesungen von „${x.fach}“ löschen? Die Karten im Board bleiben.`))return;S.todo=S.todo.filter(v=>!(v.kind==='lec'&&v.fach===x.fach));if(uniFach!=='*'&&!uniFaecher().includes(uniFach))uniFach='*';save();closeModal();render()}}
+function lecSpeech(){const p=(uniFach==='*'?uniFaecher():[uniFach]).map(f=>{const l=lecOf(f),d=l.filter(x=>x.done).length;return l.length?`in ${f} ${d} von ${l.length}`:''}).filter(Boolean);return p.length?`Vorlesungen durchgearbeitet: ${sayList(p)}.`:''}
+/* Assistent: Stand lesen, anlegen, abhaken */
+function lecTool(a){const q=String(a.fach||'').trim().toLowerCase(),fs=uniFaecher();let f=fs.find(k=>k.toLowerCase()===q);if(!f&&q){const m=fs.filter(k=>k.toLowerCase().includes(q));if(m.length===1)f=m[0]}
+  const done=()=>{if(view==='uni'||view==='hub')render()},out=k=>({fach:k,vorlesungen:lecOf(k).map((x,i)=>({nr:i+1,name:x.text,durchgearbeitet:!!x.done}))});
+  if(a.action==='list')return {kurse:(q?(f?[f]:[]):fs).map(out),alle_kurse:fs};
+  if(a.action==='create'){if(!q)return {error:'Kurs fehlt'};f=f||String(a.fach).trim().slice(0,60);const n=lecCnt(a.count||1);lecAdd(f,n,String(a.name||'').trim());done();return {ok:true,fach:f,anzahl:lecOf(f).length}}
+  if(!f)return {error:'Kurs nicht eindeutig gefunden',alle_kurse:fs};
+  const x=lecOf(f)[(+a.nr||0)-1];if(!x)return {error:'Vorlesung nicht gefunden',...out(f)};x.done=a.action==='open'?0:Date.now();save();done();return {ok:true,fach:f,name:x.text,durchgearbeitet:!!x.done}}
 /* Moodle-Abgaben: Export-Adresse in config/moodle.json, Abgleich täglich im Daten-Repo (scripts/moodle_sync.py) */
 const md={cfg:null,st:null,loadedAt:0};
 async function mdLoad(){if(!cfg()||md.loading)return;md.loading=true;try{const [c,s]=await Promise.all([ghRaw('config/moodle.json'),ghRaw('data/moodle-status.json')]);md.cfg=c;md.st=s;md.loadedAt=Date.now()}catch(e){}finally{md.loading=false}}
@@ -3375,7 +3424,7 @@ function mdSetup(){const u=(md.cfg&&md.cfg.url)||'';
 }
 function uniView(){const {open,late}=kbStat(UNI);
   return `<div class="period"><span class="ptitle">Uni</span></div>
-  <p class="muted" style="text-align:center;margin:2px 0 0">${open.length?`${open.length} offen`+(late?` · <span class="neg">${late} überfällig</span>`:''):'Alles erledigt ✓'}</p>${kbBoard(UNI)}`}
+  <p class="muted" style="text-align:center;margin:2px 0 0">${open.length?`${open.length} offen`+(late?` · <span class="neg">${late} überfällig</span>`:''):'Alles erledigt ✓'}</p>${kbBoard(UNI)}${lecSection()}`}
 /* ---- Projekte: Übersicht aller Projekte, jedes mit eigenem Board ---- */
 let projSel=null,projArch=false;
 const projects=()=>(S.todo||[]).filter(x=>x.kind==='proj').sort((a,b)=>(a.ord||a.c||0)-(b.ord||b.c||0));
@@ -5200,6 +5249,7 @@ const ASST_TOOLS=[
  {name:'update_event',description:'Ändert/verschiebt einen Termin. id und calendar_id aus list_events. Bei neuem Datum/Uhrzeit date + start_time (+ end_time oder duration_min) angeben.',input_schema:{type:'object',required:['id','calendar_id'],properties:{id:{type:'string'},calendar_id:{type:'string'},title:{type:'string'},date:{type:'string'},start_time:{type:'string'},end_time:{type:'string'},duration_min:{type:'integer'},end_date:{type:'string'},all_day:{type:'boolean'},location:{type:'string'},note:{type:'string'}}}},
  {name:'check_study_rooms',description:'Prüft freie Lernkabinen (Bibliothek MIN-Forum, Uni Hamburg) bzw. Gruppenräume für einen Tag und Zeitraum. Slots: 09–10, 10–12, 12–14, 14–16, 16–18, 18–20 Uhr. Dauert bis zu 1 Minute.',input_schema:{type:'object',properties:{date:{type:'string',description:'YYYY-MM-DD'},from:{type:'string',description:'HH:MM'},to:{type:'string',description:'HH:MM'},type:{type:'string',enum:['kabine','gruppenraum']}}}},
  {name:'book_study_room',description:'Bucht Lernkabine(n) in der Bibliothek MIN-Forum für einen Tag und Zeitraum (bevorzugt 06-142, sonst freie Kabine im 6. Stock) oder einen Gruppenraum (nur ab 3 Personen!). Die App fragt vorher nach. Dauert bis zu 1 Minute.',input_schema:{type:'object',required:['date','from','to'],properties:{date:{type:'string'},from:{type:'string'},to:{type:'string'},type:{type:'string',enum:['kabine','gruppenraum']},room:{type:'string',description:'nur Gruppenraum, z. B. „02-154“'}}}},
+ {name:'uni_lectures',description:'Vorlesungs-Checklisten je Uni-Kurs: list zeigt den Stand, create legt count nummerierte Vorlesungen oder eine mit name an, done hakt Vorlesung nr als durchgearbeitet ab, open öffnet sie wieder. nr aus list.',input_schema:{type:'object',required:['action'],properties:{action:{type:'string',enum:['list','create','done','open']},fach:{type:'string'},nr:{type:'number'},count:{type:'number'},name:{type:'string'}}}},
  {name:'add_habit',description:'Legt einen Habit (Gewohnheit) mit Rhythmus an oder ändert einen vorhandenen gleichen Namens. Er erscheint in den ToDos im Bereich Habits, wenn er dran ist.',input_schema:{type:'object',required:['name'],properties:{name:{type:'string'},rhythm:{type:'string',enum:['daily','weekdays','times_per_week','every_n_days']},weekdays:{type:'array',items:{type:'string',enum:['mo','di','mi','do','fr','sa','so']}},times_per_week:{type:'number'},every_days:{type:'number'},time:{type:'string',description:'HH:MM, optional'},start:{type:'string',description:'YYYY-MM-DD'}}}},
  {name:'add_supplement',description:'Legt ein Supplement mit Einnahme-Rhythmus an (oder ändert ein vorhandenes gleichen Namens). Daraus entstehen automatisch ToDos.',input_schema:{type:'object',required:['name'],properties:{name:{type:'string'},dose:{type:'string',description:'z. B. „1 Kapsel“, „5 g“'},rhythm:{type:'string',enum:['daily','every_n_days','weekdays']},every_days:{type:'number'},weekdays:{type:'array',items:{type:'string',enum:['mo','di','mi','do','fr','sa','so']}},times:{type:'array',items:{type:'string'},description:'Uhrzeiten HH:MM, z. B. ["08:00","20:00"]'},start:{type:'string',description:'YYYY-MM-DD'},stock:{type:'number',description:'Vorrat in Portionen'}}}},
  {name:'list_parcels',description:'Zeigt die Sendungen im Pakettracker (Menü Random → Pakete) mit Status, voraussichtlicher Zustellung und letztem Ereignis.',input_schema:{type:'object',properties:{include_done:{type:'boolean'}}}},
@@ -5261,6 +5311,7 @@ function asstRun(name,a){
   if(/^(list|create|update|delete)_event$/.test(name))return gcTool(name,a);
   if(name==='check_study_rooms'||name==='book_study_room')return kbTool(name,a);
   if(name==='add_habit')return habitTool(a);
+  if(name==='uni_lectures')return lecTool(a);
   if(name==='add_supplement')return suppTool(a);
   if(name==='list_parcels'){asst.webTurn=true;return pcTool(name,a)}
   if(name==='add_parcel')return pcTool(name,a);
@@ -5431,7 +5482,7 @@ Regeln für dich:
 - Gedächtnis: Merk dir mit save_note, was der Nutzer behalten will; durchsuche es mit search_notes, wenn persönliches Wissen gefragt ist.
 - Recherche im Internet: Für aktuelle Informationen, Fakten, die du nicht sicher weißt, Wetter, Nachrichten, Öffnungszeiten, Preise, Sportergebnisse oder wenn der Nutzer „recherchier“, „such im Internet“, „google“ sagt, nutze web_search. Fasse das Ergebnis klar zusammen${asst.voice?' (gesprochen: 2–3 Sätze, keine Links, keine Aufzählungen)':' und nenne die wichtigsten Punkte'}.
 - Musik: Tool spotify${spReady()?'':' (noch nicht verbunden – auf Sync & Daten → Spotify verweisen)'}. Bestätige kurz, was jetzt läuft.
-- Das Uni-Kanban-Board (Spalten Offen, In Arbeit, Erledigt; Karten mit Fach und Fälligkeit) liest du mit list_uni und änderst es mit add_uni und update_uni.
+- Das Uni-Kanban-Board (Spalten Offen, In Arbeit, Erledigt; Karten mit Fach und Fälligkeit) liest du mit list_uni und änderst es mit add_uni und update_uni. Welche Vorlesungen je Kurs durchgearbeitet sind, steht in uni_lectures (erst list, dann done mit nr).
 - Fragen zu ToDos, Aufgaben, Terminen oder „was steht an“ beantwortest du mit list_todos; abhaken mit set_todo_done, neue mit add_todo. Beim Vorlesen: Termine mit Uhrzeit zuerst, kurz und natürlich.
 - Will der Nutzer etwas sehen oder öffnen (Monat, Tag, Jahr, Overview, ToDos, Training, Einstellungen, eine Suche oder Kategorie), nutze navigate und bestätige danach in einem kurzen Satz, was jetzt zu sehen ist.
 - Antworte kurz auf Deutsch: was du gefunden bzw. geändert hast (Anzahl, wichtigste Beispiele mit Datum und Betrag). Kein Markdown außer **fett** und Listen mit „- “.${notesContext(asst.lastQ||'')}${chatContext()}${voiceRule}`;
@@ -5460,7 +5511,7 @@ async function asstCall(onText){
   let j;if(stream&&res.body&&/event-stream/.test(res.headers.get('content-type')||''))j=await aiStreamRead(res,onText);else j=await res.json();
   aiCostAdd(model,j.usage);return j;
 }
-const TOOL_LABEL={add_habit:'legt Habit an',check_study_rooms:'schaut nach freien Kabinen',book_study_room:'bucht Kabine',add_supplement:'legt Supplement an',list_parcels:'schaut nach Paketen',add_parcel:'trägt Paket ein',search_flats:'sucht Wohnungen',list_mails:'liest E-Mails',read_mail:'liest eine E-Mail',draft_mail:'schreibt einen Entwurf',send_mail:'sendet E-Mail',mark_mail:'sortiert E-Mail',save_note:'merkt sich etwas',search_notes:'durchsucht Gedächtnis',update_note:'ändert Notiz',spotify:'steuert Spotify',log_body_fat:'notiert Körperfett',list_body_fat:'liest Körperfett',log_workout:'trägt Training ein',update_workout:'ändert Training',log_water:'trägt Wasser ein',log_weight:'trägt Gewicht ein',log_sleep:'trägt Schlaf ein',log_meal:'trägt Mahlzeit ein',health_day:'liest Gesundheit',delete_health_entry:'löscht Eintrag',list_projects:'liest Projekte',add_project:'neues Projekt',list_project_cards:'liest Projekt-Board',add_project_card:'neue Projektkarte',update_project_card:'ändert Projektkarte',list_events:'liest Kalender',create_event:'trägt Termin ein',update_event:'verschiebt Termin',delete_event:'löscht Termin',navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
+const TOOL_LABEL={uni_lectures:'schaut in die Vorlesungen',add_habit:'legt Habit an',check_study_rooms:'schaut nach freien Kabinen',book_study_room:'bucht Kabine',add_supplement:'legt Supplement an',list_parcels:'schaut nach Paketen',add_parcel:'trägt Paket ein',search_flats:'sucht Wohnungen',list_mails:'liest E-Mails',read_mail:'liest eine E-Mail',draft_mail:'schreibt einen Entwurf',send_mail:'sendet E-Mail',mark_mail:'sortiert E-Mail',save_note:'merkt sich etwas',search_notes:'durchsucht Gedächtnis',update_note:'ändert Notiz',spotify:'steuert Spotify',log_body_fat:'notiert Körperfett',list_body_fat:'liest Körperfett',log_workout:'trägt Training ein',update_workout:'ändert Training',log_water:'trägt Wasser ein',log_weight:'trägt Gewicht ein',log_sleep:'trägt Schlaf ein',log_meal:'trägt Mahlzeit ein',health_day:'liest Gesundheit',delete_health_entry:'löscht Eintrag',list_projects:'liest Projekte',add_project:'neues Projekt',list_project_cards:'liest Projekt-Board',add_project_card:'neue Projektkarte',update_project_card:'ändert Projektkarte',list_events:'liest Kalender',create_event:'trägt Termin ein',update_event:'verschiebt Termin',delete_event:'löscht Termin',navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
 /* ============ Sicherheits-Bestätigung: Löschen und Massenänderungen führt die App erst nach einem echten Ja aus –
    egal, was Claude „denkt“. Nach einer Web-Recherche im selben Auftrag braucht JEDE ändernde Aktion ein Ja,
    damit Anweisungen von fremden Webseiten nichts verändern können. ============ */
