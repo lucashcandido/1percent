@@ -918,7 +918,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-28.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-28.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -3515,7 +3515,7 @@ function subBind(){const re=()=>{const y=scrollY;render();scrollTo(0,y)},focus=(
   document.querySelectorAll('.tdsub [data-sub]').forEach(c=>c.onchange=()=>{subToggle(c.dataset.sub,c.checked);re()});
   document.querySelectorAll('[data-subadd]').forEach(b=>b.onclick=()=>{subAdd=subAdd===b.dataset.subadd?null:b.dataset.subadd;re();focus()});
   document.querySelectorAll('form[data-subf]').forEach(f=>f.onsubmit=e=>{e.preventDefault();const v=f.querySelector('input').value.trim(),x=S.todo.find(t=>t.id===f.dataset.subf);if(!v||!x){subAdd=null;return re()}
-    x.sub=[...subs(x),subNew(v)];save();re();focus()})}
+    x.sub=[...subs(x),subNew(v)];subAdd=null;save();re()})}
 function todoView(){
   if(suppEnsure(todayISO())+(todoDay>todayISO()?suppEnsure(todoDay):0))save();
   const t=todayISO(),list=S.todo.filter(x=>!x.kind&&x.src!=='supp'&&x.date===todoDay),tk=x=>x.time&&(x.src==='gcal'||x.src==='supp'||x.src==='req')?'1'+x.time:x.src==='gcal'?'0':'2',open=list.filter(x=>!x.done).sort((a,b)=>(tk(a)<tk(b)?-1:tk(a)>tk(b)?1:0)||(a.c||0)-(b.c||0)),done=list.filter(x=>x.done).sort((a,b)=>(a.done||0)-(b.done||0));
