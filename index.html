@@ -596,6 +596,12 @@ body.td #btnImport{display:none}
 .toast.undo{background:#151a27!important;display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100vw - 28px);padding:8px 8px 8px 18px}.toast.undo span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .toast.undo button{flex:none;padding:9px 14px!important;min-height:0!important;font:700 14px/1 var(--sans)!important;font-style:normal!important;text-transform:none!important;letter-spacing:0!important}
 @media(max-width:899px){.toast.undo{bottom:calc(92px + env(safe-area-inset-bottom))}}
+.tdrow{flex-wrap:wrap}.tdsub{flex:0 0 100%;box-sizing:border-box;padding-left:38px;margin-top:-6px}.tdsub label,.mp-sub label{display:flex;align-items:center;gap:10px;min-height:36px;cursor:pointer;font:500 14px/1.35 var(--sans);word-break:break-word}
+.tdsub label input,.mp-sub label input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--pos)}.tdsub label.on span,.mp-sub label.on span{text-decoration:line-through;opacity:.55}
+.tdsub form{margin:4px 0 2px}.tdsub form input{width:100%;box-sizing:border-box;padding:8px 10px;border:1px dashed var(--line);border-radius:10px;background:transparent}
+button.tdplus{flex:none;width:34px!important;height:34px;min-height:0!important;padding:0!important;border-radius:10px!important;font:500 19px/1 var(--sans)!important;opacity:.7}
+.subn{font-weight:600;color:#8fb4ff}.subn.all{color:var(--pos)}.sub-e{display:flex;gap:8px;margin-bottom:8px}.sub-e input{flex:1;min-width:0}.sub-e button{flex:none;width:42px!important;padding:0!important}
+.mp-sub{margin-top:8px;max-height:148px;overflow-y:auto;color:#dfe7f7}
 .tdrow .tdcal{font-size:12.5px;margin-top:2px}
 button.tdmove{flex:none;font:500 12.5px var(--sans)!important;font-style:normal!important;text-transform:none;letter-spacing:0;padding:4px 10px}
 /* --- Upload-Liste --- */
@@ -912,7 +918,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-27.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-28.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1012,7 +1018,7 @@ function migrateCats(){
    So lassen sich Änderungen von mehreren Geräten sauber zusammenführen. */
 function sig(t){return JSON.stringify([t.date,t.desc,t.amount,t.category,t.note||'',t.account||'',t.pend?1:0,t.rb||''])}
 function wsig(w){return JSON.stringify([w.ts,w.title||'',w.muscles||[],w.ex||[],w.note||'',w.kind||'',w.m||null])}
-function tsig(t){return JSON.stringify([t.date,t.text,!!t.done,t.c||0,t.kind||'',t.rep||'',t.time||'',t.col||'',t.fach||'',t.due||'',t.note||'',t.ord||0,t.tags||[],t.pin||0,t.title||'',t.sp||0,t.supp||'',...(t.loc?[[t.loc.a,t.loc.o,t.loc.n]]:[]),...(t.whereTried?[t.whereTried]:[])])}
+function tsig(t){return JSON.stringify([t.date,t.text,!!t.done,t.c||0,t.kind||'',t.rep||'',t.time||'',t.col||'',t.fach||'',t.due||'',t.note||'',t.ord||0,t.tags||[],t.pin||0,t.title||'',t.sp||0,t.supp||'',...(t.loc?[[t.loc.a,t.loc.o,t.loc.n]]:[]),...(t.whereTried?[t.whereTried]:[]),...(t.sub&&t.sub.length?[{sub:t.sub}]:[])])}
 function initSigs(){sigs={};S.tx.forEach(t=>sigs[t.id]=sig(t));tsigs={};(S.todo||[]).forEach(t=>tsigs[t.id]=tsig(t));wsigs={};(S.wo||[]).forEach(w=>wsigs[w.id]=wsig(w));ssig=JSON.stringify([S.cats,S.rules,S.access,S.ai,S.accounts,S.owner,S.fixed,S.fixDone,S.recv,S.pay,S.learn,S.savings,S.shared,S.bal,S.yoff,S.budgets,S.push,S.places])}
 function stamp(){
   const now=Date.now(),ids=new Set();
@@ -2598,7 +2604,7 @@ function briefView(){
   const dueTxt=d=>d<b.t?`<span class="udue late">überfällig</span>`:uniDue(d);
   const card=(id,title,go,body)=>`<section class="card bcard" data-bgo="${go}"><div class="bhead"><h3>${title}</h3><span class="bmore">›</span></div>${body}</section>`;
   const evs=b.events.length?`<ul class="blist">${b.events.map(e=>`<li class="${e.time&&e.time<b.now?'past':''}"><b class="btime">${e.time||'ganztags'}</b><span>${esc(e.text)}</span>${e.cal?`<small>${esc(e.cal)}</small>`:''}</li>`).join('')}</ul>`:'<p class="muted">Keine Termine heute.</p>';
-  const tds=(b.open.length||b.late.length)?`<ul class="blist chk">${[...b.late.slice(0,3).map(x=>({x,late:1})),...b.open.slice(0,7).map(x=>({x}))].map(({x,late})=>`<li data-sw="${x.id}"><button type="button" class="bchk" data-bt="${x.id}" aria-label="Erledigt: ${esc(x.text)}"></button><span>${esc(x.text)}</span>${late?`<small class="neg">${dateDE(x.date)}</small>`:x.time?`<small>${x.time}</small>`:''}</li>`).join('')}</ul>`
+  const tds=(b.open.length||b.late.length)?`<ul class="blist chk">${[...b.late.slice(0,3).map(x=>({x,late:1})),...b.open.slice(0,7).map(x=>({x}))].map(({x,late})=>`<li data-sw="${x.id}"><button type="button" class="bchk" data-bt="${x.id}" aria-label="Erledigt: ${esc(x.text)}"></button><span>${esc(x.text)}</span>${subN(x)}${late?`<small class="neg">${dateDE(x.date)}</small>`:x.time?`<small>${x.time}</small>`:''}</li>`).join('')}</ul>`
     +(b.open.length>7?`<p class="muted">… und ${b.open.length-7} weitere</p>`:''):`<p class="muted">${b.done?`Alles erledigt – ${b.done} abgehakt ✓`:'Nichts offen für heute.'}</p>`;
   const hbs=[...hbList(b.t),...hbSupps(b.t).map(x=>({x,done:!!x.done,sup:1}))],hbo=hbs.filter(o=>!o.done),hbh=hbs.length?`<div class="bhab"><small>Habits · ${hbs.length-hbo.length} von ${hbs.length}</small>${hbo.length?`<ul class="blist chk">${hbo.slice(0,8).map(({x,sup})=>`<li class="hbrow" data-sw="${sup?x.id:`hab:${x.id}:${b.t}`}"><button type="button" class="bchk" ${sup?'data-bt':'data-bh'}="${x.id}" aria-label="Erledigt: ${esc(x.text)}"></button><span>${esc(x.text)}</span>${(x.time||(x.sp||{}).time)?`<small>${esc(x.time||x.sp.time)}</small>`:''}</li>`).join('')}</ul>`:'<p class="muted">Alle geschafft ✓</p>'}</div>`:'';
   const due=[...b.uni.map(x=>({x,tag:x.fach||'Uni'})),...b.pcards.map(x=>({x,tag:x.proj}))].sort((a,c)=>uniSort(a.x,c.x));
@@ -3498,6 +3504,18 @@ function swEnd(e,cancel){const el=SW.el;if(!el||e.pointerId!==SW.id)return;SW.el
 document.addEventListener('pointerup',e=>swEnd(e),{passive:true});document.addEventListener('pointercancel',e=>swEnd(e,true),{passive:true});
 /* der Klick direkt nach dem Wischen darf nichts abhaken oder öffnen */
 document.addEventListener('click',e=>{if(Date.now()<SW.skip&&e.target.closest('[data-sw]')&&!e.target.closest('.sw-del')){e.preventDefault();e.stopPropagation()}},true);
+/* Unteraufgaben stecken in der Hauptaufgabe (x.sub=[{i,t,d}]) und zählen deshalb nirgends extra */
+let subAdd=null;
+const subs=x=>Array.isArray(x&&x.sub)?x.sub:[],subNew=t=>({i:uid(),t:String(t).trim().slice(0,160),d:0});
+const subN=x=>{const l=subs(x),d=l.filter(s=>s.d).length;return l.length?`<span class="subn${d===l.length?' all':''}">${d}/${l.length}</span>`:''};
+const subRows=x=>subs(x).map(s=>`<label class="${s.d?'on':''}"><input type="checkbox" data-sub="${x.id}|${s.i}" ${s.d?'checked':''}><span>${esc(s.t)}</span></label>`).join('');
+function subHtml(x){if(x.done||x.src==='supp')return '';const add=subAdd===x.id;return subs(x).length||add?`<div class="tdsub">${subRows(x)}${add?`<form data-subf="${x.id}" autocomplete="off"><input maxlength="160" placeholder="Neue Unteraufgabe …" aria-label="Neue Unteraufgabe zu ${esc(x.text)}" enterkeyhint="done"></form>`:''}</div>`:''}
+function subToggle(key,on){const [id,i]=key.split('|'),x=S.todo.find(v=>v.id===id);if(!x)return;x.sub=subs(x).map(s=>s.i===i?{...s,d:on?Date.now():0}:s);save();return x}
+function subBind(){const re=()=>{const y=scrollY;render();scrollTo(0,y)},focus=()=>{const i=$('form[data-subf] input');if(i)i.focus({preventScroll:true})};
+  document.querySelectorAll('.tdsub [data-sub]').forEach(c=>c.onchange=()=>{subToggle(c.dataset.sub,c.checked);re()});
+  document.querySelectorAll('[data-subadd]').forEach(b=>b.onclick=()=>{subAdd=subAdd===b.dataset.subadd?null:b.dataset.subadd;re();focus()});
+  document.querySelectorAll('form[data-subf]').forEach(f=>f.onsubmit=e=>{e.preventDefault();const v=f.querySelector('input').value.trim(),x=S.todo.find(t=>t.id===f.dataset.subf);if(!v||!x){subAdd=null;return re()}
+    x.sub=[...subs(x),subNew(v)];save();re();focus()})}
 function todoView(){
   if(suppEnsure(todayISO())+(todoDay>todayISO()?suppEnsure(todoDay):0))save();
   const t=todayISO(),list=S.todo.filter(x=>!x.kind&&x.src!=='supp'&&x.date===todoDay),tk=x=>x.time&&(x.src==='gcal'||x.src==='supp'||x.src==='req')?'1'+x.time:x.src==='gcal'?'0':'2',open=list.filter(x=>!x.done).sort((a,b)=>(tk(a)<tk(b)?-1:tk(a)>tk(b)?1:0)||(a.c||0)-(b.c||0)),done=list.filter(x=>x.done).sort((a,b)=>(a.done||0)-(b.done||0));
@@ -3505,8 +3523,8 @@ function todoView(){
   const sub=todoDay===t?new Date(t+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}):'';
   const row=(x,showDate)=>`<div class="fixrow tdrow${x.src==='supp'?' hbrow':''}${x.done?' done':''}" data-sw="${x.id}">
       <label class="fixchk tdchk" title="${x.done?'Wieder öffnen':'Erledigt'}"><input type="checkbox" data-tdc="${x.id}" ${x.done?'checked':''} aria-label="${esc(x.text)} erledigt"><span></span></label>
-      <div class="fixmain" data-tde="${x.id}" role="button" tabindex="0"><div class="fixname">${esc(x.text)}</div>${x.src==='gcal'?`<div class="muted tdcal">📅 ${[x.time,x.cal].filter(Boolean).map(esc).join(' · ')||'Kalender'}</div>`:''}${x.src==='supp'&&x.time?`<div class="muted tdcal">⏰ ${esc(x.time)} Uhr</div>`:''}${x.src==='req'?`<div class="muted tdcal">💚 ${[x.time&&x.time+' Uhr',x.from&&'für '+x.from,x.info].filter(Boolean).map(esc).join(' · ')||'Gefallen'}</div>`:''}${showDate?`<div class="muted">${tdLabel(x.date)}</div>`:''}</div>
-      ${showDate?`<button type="button" class="tdmove" data-tdm="${x.id}" title="Auf heute verschieben">Heute</button>`:''}</div>`;
+      <div class="fixmain" data-tde="${x.id}" role="button" tabindex="0"><div class="fixname">${esc(x.text)}</div>${x.src==='gcal'?`<div class="muted tdcal">📅 ${[x.time,x.cal].filter(Boolean).map(esc).join(' · ')||'Kalender'}</div>`:''}${x.src==='supp'&&x.time?`<div class="muted tdcal">⏰ ${esc(x.time)} Uhr</div>`:''}${x.src==='req'?`<div class="muted tdcal">💚 ${[x.time&&x.time+' Uhr',x.from&&'für '+x.from,x.info].filter(Boolean).map(esc).join(' · ')||'Gefallen'}</div>`:''}${showDate?`<div class="muted">${tdLabel(x.date)}</div>`:''}</div>${subN(x)}${!x.done&&x.src!=='supp'?`<button type="button" class="tdplus" data-subadd="${x.id}" title="Unteraufgabe hinzufügen" aria-label="Unteraufgabe zu ${esc(x.text)} hinzufügen">+</button>`:''}
+      ${showDate?`<button type="button" class="tdmove" data-tdm="${x.id}" title="Auf heute verschieben">Heute</button>`:''}${subHtml(x)}</div>`;
   return `<div class="period"><button id="tdPrev" class="navarrow" aria-label="Vorheriger Tag">&lt;</button><span class="ptitle${todoDay===t?'':' day'}" id="tdTitle" title="Zu heute">${tdLabel(todoDay)}</span><button id="tdNext" class="navarrow" aria-label="Nächster Tag">&gt;</button></div>
   ${sub?`<p class="muted" style="text-align:center;margin:2px 0 0">${sub}</p>`:todoDay!==t?`<div class="periodsub"><button id="tdToday" type="button" class="ovbtn">Zu heute</button></div>`:''}
   ${rqSection()}
@@ -3825,6 +3843,7 @@ function mpDraw(fit){if(!MP.map)return;const m=mpMissions();MP.mk.forEach(k=>k.r
     if(pts.length>1){const b=pts.reduce((b,p)=>b.extend(p),new maplibregl.LngLatBounds(pts[0],pts[0]));MP.map.fitBounds(b,{padding:{top:110,bottom:200,left:60,right:60},maxZoom:15.5,pitch:MP.flat?0:MP_PITCH,duration:0})}
     else if(pts.length)MP.map.jumpTo({center:pts[0],zoom:15,pitch:MP.flat?0:MP_PITCH})}
   if(MP.sel&&!m.some(o=>o.x.id===MP.sel))mpSelect(null)}
+const mpSub=o=>!o.sug&&subs(o.x).length?`<div class="mp-sub">${subRows(o.x)}</div>`:'';
 function mpSelect(id,pan){MP.sel=id;MP.grp=null;const c=$('#mpCard');const o=mpMissions().find(v=>v.x.id===id);
   const w=$('#mpWrap');if(w)w.classList.toggle('sel',!!o);
   if(!o||!c){if(c)c.hidden=true;MP.sel=null;mpDraw();return}
@@ -3832,11 +3851,12 @@ function mpSelect(id,pan){MP.sel=id;MP.grp=null;const c=$('#mpCard');const o=mpM
   const x=o.x,k=mpKm(x.loc),url=`https://waze.com/ul?ll=${x.loc.a},${x.loc.o}&navigate=yes&zoom=17`;
   c.classList.toggle('mp-gta',mpReq(o));
   if(mpReq(o))c.innerHTML=rqBrief(x.text,x.info)+`<div class="mp-info">${esc(mpWhen(o))}<br>📍 ${esc(x.loc.n)}${k!=null?` · ${mpKmTxt(k)} entfernt`:''}</div>
-    <div class="mp-btns">${o.sug?'<button type="button" class="mp-yes" id="mpYes">Annehmen</button><button type="button" id="mpNo">Ablehnen</button>':''}<a class="${o.sug?'mp-way':'mp-go'}" href="${url}" target="_blank" rel="noopener">Route in Waze</a>${o.sug?'':'<button type="button" id="mpDone" class="mp-ok">Erledigt</button>'}${gn>1?`<button type="button" id="mpAll">Alle ${gn} hier</button>`:''}${o.sug?'':'<button type="button" id="mpLoc">Ort ändern</button>'}<button type="button" id="mpX" aria-label="Schließen">✕</button></div>`;
+    ${mpSub(o)}<div class="mp-btns">${o.sug?'<button type="button" class="mp-yes" id="mpYes">Annehmen</button><button type="button" id="mpNo">Ablehnen</button>':''}<a class="${o.sug?'mp-way':'mp-go'}" href="${url}" target="_blank" rel="noopener">Route in Waze</a>${o.sug?'':'<button type="button" id="mpDone" class="mp-ok">Erledigt</button>'}${gn>1?`<button type="button" id="mpAll">Alle ${gn} hier</button>`:''}${o.sug?'':'<button type="button" id="mpLoc">Ort ändern</button>'}<button type="button" id="mpX" aria-label="Schließen">✕</button></div>`;
   else c.innerHTML=`<div class="mp-kick mp-${mpState(o.d)}">${mpState(o.d)==='late'?'Mission überfällig':'Mission'} · ${esc(mpKind(x))}</div><div class="mp-name">${esc(x.text)}</div>
     <div class="mp-info">${esc(mpWhen(o))}<br>📍 ${esc(x.loc.n)}${k!=null?` · ${mpKmTxt(k)} entfernt`:''}</div>
-    <div class="mp-btns"><a class="mp-go" href="${url}" target="_blank" rel="noopener">Route in Waze</a>${x.kind==='imp'?'':'<button type="button" id="mpDone" class="mp-ok">Erledigt</button>'}${gn>1?`<button type="button" id="mpAll">Alle ${gn} hier</button>`:''}<button type="button" id="mpLoc">Ort ändern</button><button type="button" id="mpX" aria-label="Schließen">✕</button></div>`;
+    ${mpSub(o)}<div class="mp-btns"><a class="mp-go" href="${url}" target="_blank" rel="noopener">Route in Waze</a>${x.kind==='imp'?'':'<button type="button" id="mpDone" class="mp-ok">Erledigt</button>'}${gn>1?`<button type="button" id="mpAll">Alle ${gn} hier</button>`:''}<button type="button" id="mpLoc">Ort ändern</button><button type="button" id="mpX" aria-label="Schließen">✕</button></div>`;
   c.hidden=false;w.style.setProperty('--card',c.offsetHeight+'px');
+  c.querySelectorAll('[data-sub]').forEach(b=>b.onchange=()=>{subToggle(b.dataset.sub,b.checked);b.parentElement.classList.toggle('on',b.checked)});
   $('#mpX').onclick=()=>mpSelect(null);if($('#mpAll'))$('#mpAll').onclick=()=>mpGroup(gk);if($('#mpLoc'))$('#mpLoc').onclick=()=>mpPick(id);if($('#mpYes'))$('#mpYes').onclick=()=>rqAccept(o.sug);if($('#mpNo'))$('#mpNo').onclick=()=>{if(confirm(`„${x.text}“ ablehnen?`))rqDecline(o.sug)};
   const d=$('#mpDone');if(d)d.onclick=()=>mpComplete(id);
   if(pan)mpFly(x.loc);mpDraw()}
@@ -4104,13 +4124,18 @@ function editTodo(id){
   if(x.src==='supp'&&S.todo.some(v=>v.id===x.supp))return editSupp(x.supp);
   modal(`<h3>ToDo bearbeiten</h3>
     <div class="field"><label>ToDo</label><input id="td_text" value="${esc(x.text)}"></div>
+    <div class="field"><label>Unteraufgaben</label><div id="td_subs"></div><button type="button" id="td_suba">+ Unteraufgabe</button></div>
     <div class="field"><label>Tag</label><input id="td_date" type="date" value="${x.date}"></div>
     <div class="field"><label>Ort (für die Missionskarte)</label><div class="row" style="margin:0"><span class="grow muted" id="td_loc">${x.loc?'📍 '+esc(x.loc.n):x.where?'📅 '+esc(x.where):'Kein Ort'}</span><button type="button" id="td_locb">${x.loc?'Ändern':'Ort festlegen'}</button></div>${qpHtml(x.loc&&x.loc.q)}</div>
     <div class="row"><button class="primary" id="td_save">Speichern</button><button id="td_cancel">Abbrechen</button><span class="grow"></span><button class="danger" id="td_del">Löschen</button></div>`,'sm');
+  const subRow=(s,f)=>{const d=document.createElement('div'),i=document.createElement('input'),b=document.createElement('button');d.className='sub-e';d.s=s;i.value=s.t;i.maxLength=160;i.placeholder='Unteraufgabe';i.setAttribute('aria-label','Unteraufgabe');b.type='button';b.textContent='✕';b.setAttribute('aria-label','Unteraufgabe entfernen');b.onclick=()=>d.remove();
+    i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(i.value.trim())subRow(subNew(''),true)}};d.append(i,b);$('#td_subs').append(d);if(f)i.focus()};
+  subs(x).forEach(s=>subRow(s));$('#td_suba').onclick=()=>subRow(subNew(''),true);
+  const takeSubs=()=>{const l=[...document.querySelectorAll('#td_subs .sub-e')].map(d=>({...d.s,t:d.querySelector('input').value.trim()})).filter(s=>s.t);if(l.length||x.sub)x.sub=l};
   $('#td_cancel').onclick=closeModal;
-  $('#td_save').onclick=()=>{const t=$('#td_text').value.trim();if(!t)return toast('Bitte einen Text eingeben');x.text=t;if($('#td_date').value)x.date=$('#td_date').value;save();closeModal();render()};
+  $('#td_save').onclick=()=>{const t=$('#td_text').value.trim();if(!t)return toast('Bitte einen Text eingeben');takeSubs();x.text=t;if($('#td_date').value)x.date=$('#td_date').value;save();closeModal();render()};
   $('#td_text').onkeydown=e=>{if(e.key==='Enter')$('#td_save').click()};
-  const keep=()=>{const t=$('#td_text').value.trim();if(t)x.text=t;if($('#td_date').value)x.date=$('#td_date').value};
+  const keep=()=>{takeSubs();const t=$('#td_text').value.trim();if(t)x.text=t;if($('#td_date').value)x.date=$('#td_date').value};
   $('#td_locb').onclick=()=>{keep();mpPick(id,()=>editTodo(id))};
   document.querySelectorAll('.modal [data-qp]').forEach(b=>b.onclick=()=>{keep();const k=b.dataset.qp;if(!qpGet(k)){mpPick(id,()=>editTodo(id),k,true);return}x.loc=qpLoc(k);if(x.where)x.whereTried=x.where;save();editTodo(id)});
   $('#td_del').onclick=()=>{S.todo=S.todo.filter(v=>v.id!==id);save();closeModal();render()};
@@ -4118,7 +4143,7 @@ function editTodo(id){
 function bindTodo(){
   const keep=fn=>{const y=scrollY;fn();save();render();scrollTo(0,y)};
   const on=(id,fn)=>{const e=$(id);if(e)e.onclick=fn};
-  on('#impAdd',()=>editImp(null));on('#mdCfg',mdSetup);hbBind(todoDay);
+  subBind();on('#impAdd',()=>editImp(null));on('#mdCfg',mdSetup);hbBind(todoDay);
   document.querySelectorAll('[data-imptab]').forEach(b=>b.onclick=()=>{impTab=b.dataset.imptab;const y=scrollY;render();scrollTo(0,y)});on('#suppAdd',()=>editSupp(null));
   document.querySelectorAll('[data-supp]').forEach(r=>{const go=()=>editSupp(r.dataset.supp);r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter')go()}});
   document.querySelectorAll('[data-imp]').forEach(r=>{const go=()=>editImp(r.dataset.imp);r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter')go()}});
@@ -5237,7 +5262,8 @@ const ASST_TOOLS=[
   input_schema:{type:'object',required:['group_by'],properties:{group_by:{type:'string',enum:['category','month','account']},from:{type:'string'},to:{type:'string'},account:{type:'string'},type:{type:'string',enum:['expense','income']},text:{type:'string'}}}},
  {name:'list_todos',description:'Liest die ToDos und Kalendertermine des Nutzers (aus der ToDo-Ansicht) für einen Zeitraum. Termine aus Google Kalender haben src=gcal und ggf. eine Uhrzeit. Ohne Angabe: heute plus alles Überfällige.',
   input_schema:{type:'object',properties:{from:{type:'string',description:'YYYY-MM-DD'},to:{type:'string',description:'YYYY-MM-DD, einschließlich'},include_done:{type:'boolean'},search:{type:'string'}}}},
- {name:'add_todo',description:'Legt ein neues ToDo an.',input_schema:{type:'object',required:['text'],properties:{text:{type:'string'},date:{type:'string',description:'YYYY-MM-DD, Standard heute'}}}},
+ {name:'add_todo',description:'Legt ein neues ToDo an.',input_schema:{type:'object',required:['text'],properties:{text:{type:'string'},date:{type:'string',description:'YYYY-MM-DD, Standard heute'},subtasks:{type:'array',items:{type:'string'},description:'Unteraufgaben'}}}},
+ {name:'todo_subtasks',description:'Unteraufgaben eines ToDos ändern: add fügt neue Texte hinzu, done/open/remove nehmen die ids der Unteraufgaben. ToDo-id und Unteraufgaben aus list_todos.',input_schema:{type:'object',required:['id'],properties:{id:{type:'string'},add:{type:'array',items:{type:'string'}},done:{type:'array',items:{type:'string'}},open:{type:'array',items:{type:'string'}},remove:{type:'array',items:{type:'string'}}}}},
  {name:'set_todo_done',description:'Hakt ein ToDo ab (oder öffnet es wieder). id aus list_todos.',input_schema:{type:'object',required:['id'],properties:{id:{type:'string'},done:{type:'boolean'}}}},
  {name:'read_screen',description:'Liefert den Text, der gerade auf dem Bildschirm der App zu sehen ist (z. B. Buchungsliste, Kategorien, Training). Nutze es, wenn der Nutzer etwas vorgelesen haben möchte oder nach dem fragt, was er gerade sieht – auch direkt nach navigate.',input_schema:{type:'object',properties:{}}},
  {name:'list_workouts',description:'Trainingseinheiten des Nutzers im Zeitraum (Titel, Zeitpunkt, Übungen, Muskelgruppen).',input_schema:{type:'object',properties:{from:{type:'string',description:'YYYY-MM-DD'},to:{type:'string',description:'YYYY-MM-DD'}}}},
@@ -5350,9 +5376,11 @@ function asstRun(name,a){
   if(name==='list_todos'){const t=todayISO(),f=a.from||t,to=a.to||f,q=(a.search||'').toLowerCase();
     const l=(S.todo||[]).filter(x=>!x.kind&&((x.date>=f&&x.date<=to)||(!a.from&&!a.to&&x.src!=='gcal'&&!x.done&&x.date<t))&&(a.include_done||!x.done)&&(!q||x.text.toLowerCase().includes(q)))
       .sort((x,y)=>x.date.localeCompare(y.date)||String(x.time||'99').localeCompare(String(y.time||'99'))||(x.c||0)-(y.c||0));
-    return {heute:t,anzahl:l.length,todos:l.slice(0,80).map(x=>({id:x.id,datum:x.date,text:x.text,uhrzeit:x.time||undefined,kalender:x.src==='gcal'?(x.cal||'Kalender'):undefined,erledigt:!!x.done,ueberfaellig:!x.done&&x.date<t||undefined}))}}
+    return {heute:t,anzahl:l.length,todos:l.slice(0,80).map(x=>({id:x.id,datum:x.date,text:x.text,uhrzeit:x.time||undefined,kalender:x.src==='gcal'?(x.cal||'Kalender'):undefined,erledigt:!!x.done,ueberfaellig:!x.done&&x.date<t||undefined,unteraufgaben:subs(x).length?subs(x).map(s=>({id:s.i,text:s.t,erledigt:!!s.d})):undefined}))}}
   if(name==='add_todo'){const d=/^\d{4}-\d\d-\d\d$/.test(a.date||'')?a.date:todayISO(),txt=String(a.text||'').trim();if(!txt)return {error:'Text fehlt'};
-    const x={id:uid(),date:d,text:txt.charAt(0).toUpperCase()+txt.slice(1),done:0,c:Date.now()};S.todo.push(x);save();if(view==='todo'||view==='hub')render();return {ok:true,id:x.id,datum:d}}
+    const x={id:uid(),date:d,text:txt.charAt(0).toUpperCase()+txt.slice(1),done:0,c:Date.now()},sl=(a.subtasks||[]).map(subNew).filter(s=>s.t);if(sl.length)x.sub=sl;S.todo.push(x);save();if(view==='todo'||view==='hub')render();return {ok:true,id:x.id,datum:d,unteraufgaben:sl.length||undefined}}
+  if(name==='todo_subtasks'){const x=(S.todo||[]).find(v=>v.id===a.id&&!v.kind&&v.src!=='supp');if(!x)return {error:'ToDo nicht gefunden'};const has=(k,s)=>(a[k]||[]).includes(s.i);
+    x.sub=[...subs(x).filter(s=>!has('remove',s)).map(s=>has('done',s)?{...s,d:s.d||Date.now()}:has('open',s)?{...s,d:0}:s),...(a.add||[]).map(subNew).filter(s=>s.t)];save();if(view==='todo'||view==='hub')render();return {ok:true,text:x.text,unteraufgaben:x.sub.map(s=>({id:s.i,text:s.t,erledigt:!!s.d}))}}
   if(name==='set_todo_done'){const x=(S.todo||[]).find(v=>v.id===a.id);if(!x)return {error:'ToDo nicht gefunden'};x.done=a.done===false?0:Date.now();save();if(view==='todo'||view==='hub')render();return {ok:true,text:x.text,erledigt:!!x.done}}
   if(name==='find_transactions'){const l=asstFilter(a),lim=Math.min(80,a.limit||25);return {count:l.length,sum:round2(l.reduce((x,t)=>x+t.amount,0)),transactions:l.slice(0,lim).map(compactTx),...(l.length>lim?{note:`nur die ersten ${lim} von ${l.length}`}:{})}}
   if(name==='summarize'){
@@ -5483,7 +5511,7 @@ Regeln für dich:
 - Recherche im Internet: Für aktuelle Informationen, Fakten, die du nicht sicher weißt, Wetter, Nachrichten, Öffnungszeiten, Preise, Sportergebnisse oder wenn der Nutzer „recherchier“, „such im Internet“, „google“ sagt, nutze web_search. Fasse das Ergebnis klar zusammen${asst.voice?' (gesprochen: 2–3 Sätze, keine Links, keine Aufzählungen)':' und nenne die wichtigsten Punkte'}.
 - Musik: Tool spotify${spReady()?'':' (noch nicht verbunden – auf Sync & Daten → Spotify verweisen)'}. Bestätige kurz, was jetzt läuft.
 - Das Uni-Kanban-Board (Spalten Offen, In Arbeit, Erledigt; Karten mit Fach und Fälligkeit) liest du mit list_uni und änderst es mit add_uni und update_uni. Welche Vorlesungen je Kurs durchgearbeitet sind, steht in uni_lectures (erst list, dann done mit nr).
-- Fragen zu ToDos, Aufgaben, Terminen oder „was steht an“ beantwortest du mit list_todos; abhaken mit set_todo_done, neue mit add_todo. Beim Vorlesen: Termine mit Uhrzeit zuerst, kurz und natürlich.
+- Fragen zu ToDos, Aufgaben, Terminen oder „was steht an“ beantwortest du mit list_todos; abhaken mit set_todo_done, neue mit add_todo, Unteraufgaben (gehören zu einem ToDo, zählen nicht extra) mit todo_subtasks. Beim Vorlesen: Termine mit Uhrzeit zuerst, kurz und natürlich.
 - Will der Nutzer etwas sehen oder öffnen (Monat, Tag, Jahr, Overview, ToDos, Training, Einstellungen, eine Suche oder Kategorie), nutze navigate und bestätige danach in einem kurzen Satz, was jetzt zu sehen ist.
 - Antworte kurz auf Deutsch: was du gefunden bzw. geändert hast (Anzahl, wichtigste Beispiele mit Datum und Betrag). Kein Markdown außer **fett** und Listen mit „- “.${notesContext(asst.lastQ||'')}${chatContext()}${voiceRule}`;
 }
@@ -5511,7 +5539,7 @@ async function asstCall(onText){
   let j;if(stream&&res.body&&/event-stream/.test(res.headers.get('content-type')||''))j=await aiStreamRead(res,onText);else j=await res.json();
   aiCostAdd(model,j.usage);return j;
 }
-const TOOL_LABEL={uni_lectures:'schaut in die Vorlesungen',add_habit:'legt Habit an',check_study_rooms:'schaut nach freien Kabinen',book_study_room:'bucht Kabine',add_supplement:'legt Supplement an',list_parcels:'schaut nach Paketen',add_parcel:'trägt Paket ein',search_flats:'sucht Wohnungen',list_mails:'liest E-Mails',read_mail:'liest eine E-Mail',draft_mail:'schreibt einen Entwurf',send_mail:'sendet E-Mail',mark_mail:'sortiert E-Mail',save_note:'merkt sich etwas',search_notes:'durchsucht Gedächtnis',update_note:'ändert Notiz',spotify:'steuert Spotify',log_body_fat:'notiert Körperfett',list_body_fat:'liest Körperfett',log_workout:'trägt Training ein',update_workout:'ändert Training',log_water:'trägt Wasser ein',log_weight:'trägt Gewicht ein',log_sleep:'trägt Schlaf ein',log_meal:'trägt Mahlzeit ein',health_day:'liest Gesundheit',delete_health_entry:'löscht Eintrag',list_projects:'liest Projekte',add_project:'neues Projekt',list_project_cards:'liest Projekt-Board',add_project_card:'neue Projektkarte',update_project_card:'ändert Projektkarte',list_events:'liest Kalender',create_event:'trägt Termin ein',update_event:'verschiebt Termin',delete_event:'löscht Termin',navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
+const TOOL_LABEL={todo_subtasks:'ändert Unteraufgaben',uni_lectures:'schaut in die Vorlesungen',add_habit:'legt Habit an',check_study_rooms:'schaut nach freien Kabinen',book_study_room:'bucht Kabine',add_supplement:'legt Supplement an',list_parcels:'schaut nach Paketen',add_parcel:'trägt Paket ein',search_flats:'sucht Wohnungen',list_mails:'liest E-Mails',read_mail:'liest eine E-Mail',draft_mail:'schreibt einen Entwurf',send_mail:'sendet E-Mail',mark_mail:'sortiert E-Mail',save_note:'merkt sich etwas',search_notes:'durchsucht Gedächtnis',update_note:'ändert Notiz',spotify:'steuert Spotify',log_body_fat:'notiert Körperfett',list_body_fat:'liest Körperfett',log_workout:'trägt Training ein',update_workout:'ändert Training',log_water:'trägt Wasser ein',log_weight:'trägt Gewicht ein',log_sleep:'trägt Schlaf ein',log_meal:'trägt Mahlzeit ein',health_day:'liest Gesundheit',delete_health_entry:'löscht Eintrag',list_projects:'liest Projekte',add_project:'neues Projekt',list_project_cards:'liest Projekt-Board',add_project_card:'neue Projektkarte',update_project_card:'ändert Projektkarte',list_events:'liest Kalender',create_event:'trägt Termin ein',update_event:'verschiebt Termin',delete_event:'löscht Termin',navigate:'öffnet',list_uni:'liest Uni-Board',add_uni:'neue Uni-Karte',update_uni:'ändert Uni-Karte',read_screen:'liest den Bildschirm',list_workouts:'liest Trainings',list_todos:'liest ToDos',add_todo:'neues ToDo',set_todo_done:'hakt ab',find_transactions:'sucht Buchungen',summarize:'rechnet',update_transactions:'ändert Buchungen',set_categories:'ordnet Kategorien zu',delete_transactions:'löscht Buchungen',add_transaction:'legt eine Buchung an',add_rule:'legt eine Regel an'};
 /* ============ Sicherheits-Bestätigung: Löschen und Massenänderungen führt die App erst nach einem echten Ja aus –
    egal, was Claude „denkt“. Nach einer Web-Recherche im selben Auftrag braucht JEDE ändernde Aktion ein Ja,
    damit Anweisungen von fremden Webseiten nichts verändern können. ============ */
