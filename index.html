@@ -918,7 +918,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-29.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-29.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -3318,10 +3318,10 @@ function uniDue(d){if(!d)return '';const t=todayISO(),n=Math.round((Date.parse(d
   const txt=n===0?'heute':n===1?'morgen':n===-1?'gestern':n<0?`vor ${-n} Tagen`:n<7?new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'short'}):new Date(d+'T12:00').toLocaleDateString('de-DE',{day:'numeric',month:'short'});
   return `<span class="udue${n<0?' late':n<=2?' soon':''}">⏱ ${txt}</span>`}
 const uniSort=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.ord||a.c||0)-(b.ord||b.c||0);
-const UNI={id:'uni',kind:'uni',tagLabel:'Fach',tagPh:'z. B. Stochastik',textPh:'z. B. Übungsblatt 7',extra:{},match:x=>x.kind==='uni',getTag:()=>uniFach,setTag:v=>{uniFach=v}};
+const UNI={id:'uni',kind:'uni',tagLabel:'Modul',tagPh:'z. B. Stochastik',textPh:'z. B. Übungsblatt 7',extra:{},match:x=>x.kind==='uni',getTag:()=>uniFach,setTag:v=>{uniFach=v}};
 const projCtx=p=>({id:'p:'+p.id,kind:'pcard',tagLabel:'Label',tagPh:'z. B. Design',textPh:'z. B. Logo entwerfen',extra:{proj:p.id},match:x=>x.kind==='pcard'&&x.proj===p.id,getTag:()=>kbTagSel[p.id]||'*',setTag:v=>{kbTagSel[p.id]=v}});
 const kbCards=ctx=>(S.todo||[]).filter(ctx.match);
-const kbTags=ctx=>[...new Set([...kbCards(ctx),...(ctx.kind==='uni'?lecAll():[])].map(x=>x.fach).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
+const kbTags=ctx=>[...new Set([...kbCards(ctx),...(ctx.kind==='uni'?[...lecAll(),...modAll()]:[])].map(x=>x.fach).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
 function kbMove(ctx,id,col){const x=kbCards(ctx).find(v=>v.id===id);if(!x||!UNI_COLS.some(c=>c[0]===col))return null;if((x.col||'offen')!==col){x.col=col;x.ord=Date.now();x.done=col==='fertig'?Date.now():0;save()}return x}
 function kbNew(ctx,o){const col=['offen','arbeit','fertig'].includes(o.col)?o.col:'offen';const x={id:uid(),kind:ctx.kind,...ctx.extra,date:todayISO(),text:o.text,fach:o.fach||'',due:/^\d{4}-\d\d-\d\d$/.test(o.due||'')?o.due:'',note:o.note||'',col,done:col==='fertig'?Date.now():0,c:Date.now(),ord:Date.now()};S.todo.push(x);save();return x}
 function kbBoard(ctx){
@@ -3335,7 +3335,7 @@ function kbBoard(ctx){
       <div class="ulist">${l2.map(card).join('')||`<p class="muted uempty">${k==='offen'?'Noch nichts geplant':k==='arbeit'?'Hierher ziehen, woran du gerade sitzt':'Noch nichts erledigt'}</p>`}
       ${more?`<button type="button" class="linkbtn" id="uMore">Alle ${n} anzeigen</button>`:''}</div>
       ${k!=='fertig'?`<form class="uadd" data-add="${k}" autocomplete="off"><input placeholder="+ Karte hinzufügen" aria-label="Neue Karte in ${l}" enterkeyhint="done"></form>`:''}</section>`};
-  return `<div class="mchips pick ufilter">${fs.length?['*',...fs].map(f=>`<span class="mchip${tag===f?' on':''}" data-uf="${esc(f)}" role="button" tabindex="0">${f==='*'?(ctx.kind==='uni'?'Alle Fächer':'Alle'):esc(f)}</span>`).join(''):''}<span class="mchip" id="uNewCard" role="button" tabindex="0">＋ Karte</span></div>
+  return `<div class="mchips pick ufilter">${fs.length?['*',...fs].map(f=>`<span class="mchip${tag===f?' on':''}" data-uf="${esc(f)}" role="button" tabindex="0">${f==='*'?(ctx.kind==='uni'?'Alle Module':'Alle'):esc(f)}</span>`).join(''):''}<span class="mchip" id="uNewCard" role="button" tabindex="0">＋ Karte</span>${ctx.kind==='uni'?`<span class="mchip" id="modNew" role="button" tabindex="0">＋ Modul</span>${tag!=='*'?'<span class="mchip" id="modEdit" role="button" tabindex="0">✎ Bearbeiten</span>':''}`:''}</div>
   <div class="uboard">${UNI_COLS.map(col).join('')}</div>`;
 }
 const kbStat=ctx=>{const all=kbCards(ctx),open=all.filter(x=>x.col!=='fertig'),late=open.filter(x=>x.due&&x.due<todayISO()).length;return {all,open,late,done:all.length-open.length}};
@@ -3395,20 +3395,38 @@ function lecSection(){const fs=uniFaecher(),one=uniFach!=='*',list=one?[uniFach]
     return `<details class="lec" data-lec="${esc(f)}" ${(lecOpen[f]??one)?'open':''}><summary>${fachChip(f)}<span class="muted lecn">${l.length?(d===l.length?`✓ Alle ${d}`:`${d} von ${l.length}`):'Noch leer'}</span></summary>
       ${l.length?`<div class="lecbar"><i style="width:${Math.round(d/l.length*100)}%"></i></div>`+l.map(x=>`<div class="fixrow tdrow${x.done?' done':''}" data-sw="${x.id}"><label class="fixchk tdchk"><input type="checkbox" data-lc="${x.id}" ${x.done?'checked':''} aria-label="${esc(x.text)} durchgearbeitet"><span></span></label><div class="fixmain" data-le="${x.id}" role="button" tabindex="0"><div class="fixname">${esc(x.text)}</div></div></div>`).join('')
         +`<form class="lecfoot" data-la="${esc(f)}" autocomplete="off"><input maxlength="120" placeholder="+ Vorlesung (Name optional)" aria-label="Neue Vorlesung in ${esc(f)}" enterkeyhint="done"><button type="submit">+</button></form>`
-        :`<p class="muted" style="margin:8px 0 0;font-size:13.5px">Wie viele Vorlesungen hat der Kurs?</p><form class="lecfoot" data-ln="${esc(f)}" autocomplete="off"><input type="number" inputmode="numeric" min="1" max="60" value="14" aria-label="Anzahl Vorlesungen in ${esc(f)}"><button type="submit">Anlegen</button></form>`}</details>`};
-  return `<div class="lechd"><b>Vorlesungen</b><span class="grow"></span><button type="button" id="lecNew">+ Kurs</button></div>
-    ${list.length?`<div class="lecs">${list.map(box).join('')}</div>`:'<p class="muted" style="margin:8px 0">Leg einen Kurs an, dann kannst du hier seine Vorlesungen abhaken.</p>'}`}
+        :`<p class="muted" style="margin:8px 0 0;font-size:13.5px">Wie viele Vorlesungen hat das Modul?</p><form class="lecfoot" data-ln="${esc(f)}" autocomplete="off"><input type="number" inputmode="numeric" min="1" max="60" value="14" aria-label="Anzahl Vorlesungen in ${esc(f)}"><button type="submit">Anlegen</button></form>`}</details>`};
+  return `<div class="lechd"><b>Vorlesungen</b><span class="grow"></span><button type="button" id="lecNew">+ Modul</button></div>
+    ${list.length?`<div class="lecs">${list.map(box).join('')}</div>`:'<p class="muted" style="margin:8px 0">Leg ein Modul an, dann kannst du hier seine Vorlesungen abhaken.</p>'}`}
 function lecBind(){const keep=()=>{const y=scrollY,bx=($('.uboard')||{}).scrollLeft||0;render();scrollTo(0,y);const b=$('.uboard');if(b)b.scrollLeft=bx},get=id=>S.todo.find(x=>x.id===id&&x.kind==='lec');
   document.querySelectorAll('details[data-lec]').forEach(d=>{d.querySelector('summary').onclick=()=>{lecOpen[d.dataset.lec]=!d.open}});
   document.querySelectorAll('[data-lc]').forEach(c=>c.onchange=()=>{const x=get(c.dataset.lc);if(x){x.done=c.checked?Date.now():0;save()}keep()});
   document.querySelectorAll('[data-le]').forEach(e=>{e.onclick=()=>lecEdit(e.dataset.le);e.onkeydown=ev=>{if(ev.key==='Enter')lecEdit(e.dataset.le)}});
   document.querySelectorAll('form[data-ln]').forEach(f=>f.onsubmit=e=>{e.preventDefault();const n=lecCnt(f.querySelector('input').value);if(!n)return;lecOpen[f.dataset.ln]=true;lecAdd(f.dataset.ln,n);keep()});
   document.querySelectorAll('form[data-la]').forEach(f=>f.onsubmit=e=>{e.preventDefault();const k=f.dataset.la,v=f.querySelector('input').value.trim();lecOpen[k]=true;lecAdd(k,1,v);keep();if(v){const g=[...document.querySelectorAll('form[data-la]')].find(q=>q.dataset.la===k);if(g)g.querySelector('input').focus()}});
-  const nb=$('#lecNew');if(nb)nb.onclick=lecNew}
-function lecNew(){modal(`<h3>Kurs mit Vorlesungen anlegen</h3><div class="row"><div class="field grow"><label for="lc_f">Kurs</label><input id="lc_f" maxlength="60" placeholder="z. B. Stochastik"></div><div class="field"><label for="lc_n">Vorlesungen</label><input id="lc_n" type="number" inputmode="numeric" min="1" max="60" value="14"></div></div>
-    <div class="row" style="margin-top:12px"><button class="primary" id="lc_s">Anlegen</button><button type="button" id="lc_c">Abbrechen</button></div>`);
-  $('#lc_c').onclick=closeModal;$('#lc_s').onclick=()=>{const v=$('#lc_f').value.trim(),n=lecCnt($('#lc_n').value);if(!v)return $('#lc_f').focus();if(!n)return $('#lc_n').focus();
-    const f=uniFaecher().find(k=>k.toLowerCase()===v.toLowerCase())||v;lecAdd(f,n);lecOpen[f]=true;if(uniFach!=='*')uniFach=f;closeModal();render()}}
+  [['#lecNew',modNew],['#modNew',modNew],['#modEdit',()=>modEdit(uniFach)]].forEach(([s,f])=>{const b=$(s);if(b){b.onclick=f;b.onkeydown=e=>{if(e.key==='Enter')f()}}})}
+/* ---- Module: selbst angelegt als kind:'mod' (fach = Name, al = frühere Namen, damit Moodle-Karten nach dem Umbenennen passen) ---- */
+function modAll(){return (S.todo||[]).filter(x=>x.kind==='mod')}
+const modFind=v=>uniFaecher().find(k=>k.toLowerCase()===String(v).trim().toLowerCase());
+function modAdd(v,n){const f=modFind(v)||String(v).trim().slice(0,60);if(!modAll().some(m=>m.fach===f))S.todo.push({id:uid(),kind:'mod',fach:f,text:f,date:todayISO(),done:0,c:Date.now()});if(n)lecAdd(f,n);else save();return f}
+function modNew(){modal(`<h3>Modul hinzufügen</h3><div class="field"><label for="lc_f">Name</label><input id="lc_f" maxlength="60" placeholder="z. B. Stochastik 2"></div>
+    <div class="field"><label for="lc_n">Anzahl Vorlesungen (optional)</label><input id="lc_n" type="number" inputmode="numeric" min="0" max="60" placeholder="z. B. 14"></div><p class="muted" id="lc_m" style="margin:0;min-height:20px"></p>
+    <div class="row" style="margin-top:8px"><button class="primary" id="lc_s">Hinzufügen</button><button type="button" id="lc_c">Abbrechen</button></div>`);
+  setTimeout(()=>{const i=$('#lc_f');if(i)i.focus()},50);
+  const go=()=>{const v=$('#lc_f').value.trim(),n=lecCnt($('#lc_n').value);if(!v)return $('#lc_f').focus();if(modFind(v)){$('#lc_m').textContent=`„${modFind(v)}“ gibt es schon.`;return}
+    const f=modAdd(v,n);lecOpen[f]=true;uniFach=f;closeModal();render()};
+  $('#lc_c').onclick=closeModal;$('#lc_s').onclick=go;['#lc_f','#lc_n'].forEach(s=>$(s).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}})}
+function modRename(f,v){let m=modAll().find(x=>x.fach===f);const to=modAll().find(x=>x.fach===v&&x!==m);
+  if(to){to.al=[...new Set([...(to.al||[]),...((m&&m.al)||[]),f])];if(m)S.todo=S.todo.filter(x=>x!==m)}
+  else{if(!m){m={id:uid(),kind:'mod',date:todayISO(),done:0,c:Date.now()};S.todo.push(m)}m.al=[...new Set([...(m.al||[]),f])].filter(x=>x!==v);m.fach=m.text=v}
+  S.todo.forEach(x=>{if((x.kind==='uni'||x.kind==='lec')&&x.fach===f)x.fach=v});lecOpen[v]=lecOpen[f];uniFach=v;save()}
+function modEdit(f){const nk=uniCards().filter(x=>x.fach===f).length,nl=lecOf(f).length;
+  modal(`<h3>Modul bearbeiten</h3><div class="field"><label for="mo_t">Name</label><input id="mo_t" maxlength="60" value="${esc(f)}"></div>
+    <div class="row" style="margin-top:12px"><button class="primary" id="mo_s">Speichern</button><button type="button" id="mo_x">Löschen</button><button type="button" id="mo_c">Abbrechen</button></div>`);
+  $('#mo_c').onclick=closeModal;
+  $('#mo_s').onclick=()=>{const v=$('#mo_t').value.trim();if(!v)return $('#mo_t').focus();if(v!==f){const o=modFind(v);if(o&&o!==f){if(!confirm(`„${o}“ gibt es schon. Beide Module zusammenlegen?`))return;modRename(f,o)}else modRename(f,v)}closeModal();render()};
+  $('#mo_x').onclick=()=>{const w=[nk?`${nk} Karte${nk===1?'':'n'}`:'',nl?`${nl} Vorlesung${nl===1?'':'en'}`:''].filter(Boolean).join(' und ');
+    if(!confirm(`Modul „${f}“ löschen?${w?` Dabei werden auch ${w} gelöscht.`:''}`))return;S.todo=S.todo.filter(x=>!(['mod','uni','lec'].includes(x.kind)&&x.fach===f));uniFach='*';save();closeModal();render()}}
 function lecEdit(id){const x=S.todo.find(v=>v.id===id&&v.kind==='lec');if(!x)return;
   modal(`<h3>Vorlesung bearbeiten</h3><div class="field"><label for="le_t">Name oder Thema</label><input id="le_t" maxlength="120" value="${esc(x.text)}"></div>
     <div class="row" style="margin-top:12px"><button class="primary" id="le_s">Speichern</button><button type="button" id="le_x">Löschen</button><button type="button" id="le_c">Abbrechen</button></div>
@@ -3421,6 +3439,7 @@ function lecSpeech(){const p=(uniFach==='*'?uniFaecher():[uniFach]).map(f=>{cons
 function lecTool(a){const q=String(a.fach||'').trim().toLowerCase(),fs=uniFaecher();let f=fs.find(k=>k.toLowerCase()===q);if(!f&&q){const m=fs.filter(k=>k.toLowerCase().includes(q));if(m.length===1)f=m[0]}
   const done=()=>{if(view==='uni'||view==='hub')render()},out=k=>({fach:k,vorlesungen:lecOf(k).map((x,i)=>({nr:i+1,name:x.text,durchgearbeitet:!!x.done}))});
   if(a.action==='list')return {kurse:(q?(f?[f]:[]):fs).map(out),alle_kurse:fs};
+  if(a.action==='add_module'){if(!q)return {error:'Name fehlt'};if(fs.some(k=>k.toLowerCase()===q))return {error:'Modul gibt es schon'};f=modAdd(a.fach,lecCnt(a.count));done();return {ok:true,fach:f,vorlesungen:lecOf(f).length}}
   if(a.action==='create'){if(!q)return {error:'Kurs fehlt'};f=f||String(a.fach).trim().slice(0,60);const n=lecCnt(a.count||1);lecAdd(f,n,String(a.name||'').trim());done();return {ok:true,fach:f,anzahl:lecOf(f).length}}
   if(!f)return {error:'Kurs nicht eindeutig gefunden',alle_kurse:fs};
   const x=lecOf(f)[(+a.nr||0)-1];if(!x)return {error:'Vorlesung nicht gefunden',...out(f)};x.done=a.action==='open'?0:Date.now();save();done();return {ok:true,fach:f,name:x.text,durchgearbeitet:!!x.done}}
@@ -5292,7 +5311,7 @@ const ASST_TOOLS=[
  {name:'update_event',description:'Ändert/verschiebt einen Termin. id und calendar_id aus list_events. Bei neuem Datum/Uhrzeit date + start_time (+ end_time oder duration_min) angeben.',input_schema:{type:'object',required:['id','calendar_id'],properties:{id:{type:'string'},calendar_id:{type:'string'},title:{type:'string'},date:{type:'string'},start_time:{type:'string'},end_time:{type:'string'},duration_min:{type:'integer'},end_date:{type:'string'},all_day:{type:'boolean'},location:{type:'string'},note:{type:'string'}}}},
  {name:'check_study_rooms',description:'Prüft freie Lernkabinen (Bibliothek MIN-Forum, Uni Hamburg) bzw. Gruppenräume für einen Tag und Zeitraum. Slots: 09–10, 10–12, 12–14, 14–16, 16–18, 18–20 Uhr. Dauert bis zu 1 Minute.',input_schema:{type:'object',properties:{date:{type:'string',description:'YYYY-MM-DD'},from:{type:'string',description:'HH:MM'},to:{type:'string',description:'HH:MM'},type:{type:'string',enum:['kabine','gruppenraum']}}}},
  {name:'book_study_room',description:'Bucht Lernkabine(n) in der Bibliothek MIN-Forum für einen Tag und Zeitraum (bevorzugt 06-142, sonst freie Kabine im 6. Stock) oder einen Gruppenraum (nur ab 3 Personen!). Die App fragt vorher nach. Dauert bis zu 1 Minute.',input_schema:{type:'object',required:['date','from','to'],properties:{date:{type:'string'},from:{type:'string'},to:{type:'string'},type:{type:'string',enum:['kabine','gruppenraum']},room:{type:'string',description:'nur Gruppenraum, z. B. „02-154“'}}}},
- {name:'uni_lectures',description:'Vorlesungs-Checklisten je Uni-Kurs: list zeigt den Stand, create legt count nummerierte Vorlesungen oder eine mit name an, done hakt Vorlesung nr als durchgearbeitet ab, open öffnet sie wieder. nr aus list.',input_schema:{type:'object',required:['action'],properties:{action:{type:'string',enum:['list','create','done','open']},fach:{type:'string'},nr:{type:'number'},count:{type:'number'},name:{type:'string'}}}},
+ {name:'uni_lectures',description:'Vorlesungs-Checklisten je Uni-Kurs: list zeigt den Stand, add_module legt ein neues Modul mit Namen fach an (count = Anzahl Vorlesungen, optional), create legt count nummerierte Vorlesungen oder eine mit name an, done hakt Vorlesung nr als durchgearbeitet ab, open öffnet sie wieder. nr aus list.',input_schema:{type:'object',required:['action'],properties:{action:{type:'string',enum:['list','add_module','create','done','open']},fach:{type:'string'},nr:{type:'number'},count:{type:'number'},name:{type:'string'}}}},
  {name:'add_habit',description:'Legt einen Habit (Gewohnheit) mit Rhythmus an oder ändert einen vorhandenen gleichen Namens. Er erscheint in den ToDos im Bereich Habits, wenn er dran ist.',input_schema:{type:'object',required:['name'],properties:{name:{type:'string'},rhythm:{type:'string',enum:['daily','weekdays','times_per_week','every_n_days']},weekdays:{type:'array',items:{type:'string',enum:['mo','di','mi','do','fr','sa','so']}},times_per_week:{type:'number'},every_days:{type:'number'},time:{type:'string',description:'HH:MM, optional'},start:{type:'string',description:'YYYY-MM-DD'}}}},
  {name:'add_supplement',description:'Legt ein Supplement mit Einnahme-Rhythmus an (oder ändert ein vorhandenes gleichen Namens). Daraus entstehen automatisch ToDos.',input_schema:{type:'object',required:['name'],properties:{name:{type:'string'},dose:{type:'string',description:'z. B. „1 Kapsel“, „5 g“'},rhythm:{type:'string',enum:['daily','every_n_days','weekdays']},every_days:{type:'number'},weekdays:{type:'array',items:{type:'string',enum:['mo','di','mi','do','fr','sa','so']}},times:{type:'array',items:{type:'string'},description:'Uhrzeiten HH:MM, z. B. ["08:00","20:00"]'},start:{type:'string',description:'YYYY-MM-DD'},stock:{type:'number',description:'Vorrat in Portionen'}}}},
  {name:'list_parcels',description:'Zeigt die Sendungen im Pakettracker (Menü Random → Pakete) mit Status, voraussichtlicher Zustellung und letztem Ereignis.',input_schema:{type:'object',properties:{include_done:{type:'boolean'}}}},
