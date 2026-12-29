@@ -918,7 +918,7 @@ body.hub .hubvoice{left:7vw;right:auto;max-width:min(420px,40vw);transform:none}
 
 <script>
 /* ============ Konstanten & State ============ */
-const APP_VERSION='2026-12-28.2';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
+const APP_VERSION='2026-12-29.1';    /* bei jeder Änderung erhöhen – die App erkennt damit neue Versionen */
 const KEY='1percent-v1',CFG_KEY='1percent-cfg',REM_KEY='1percent-remote';
 const DEFAULT_ACCOUNTS=['Commerzbank','N26'];
 const CATS_V=5;          /* Version der Kategorienliste – bei Änderung wird einmalig migriert */
@@ -1092,20 +1092,37 @@ function applyOwnerRule(){
    Ordnest du eine Buchung selbst zu (in der Import-Vorschau oder beim Bearbeiten), merkt sich die App
    Händler/Gegenpartei → Kategorie. Beim nächsten Import gilt das sofort, ohne Claude zu fragen (kostet nichts). */
 const LEARN_STOP=new Set('lastschrift kartenzahlung karte kartenumsatz debitkarte visa mastercard maestro girocard sepa basislastschrift uberweisung ueberweisung dauerauftrag gutschrift echtzeituberweisung echtzeit instant zahlung payment purchase transfer von an from to bei mit fur und the der die das gmbh ag se kg ug mbh co ohg ev ltd inc llc bv nv sa sarl sl spa srl ab as oy plc eu europe deutschland germany de com www online shop store markt filiale nr ref end mandat kd kdnr rechnung buchung umsatz'.split(' '));
-function learnKey(desc){
-  const w=nameTokens(desc).filter(x=>x.length>=3&&!/\d/.test(x)&&!LEARN_STOP.has(x));
-  if(!w.length)return '';
-  return w.slice(0,2).join(' ');           /* erste zwei Namensteile; bei „PayPal … Spotify“ → „paypal spotify“ */
+/* Zahlungsdienste sind nicht der Händler: „PayPal Europe … Ihr Einkauf bei Netflix.com“ → netflix.
+   Steht kein Händler dabei, ist die Buchung nur über den Betrag wiederzuerkennen. (Gleiche Logik: bank_sync.py im Daten-Repo) */
+const PAY_WRAP=new Set('paypal klarna stripe adyen mollie payone sumup zettle izettle merpago mercadopago uzr ratepay riverty unzer nexi'.split(' '));
+const PAY_NOISE=new Set('ihr ihre einkauf cie sca publ bank'.split(' '));
+const learnToks=s=>nameTokens(s).filter(x=>x.length>=3&&!/\d/.test(x)&&!LEARN_STOP.has(x));
+function merchantOf(desc){   /* → {k: Schlüssel, w: Namensteile, un: Zahlungsdienst ohne erkennbaren Händler} */
+  const all=learnToks(desc);if(!all.length||!PAY_WRAP.has(all[0]))return {k:all.slice(0,2).join(' '),w:all,un:false};
+  const clean=s=>[...new Set(learnToks(s).filter(x=>!PAY_WRAP.has(x)&&!PAY_NOISE.has(x)))],cut=String(desc).search(/,?\s*ihr einkauf/i);
+  let w=clean(cut<0?desc:String(desc).slice(0,cut));if(!w.length&&cut>=0)w=clean(String(desc).slice(cut));
+  return w.length?{k:w.slice(0,2).join(' '),w,un:false}:{k:all[0],w:[all[0]],un:true};
 }
+const learnKey=desc=>merchantOf(desc).k,learnAmt=a=>Math.round(Math.abs(a)*100)/100;
+/* S.learn: {k,t,c,n: wie oft so entschieden,a:[Beträge]}. Ein Händler darf mehrere Kategorien haben:
+   1. gleicher Betrag wie bei einer früheren Entscheidung, 2. einzige bzw. klar häufigere Kategorie, 3. sonst offen lassen statt raten. */
 function learnedCat(desc,amount){
-  const k=learnKey(desc);if(!k)return '';const ty=typeOf(amount),toks=new Set(nameTokens(desc));
-  const hit=(S.learn||[]).find(l=>l.t===ty&&(l.k===k||l.k.split(' ').every(x=>toks.has(x))));
-  return hit&&validCat(hit.c,amount)?hit.c:'';
+  const m=merchantOf(desc);if(!m.k)return '';const ty=typeOf(amount),L=(S.learn||[]).filter(l=>l.t===ty&&validCat(l.c,amount));
+  let es=L.filter(l=>l.k===m.k);
+  if(!es.length&&!m.un){const c=L.map(l=>{const w=l.k.split(' '),r=w.length>1&&PAY_WRAP.has(w[0])?w.slice(1).filter(x=>!PAY_NOISE.has(x)):w;
+      return {l,r,ok:r.length>1?r.every(x=>m.w.includes(x)):r.length===1&&r[0]===m.w[0]}}).filter(x=>x.ok).sort((a,b)=>b.r.length-a.r.length);
+    if(c.length)es=c.filter(x=>x.l.k===c[0].l.k).map(x=>x.l)}
+  if(!es.length)return '';const a=learnAmt(amount),hit=es.find(l=>(l.a||[]).includes(a));if(hit)return hit.c;
+  if(m.un&&ty===EXP)return '';
+  const s=es.slice().sort((x,y)=>(y.n||3)-(x.n||3));return s.length===1||(s[0].n||3)>=2*(s[1].n||3)?s[0].c:'';
 }
 function learn(desc,amount,cat){
-  if(!cat||ownerXfer(desc,amount))return false;const k=learnKey(desc);if(!k)return false;const ty=typeOf(amount);
-  S.learn=(S.learn||[]).filter(l=>!(l.k===k&&l.t===ty));S.learn.unshift({k,t:ty,c:cat,u:Date.now()});
-  if(S.learn.length>400)S.learn.length=400;return true;
+  if(!cat||ownerXfer(desc,amount))return false;const k=learnKey(desc);if(!k)return false;const ty=typeOf(amount),a=learnAmt(amount);
+  const same=l=>l.k===k&&l.t===ty,cur=(S.learn||[]).find(l=>same(l)&&l.c===cat),known=cur&&(cur.a||[]).includes(a);
+  /* denselben Betrag bei anderen Kategorien dieses Händlers zurücknehmen */
+  S.learn=(S.learn||[]).filter(l=>l!==cur).map(l=>same(l)&&(l.a||[]).includes(a)?{...l,n:(l.n||3)-1,a:l.a.filter(v=>v!==a)}:l).filter(l=>l.n===undefined||l.n>0);
+  S.learn.unshift({k,t:ty,c:cat,n:cur?(cur.n||3)+(known?0:1):1,a:[a,...((cur&&cur.a)||[]).filter(v=>v!==a)].slice(0,15),u:Date.now()});
+  if(S.learn.length>500)S.learn.length=500;return true;
 }
 /* Nach dem Lernen: andere Buchungen ohne Kategorie mit demselben Händler gleich mit zuordnen */
 function applyLearned(){let n=0;S.tx.forEach(t=>{if(!t.category){const c=learnedCat(t.desc,t.amount);if(c){t.category=c;n++}}});return n}
@@ -4569,8 +4586,8 @@ function settingsView(){
   <h2>Doppelte Buchungen</h2>
   <div class="card"><p class="muted" style="margin-top:0">Findet Buchungen, die versehentlich mehrfach importiert wurden, und löscht die Kopien – mit Vorschau und Rückgängig.</p><button id="dupCheck" type="button">Doppelte Buchungen suchen</button></div>
   <h2>Gelernte Zuordnungen ${(S.learn||[]).length?`(${S.learn.length})`:''}</h2>
-  <p class="muted">Wenn du eine Buchung selbst einer Kategorie zuordnest (in der Import-Vorschau oder beim Bearbeiten), merkt sich die App den Händler. Beim nächsten Import wird er sofort so zugeordnet – ohne Claude, also ohne Kosten.</p>
-  <div class="card fixcard">${(S.learn||[]).length?S.learn.map((l,i)=>`<div class="fixrow"><div class="fixmain"><div class="fixname">${esc(l.k)}</div><div class="muted">${l.t===INC?'Einnahme':'Ausgabe'} → ${esc(l.c)}</div></div><button type="button" class="upx" data-ld="${i}" aria-label="Zuordnung ${esc(l.k)} vergessen">✕</button></div>`).join(''):'<p class="muted">Noch nichts gelernt.</p>'}</div>
+  <p class="muted">Wenn du eine Buchung selbst einer Kategorie zuordnest (in der Import-Vorschau oder beim Bearbeiten), merkt sich die App den Händler. Beim nächsten Import wird er sofort so zugeordnet – ohne Claude, also ohne Kosten. Bei PayPal und Co. zählt der Händler dahinter. Hat ein Händler mehrere Kategorien, entscheidet der Betrag; passt keiner, bleibt die Buchung offen.</p>
+  <div class="card fixcard">${(S.learn||[]).length?S.learn.map((l,i)=>`<div class="fixrow"><div class="fixmain"><div class="fixname">${esc(l.k)}</div><div class="muted">${l.t===INC?'Einnahme':'Ausgabe'} → ${esc(l.c)}${S.learn.some(o=>o!==l&&o.k===l.k&&o.t===l.t)||(PAY_WRAP.has(l.k)&&l.t===EXP)?` · bei ${(l.a||[]).slice(0,4).map(v=>fmt(v)).join(', ')||'anderen Beträgen'}`:''}</div></div><button type="button" class="upx" data-ld="${i}" aria-label="Zuordnung ${esc(l.k)} vergessen">✕</button></div>`).join(''):'<p class="muted">Noch nichts gelernt.</p>'}</div>
   <p class="muted" style="text-align:center;margin-top:28px">Cortana · Version ${APP_VERSION}</p>`;
 }
 function bindView(){{const be=$('#budEdit');if(be)be.onclick=budgetEdit}
@@ -4646,7 +4663,7 @@ function bindView(){{const be=$('#budEdit');if(be)be.onclick=budgetEdit}
   on('#addAcc','click',()=>{let n='Neues Konto',k=2;while(S.accounts.includes(n))n='Neues Konto '+k++;S.accounts.push(n);save();render()});
   on('#addRule','click',()=>{S.rules.unshift({kw:'',cat:(S.cats[0]||{}).name||''});save();render()});
   on('#reapply','click',()=>{if(!confirm('Alle Buchungen neu kategorisieren? Manuelle Zuordnungen werden überschrieben.'))return;
-    S.tx.forEach(t=>t.category=autoCat(t.desc,t.amount));save();toast('Kategorien aktualisiert');render()});
+    S.tx.forEach(t=>t.category=autoCat(t.desc,t.amount)||t.category);save();toast('Kategorien aktualisiert');render()});
 }
 
 /* ============ Modal ============ */
@@ -5126,7 +5143,7 @@ function aiCategoryContext(){
   }
   return `AUSGABEN-Kategorien (nur für Beträge < 0):\n${list(EXP)}\n\nEINNAHMEN-Kategorien (nur für Beträge > 0):\n${list(INC)}\n\n`+
     (rules?`Stichwort-Regeln des Nutzers (Beschreibung enthält Stichwort → Kategorie): ${rules}\n\n`:'')+
-    ((S.learn||[]).length?`Vom Nutzer selbst korrigiert – genau so zuordnen (Händler → Kategorie): ${(S.learn||[]).slice(0,60).map(l=>`${l.k} (${l.t===INC?'+':'−'}) → ${l.c}`).join('; ')}\n\n`:'')+
+    ((S.learn||[]).length?`Vom Nutzer selbst korrigiert – genau so zuordnen (Händler → Kategorie): ${(S.learn||[]).slice(0,60).map(l=>`${l.k} (${l.t===INC?'+':'−'}${S.learn.some(o=>o!==l&&o.k===l.k&&o.t===l.t)||PAY_WRAP.has(l.k)?', bei '+((l.a||[]).slice(0,4).join('/')||'anderen Beträgen'):''}) → ${l.c}`).join('; ')}\n\n`:'')+
     (ex.length?`So hat der Nutzer bisher zugeordnet (daran orientieren):\n${ex.join('\n')}\n\n`:'')+
     `„${xferName(EXP)||'Umbuchung'}“ ist für Überweisungen zwischen den EIGENEN Konten des Nutzers (${S.accounts.join(', ')||'–'}), z. B. Commerzbank → N26, Aufladen/Übertrag aufs eigene Konto oder Überweisungen auf/von einem N26-Space bzw. Unterkonto${(S.savings||[]).length?` (Sparkonten: ${S.savings.join(', ')})`:''}, auch Aufrundungen – nicht für Zahlungen an andere Personen.\n`+
     ((S.shared||[]).length?`Gemeinsame Spaces (${S.shared.map(x=>x.name).join(', ')}): Einzahlungen dorthin („An ${S.shared[0].name}“) sind Ausgaben der Kategorie ${S.shared.map(x=>`„${x.cat}“`).join('/')}; Erstattungen daraus („Von ${S.shared[0].name} (…)“) sind Umbuchungen.\n`:'')+
